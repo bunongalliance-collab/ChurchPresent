@@ -40,7 +40,7 @@ export async function sendPrayerRequest(churchId: string, name: string, body: st
   if (!publicDb) return tr("Sending needs a connection to the church's database.");
   if (!navigator.onLine) return tr("You're offline. Connect to the internet and send again. Your words are still here.");
   const late = { error: { message: "timeout" } };
-  const { error } = await withTimeout(publicDb.rpc("send_prayer_request", {
+  const { error } = await withTimeout<{ error: { message: string } | null }>(publicDb.rpc("send_prayer_request", {
     cid: churchId, req_name: name.trim().slice(0, MAX_NAME), req_body: body.trim().slice(0, MAX_BODY), only_pastors: pastorsOnly, device_id: deviceId(),
   }), 20000, late);
   if (!error) return null;
@@ -57,10 +57,16 @@ export async function sendPrayerRequest(churchId: string, name: string, body: st
 // The team's list for one church, newest first
 export async function loadPrayerRequests(churchId: string): Promise<{ data: PrayerRequest[]; error: string | null }> {
   if (!supabase) return { data: [], error: "Saving needs the Supabase settings in app/.env.local." };
-  const cols = "id, church_id, name, body, pastors_only, source, added_by, status, follow_up, answered_at, created_at";
-  const q = (c: string) => supabase!.from("prayer_requests").select(c).eq("church_id", churchId).order("created_at", { ascending: false }).limit(300);
-  let { data, error } = await q(cols + ", prayed_at, prayed_by, pastor_note");
-  if (error && /prayed_at|prayed_by|pastor_note/.test(error.message)) ({ data, error } = await q(cols)); // prayer-feedback.sql not run yet
+  const table = () => supabase!.from("prayer_requests");
+  const res = await table().select("id, church_id, name, body, pastors_only, source, added_by, status, follow_up, answered_at, created_at, prayed_at, prayed_by, pastor_note")
+    .eq("church_id", churchId).order("created_at", { ascending: false }).limit(300);
+  let data: unknown[] | null = res.data;
+  let error = res.error;
+  if (error && /prayed_at|prayed_by|pastor_note/.test(error.message)) {   // prayer-feedback.sql not run yet
+    const old = await table().select("id, church_id, name, body, pastors_only, source, added_by, status, follow_up, answered_at, created_at")
+      .eq("church_id", churchId).order("created_at", { ascending: false }).limit(300);
+    data = old.data; error = old.error;
+  }
   if (error) return { data: [], error: notSetUp(error.message) ? SETUP : error.message };
   return { data: (data ?? []) as PrayerRequest[], error: null };
 }
@@ -115,6 +121,7 @@ export async function myPrayerRequests(): Promise<MyPrayerRequest[]> {
   let id = "";
   try { id = localStorage.getItem(DEVICE_KEY) ?? ""; } catch { /* private mode */ }
   if (!id) return [];
-  const { data, error } = await withTimeout(publicDb.rpc("my_prayer_requests", { device_id: id }), 15000, { data: null, error: { message: "timeout" } });
+  const { data, error } = await withTimeout<{ data: unknown; error: { message: string } | null }>(
+    publicDb.rpc("my_prayer_requests", { device_id: id }), 15000, { data: null, error: { message: "timeout" } });
   return error ? [] : ((data ?? []) as MyPrayerRequest[]);
 }
