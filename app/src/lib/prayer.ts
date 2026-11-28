@@ -1,6 +1,7 @@
 // Prayer requests (supabase/prayer-requests.sql). The congregation sends them from the Nau Mpro App without signing in
 // (sendPrayerRequest); the church's team reads them on the Prayer page (#prayer), chooses who follows up and marks them
 // answered. Requests for the pastors only are readable by the members marked Pastor (the admins when no one is): the database decides.
+import { translate as tr } from "./i18n";
 import { publicDb, supabase, withTimeout } from "./supabase";
 
 export interface PrayerRequest {
@@ -36,21 +37,21 @@ function deviceId(): string {
 
 // Send from the Nau Mpro App. Returns an error message for the person, or null when sent.
 export async function sendPrayerRequest(churchId: string, name: string, body: string, pastorsOnly: boolean): Promise<string | null> {
-  if (!publicDb) return "Sending needs a connection to the church's database.";
-  if (!navigator.onLine) return "You're offline. Connect to the internet and send again. Your words are still here.";
+  if (!publicDb) return tr("Sending needs a connection to the church's database.");
+  if (!navigator.onLine) return tr("You're offline. Connect to the internet and send again. Your words are still here.");
   const late = { error: { message: "timeout" } };
   const { error } = await withTimeout(publicDb.rpc("send_prayer_request", {
     cid: churchId, req_name: name.trim().slice(0, MAX_NAME), req_body: body.trim().slice(0, MAX_BODY), only_pastors: pastorsOnly, device_id: deviceId(),
   }), 20000, late);
   if (!error) return null;
-  if (error.message === "timeout") return "The connection is very slow. Your request may still arrive: check My requests in a minute before sending again.";
+  if (error.message === "timeout") return tr("The connection is very slow. Your request may still arrive: check My requests in a minute before sending again.");
   const m = error.message;
-  if (/send_limit/.test(m)) return "You've sent several requests in the last hour. Please wait a little and send again.";
-  if (/church_limit/.test(m)) return "Many requests came in just now. Please try again in an hour, or tell a pastor in person.";
-  if (/no_church/.test(m)) return "This church can't receive requests yet. Choose your church again from the song list.";
-  if (/empty_request/.test(m)) return "Write what we can pray for first.";
-  if (notSetUp(m)) return "Prayer requests aren't open for this church yet. Please tell a pastor in person.";
-  return "It didn't send. Check your connection and try again.";
+  if (/send_limit/.test(m)) return tr("You've sent several requests in the last hour. Please wait a little and send again.");
+  if (/church_limit/.test(m)) return tr("Many requests came in just now. Please try again in an hour, or tell a pastor in person.");
+  if (/no_church/.test(m)) return tr("This church can't receive requests yet. Choose your church again from the song list.");
+  if (/empty_request/.test(m)) return tr("Write what we can pray for first.");
+  if (notSetUp(m)) return tr("Prayer requests aren't open for this church yet. Please tell a pastor in person.");
+  return tr("It didn't send. Check your connection and try again.");
 }
 
 // The team's list for one church, newest first

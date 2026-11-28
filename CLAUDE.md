@@ -84,6 +84,9 @@ App: React + TypeScript + Vite in `app/`, Supabase backend, deployed to Vercel f
 ### Notifications
 - The bell in the navbar (`components/NotificationBell.tsx`, `lib/notifications.ts`) lists the signed-in person's notifications. The database writes them (`supabase/notifications.sql` triggers): join requests to the church's admins, added / role changed / removed to that person, new churches to site admins; and for service plans (`supabase/notifications-plans.sql`): a program made or published for an upcoming Sunday, a published program changed afterwards (admins, once per publish), a song or reading used in an upcoming program edited or deleted. Never every edit. Admins accept or decline join requests from the list. A welcome banner under the navbar shows once after someone is added.
 
+### English / Vietnamese (Nau Mpro and the Bible reader)
+- The app words (buttons, tabs, menus, messages) of the Nau Mpro App and Nau Brah Ndu Ngơi are in English or Vietnamese: `lib/i18n.ts` (`useLang`, `t("English text")`, `rich` for **bold** parts) and `lib/vi.ts` (the Vietnamese, keyed by the English text, plus Vietnamese Bible book names). The phone's language picks the first choice; it is kept on the phone (`appLang`). Switch: the EN/VI button in Nau Mpro's top bar, and Settings > Language in the Bible reader. Songs and Bible text are not translated. Add every new word in those apps to `lib/vi.ts`. The team app stays English.
+
 ### Browser storage and accounts
 - Work the app keeps in the browser (slideshow list, recent items, drafts, favourites, notes, projector deck) belongs to one account. `lib/accountData.ts` sets it aside when a different account (or nobody) signs in on the same browser and brings it back on that account's next sign-in. Add any new browser key that holds account work to its `KEYS` list.
 - The Program page only turns its browser draft into a program for the account and church that made it (`programDraftOwner`).

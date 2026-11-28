@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { rich, useLang } from "../lib/i18n";
 import { inAppBrowser, isAndroid, isIOS, isStandalone, markInstalled, snooze, snoozed, wasInstalled } from "./install";
 
 // The install offer, centred on the page when the reader opens in a browser.
@@ -19,6 +20,7 @@ const ANDROID_WAIT_MS = 2500;   // how long to wait for Chrome's install signal 
 const samsung = () => /SamsungBrowser/i.test(navigator.userAgent);
 
 export default function InstallPrompt() {
+  const { t } = useLang();
   const [kind, setKind] = useState<Kind | null>(null);
   const deferred = useRef<InstallEvent | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -71,34 +73,34 @@ export default function InstallPrompt() {
       <div className="nm-install-scrim" onClick={later} />
       <div ref={box} className="nm-install" role="dialog" aria-modal="true" aria-labelledby="nm-install-h" aria-describedby="nm-install-d">
         <img className="nm-install-icon" src="/nau-mpro/icon-192.png" alt="" width="64" height="64" />
-        <h2 id="nm-install-h">Install Nau Mpro</h2>
-        <p id="nm-install-d">Keep the hymn book on your home screen. It opens full screen and works without internet.</p>
+        <h2 id="nm-install-h">{t("Install Nau Mpro")}</h2>
+        <p id="nm-install-d">{t("Keep the hymn book on your home screen. It opens full screen and works without internet.")}</p>
         {kind === "ios" && (
           <ol className="nm-install-steps">
-            <li>Tap <b>Share</b> <ShareIcon /> in the browser bar.</li>
-            <li>Choose <b>Add to Home Screen</b>.</li>
-            <li>Tap <b>Add</b>.</li>
+            <li>{rich(t("Tap **Share**"))} <ShareIcon /> {t("in the browser bar.")}</li>
+            <li>{rich(t("Choose **Add to Home Screen**."))}</li>
+            <li>{rich(t("Tap **Add**."))}</li>
           </ol>
         )}
         {kind === "menu" && (
           samsung() ? (
             <ol className="nm-install-steps">
-              <li>Tap the menu <b>≡</b> at the bottom.</li>
-              <li>Choose <b>Add page to</b>, then <b>Home screen</b>.</li>
+              <li>{rich(t("Tap the menu **≡** at the bottom."))}</li>
+              <li>{rich(t("Choose **Add page to**, then **Home screen**."))}</li>
             </ol>
           ) : (
             <ol className="nm-install-steps">
-              <li>Tap the menu <b>⋮</b> at the top right.</li>
-              <li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li>
-              <li>Tap <b>Install</b>.</li>
+              <li>{rich(t("Tap the menu **⋮** at the top right."))}</li>
+              <li>{rich(t("Choose **Install app** or **Add to Home screen**."))}</li>
+              <li>{rich(t("Tap **Install**."))}</li>
             </ol>
           )
         )}
         <div className="nm-install-actions">
           {kind === "button"
-            ? <button className="nm-install-go" onClick={() => void install()}>Install app</button>
-            : <button className="nm-install-go" onClick={added}>I added it</button>}
-          <button className="nm-install-later" onClick={later}>Not now</button>
+            ? <button className="nm-install-go" onClick={() => void install()}>{t("Install app")}</button>
+            : <button className="nm-install-go" onClick={added}>{t("I added it")}</button>}
+          <button className="nm-install-later" onClick={later}>{t("Not now")}</button>
         </div>
       </div>
     </div>

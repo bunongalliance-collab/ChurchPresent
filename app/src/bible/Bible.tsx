@@ -8,6 +8,7 @@ import { SEARCH_LIMIT, TRANSLATION, getBook, localBooks, refreshBookNames, saveW
 import { parseReference, tidy, versesInRange, type Found } from "./find";
 import { applyPos, currentPos, readBack, readPos, writeBack, writePos, type Pos } from "./position";
 import { useServiceScripture } from "./service";
+import { bookNameVi, rich, translate, useLang, type T } from "../lib/i18n";
 import { NOTE_MAX, loadMyChurches, postShare, rememberName, rememberedName, removeShare, shareAudience, useReaderChurch, useShared, type ChurchChoice, type MyShare, type SharedData } from "./share";
 
 // ---------- Stored on this device ----------
@@ -77,6 +78,7 @@ type PanelName = "books" | "chapters" | "verses" | "saved" | "notes" | "settings
 interface PanelState { name: PanelName; book?: string; chap?: number; edit?: string; pass?: Pass }
 
 export default function Bible() {
+  const { t } = useLang();
   const [s, setS] = useState<State>(loadState);
   const [books, setBooks] = useState<Book[]>(localBooks);
   const [text, setText] = useState<BookText | null>(null);
@@ -228,8 +230,8 @@ export default function Bible() {
   // Hidden while verse actions or a panel are open, and each one on the passage it has just opened
   const offer = (f: Found) => !panel && !picked.length && !(back && s.book === f.book.code && s.chap === f.chap);
   const nudges = [
-    ...(latestFound && offer(latestFound) ? [{ key: "shared", label: "Latest shared", found: latestFound, open: () => { shared.markSeen(); openService(latestFound); } }] : []),
-    ...(service && offer(service.found) ? [{ key: "service", label: service.label, found: service.found, open: () => openService(service.found) }] : []),
+    ...(latestFound && offer(latestFound) ? [{ key: "shared", label: t("Latest shared"), found: latestFound, open: () => { shared.markSeen(); openService(latestFound); } }] : []),
+    ...(service && offer(service.found) ? [{ key: "service", label: t(service.label), found: service.found, open: () => openService(service.found) }] : []),
   ];
   const nudgeSpace = (latestFound ? 1 : 0) + (service ? 1 : 0);   // room kept below the chapter's last buttons
 
@@ -239,8 +241,8 @@ export default function Bible() {
     if (d === 1) { if (s.chap < book.chapters) go(s.book, s.chap + 1); else if (books[i + 1]) go(books[i + 1].code, 1); }
     else if (s.chap > 1) go(s.book, s.chap - 1); else if (books[i - 1]) go(books[i - 1].code, books[i - 1].chapters);
   };
-  const prevLabel = s.chap > 1 ? `Chapter ${s.chap - 1}` : books[books.indexOf(book) - 1]?.local;
-  const nextLabel = s.chap < book.chapters ? `Chapter ${s.chap + 1}` : books[books.indexOf(book) + 1]?.local;
+  const prevLabel = s.chap > 1 ? t("Chapter {n}", { n: s.chap - 1 }) : books[books.indexOf(book) - 1]?.local;
+  const nextLabel = s.chap < book.chapters ? t("Chapter {n}", { n: s.chap + 1 }) : books[books.indexOf(book) + 1]?.local;
 
   // Verse actions: Highlight, Save and Copy work on every selected verse; Note on one verse
   const allHl = picked.length > 0 && picked.every((k) => s.hl[k]);
@@ -248,37 +250,37 @@ export default function Bible() {
   const toggleHl = () => {
     const on = !allHl;
     update((p) => { const hl = { ...p.hl }; for (const k of picked) { if (on) hl[k] = 1; else delete hl[k]; } return { ...p, hl }; });
-    say(on ? "Highlighted" : "Highlight removed");
+    say(on ? t("Highlighted") : t("Highlight removed"));
   };
   const toggleSave = () => {
     const on = !allSaved;
     update((p) => { const saved = { ...p.saved }; for (const k of picked) { if (on) saved[k] = saved[k] ?? { ref: refOf(k), text: textOf(k), at: Date.now() }; else delete saved[k]; } return { ...p, saved }; });
-    say(on ? (picked.length > 1 ? `${picked.length} verses saved` : "Saved") : "Removed from Saved");
+    say(on ? (picked.length > 1 ? t("{n} verses saved", { n: picked.length }) : t("Saved")) : t("Removed from Saved"));
   };
   const passLabel = (ps: Pass) => `${books.find((x) => x.code === ps.b)?.local ?? ps.b} ${ps.c}:${ps.v1}${ps.v2 > ps.v1 ? `–${ps.v2}` : ""}`;
   // Post to church group: one passage at a time (verses next to each other in a chapter)
   const sharePicked = () => {
     const ps = passesOf(picked);
     if (ps.length === 1) setPanel({ name: "share", pass: ps[0] });
-    else say("To share, select verses next to each other");
+    else say(t("To share, select verses next to each other"));
   };
   // Send the verses to anyone (messages, WhatsApp, social): the Scripture first, then a link back to this reader at that verse
   const sendPicked = async () => {
     const ps = passesOf(picked);
-    if (ps.length !== 1) { say("To send, select verses next to each other"); return; }
+    if (ps.length !== 1) { say(t("To send, select verses next to each other")); return; }
     const p = ps[0];
     const keys = picked.filter((k) => { const { b, c, v } = parseKey(k); return b === p.b && c === p.c && v >= p.v1 && v <= p.v2; });
     const verse = keys.map((k) => textOf(k).trim()).join(" ").replace(/^[\u201C\u201D"]+|[\u201C\u201D"]+$/g, "");
     // Under the reader's own path, which the team app's offline copy never answers (old copies included)
     const url = `${location.origin}/nau-brah-ndu-ngoi/v/${p.b}.${p.c}.${p.v1}${p.v2 > p.v1 ? `-${p.v2}` : ""}`;
-    const words = `“${verse}”\n\n— ${passLabel(p)} · Shared from Nau Brah Ndu Ngơi`;
+    const words = `“${verse}”\n\n— ${passLabel(p)} · ${t("Shared from Nau Brah Ndu Ngơi")}`;
     const msg = `${words}\n\n${url}`;
     if (navigator.share) {
       try { await navigator.share({ text: words, url }); return; }
       catch (e) { if ((e as Error).name === "AbortError") return; }
     }
-    try { await navigator.clipboard.writeText(msg); say("Verse and link copied"); }
-    catch { say("Copy isn't available here"); }
+    try { await navigator.clipboard.writeText(msg); say(t("Verse and link copied")); }
+    catch { say(t("Copy isn't available here")); }
   };
   // The slides icon: add the passages to the slide list in one tap. The message offers to open the Scripture page now;
   // otherwise keep reading and collecting, and open the list later from Saved.
@@ -288,8 +290,8 @@ export default function Bible() {
     if (saved) setForSlides(ownList(list));
     else setForSlides((cur) => { const have = new Set(cur.map((x) => `${x.b}.${x.c}.${x.v1}.${x.v2}`)); return [...cur, ...ps.filter((x) => !have.has(`${x.b}.${x.c}.${x.v1}.${x.v2}`))]; });
     setPicked([]);
-    if (saved) { if (panel?.name !== "slides") say(`Added ${ps.length} passage${ps.length === 1 ? "" : "s"} to slides`, true); }
-    else say("This browser won’t save them. Open Scripture now to use them.", true);
+    if (saved) { if (panel?.name !== "slides") say(t(ps.length === 1 ? "Added {n} passage to slides" : "Added {n} passages to slides", { n: ps.length }), true); }
+    else say(t("This browser won’t save them. Open Scripture now to use them."), true);
   };
   const moveForSlides = (i: number, d: -1 | 1) => {
     const next = forSlides.slice(); const j = i + d; if (j < 0 || j >= next.length) return;
@@ -302,8 +304,8 @@ export default function Bible() {
     if (!picked.length) return;
     const str = passesOf(picked).map((ps) => picked.filter((k) => { const { b, c, v } = parseKey(k); return b === ps.b && c === ps.c && v >= ps.v1 && v <= ps.v2; })
       .map((k) => `${parseKey(k).v} ${textOf(k)}`).join(" ") + ` (${passLabel(ps)})`).join("\n\n");
-    try { await navigator.clipboard.writeText(str); say("Copied"); }
-    catch { const t = document.createElement("textarea"); t.value = str; document.body.append(t); t.select(); try { document.execCommand("copy"); say("Copied"); } catch { say("Copy isn't available here"); } t.remove(); }
+    try { await navigator.clipboard.writeText(str); say(t("Copied")); }
+    catch { const ta = document.createElement("textarea"); ta.value = str; document.body.append(ta); ta.select(); try { document.execCommand("copy"); say(t("Copied")); } catch { say(t("Copy isn't available here")); } ta.remove(); }
   };
 
   // Left and right arrows change chapter (desktop keyboards), unless a dialog or a text field has the keys
@@ -366,16 +368,16 @@ export default function Bible() {
       <header>
         <div className="wrap bar">
           <div className="sel">
-            <button className="pill" onClick={() => setPanel({ name: "books" })} aria-haspopup="dialog" aria-label={`Book: ${book.local}`}><span className="bk">{book.local}</span><Icon n="down" /></button>
-            <button className="pill" onClick={() => setPanel({ name: "chapters", book: s.book })} aria-haspopup="dialog" aria-label={`Chapter ${s.chap}`}><span>{s.chap}</span><Icon n="down" /></button>
+            <button className="pill" onClick={() => setPanel({ name: "books" })} aria-haspopup="dialog" aria-label={t("Book: {name}", { name: book.local })}><span className="bk">{book.local}</span><Icon n="down" /></button>
+            <button className="pill" onClick={() => setPanel({ name: "chapters", book: s.book })} aria-haspopup="dialog" aria-label={t("Chapter {n}", { n: s.chap })}><span>{s.chap}</span><Icon n="down" /></button>
           </div>
-          <nav className="icons" aria-label="Reader tools">
-            <button className="ib" aria-label="Search" aria-haspopup="dialog" onClick={() => setPanel({ name: "search" })}><Icon n="search" /></button>
-            <button className="ib" aria-label="Home: back to the passage" onClick={() => { setPanel(null); setPicked([]); window.scrollTo({ top: 0 }); }}><Icon n="home" /></button>
-            <button className="ib" aria-label="Saved verses" aria-haspopup="dialog" onClick={() => setPanel({ name: "saved" })}><Icon n="save" /></button>
-            <button className="ib" aria-label={shared.unseen ? "Shared verses, new" : "Shared verses"} aria-haspopup="dialog" onClick={() => { shared.reload(); setPanel({ name: "shared" }); }}><Icon n="shared" />{shared.unseen && <span className="dot" aria-hidden="true" />}</button>
-            <button className="ib" aria-label="Notes" aria-haspopup="dialog" onClick={() => setPanel({ name: "notes" })}><Icon n="note" /></button>
-            <button className="ib" aria-label="Settings" aria-haspopup="dialog" onClick={() => setPanel({ name: "settings" })}><Icon n="set" /></button>
+          <nav className="icons" aria-label={t("Reader tools")}>
+            <button className="ib" aria-label={t("Search")} aria-haspopup="dialog" onClick={() => setPanel({ name: "search" })}><Icon n="search" /></button>
+            <button className="ib" aria-label={t("Home: back to the passage")} onClick={() => { setPanel(null); setPicked([]); window.scrollTo({ top: 0 }); }}><Icon n="home" /></button>
+            <button className="ib" aria-label={t("Saved verses")} aria-haspopup="dialog" onClick={() => setPanel({ name: "saved" })}><Icon n="save" /></button>
+            <button className="ib" aria-label={shared.unseen ? t("Shared verses, new") : t("Shared verses")} aria-haspopup="dialog" onClick={() => { shared.reload(); setPanel({ name: "shared" }); }}><Icon n="shared" />{shared.unseen && <span className="dot" aria-hidden="true" />}</button>
+            <button className="ib" aria-label={t("Notes")} aria-haspopup="dialog" onClick={() => setPanel({ name: "notes" })}><Icon n="note" /></button>
+            <button className="ib" aria-label={t("Settings")} aria-haspopup="dialog" onClick={() => setPanel({ name: "settings" })}><Icon n="set" /></button>
           </nav>
         </div>
       </header>
@@ -383,21 +385,21 @@ export default function Bible() {
       <div className="wrap">
         <p className="title">Nau Brah Ndu Ngơi</p>
         <main className={nudgeSpace ? (nudgeSpace > 1 ? "has-nudge two" : "has-nudge") : undefined}>
-          <p className="ref">{book.local} &middot; Chapter {s.chap}</p>
-          {back && <button className="svc" onClick={() => goBack(back)}><Icon n="l" />Back to {bookName(back.book)} {back.chap}</button>}
+          <p className="ref">{book.local} &middot; {t("Chapter {n}", { n: s.chap })}</p>
+          {back && <button className="svc" onClick={() => goBack(back)}><Icon n="l" />{t("Back to {place}", { place: `${bookName(back.book)} ${back.chap}` })}</button>}
           {chapter ? <Passage book={s.book} chap={s.chap} ch={chapter} s={s} picked={picked} onSelect={tap} />
             : error ? <div className="empty">
-                <b>{error === "offline" ? `${book.local} isn’t saved on this device yet.` : "The passage didn’t load."}</b>
-                <span>{error === "offline" ? "Connect to the internet to open it, or save the whole Bible in Settings while you’re online." : error}</span>
-                <button className="btn" onClick={() => setReload((n) => n + 1)}>Try again</button>
+                <b>{error === "offline" ? t("{book} isn’t saved on this device yet.", { book: book.local }) : t("The passage didn’t load.")}</b>
+                <span>{error === "offline" ? t("Connect to the internet to open it, or save the whole Bible in Settings while you’re online.") : t(error)}</span>
+                <button className="btn" onClick={() => setReload((n) => n + 1)}>{t("Try again")}</button>
               </div>
-            : text?.code === s.book ? <div className="empty"><b>{book.local} has no chapter {s.chap}.</b></div>
-            : <p className="loading" role="status">Loading {book.local}…</p>}
+            : text?.code === s.book ? <div className="empty"><b>{t("{book} has no chapter {n}.", { book: book.local, n: s.chap })}</b></div>
+            : <p className="loading" role="status">{t("Loading {book}…", { book: book.local })}</p>}
           <div className="pager">
             <button onClick={() => step(-1)} disabled={!prevLabel}><Icon n="l" />{prevLabel}</button>
             <button onClick={() => step(1)} disabled={!nextLabel}>{nextLabel}<Icon n="r" /></button>
           </div>
-          <p className="hint keys">Use <kbd>←</kbd> <kbd>→</kbd> to change chapter.</p>
+          <p className="hint keys">{t("Use")} <kbd>←</kbd> <kbd>→</kbd> {t("to change chapter.")}</p>
         </main>
       </div>
 
@@ -405,51 +407,52 @@ export default function Bible() {
           verse tools sit beside the selected verses (placed by placeTools), and the corner button stays in its corner.
           On phones and tablets the Go to Scripture button shows only when turned on in Settings. */}
       {(!panel || panel.name === "slides") && picked.length > 0 && near && (
-        <div ref={toolsRef} className="actions near" role="toolbar" aria-label="Verse actions" aria-orientation="vertical">
-            <span className="lab">{picked.length === 1 ? `v${parseKey(picked[0]).v}` : `${picked.length} verses`}</span>
-            <button onClick={toggleHl} aria-pressed={allHl} aria-label="Highlight" title="Highlight"><Icon n="hl" /></button>
-            <button onClick={() => setPanel({ name: "notes", edit: picked[0] })} disabled={picked.length > 1} aria-label="Note" title={picked.length > 1 ? "Note (one verse at a time)" : "Note"}><Icon n="note" /></button>
-            <button onClick={toggleSave} aria-pressed={allSaved} aria-label={allSaved ? "Saved" : "Save"} title={allSaved ? "Saved" : "Save"}><Icon n="save" /></button>
-            <button onClick={copy} aria-label="Copy" title="Copy"><Icon n="copy" /></button>
-            <button onClick={sendPicked} aria-label="Send verse" title="Send verse"><Icon n="send" /></button>
-            <button onClick={sharePicked} aria-label="Post to church group" title="Post to church group"><Icon n="share" /></button>
-            <button className="mk-slides" onClick={() => addToSlides(passesOf(picked))} aria-label="Add to slides" title="Add to slides"><Icon n="slides" /></button>
+        <div ref={toolsRef} className="actions near" role="toolbar" aria-label={t("Verse actions")} aria-orientation="vertical">
+            <span className="lab">{picked.length === 1 ? `v${parseKey(picked[0]).v}` : t("{n} verses", { n: picked.length })}</span>
+            <button onClick={toggleHl} aria-pressed={allHl} aria-label={t("Highlight")} title={t("Highlight")}><Icon n="hl" /></button>
+            <button onClick={() => setPanel({ name: "notes", edit: picked[0] })} disabled={picked.length > 1} aria-label={t("Note")} title={picked.length > 1 ? t("Note (one verse at a time)") : t("Note")}><Icon n="note" /></button>
+            <button onClick={toggleSave} aria-pressed={allSaved} aria-label={allSaved ? t("Saved") : t("Save")} title={allSaved ? t("Saved") : t("Save")}><Icon n="save" /></button>
+            <button onClick={copy} aria-label={t("Copy")} title={t("Copy")}><Icon n="copy" /></button>
+            <button onClick={sendPicked} aria-label={t("Send verse")} title={t("Send verse")}><Icon n="send" /></button>
+            <button onClick={sharePicked} aria-label={t("Post to church group")} title={t("Post to church group")}><Icon n="share" /></button>
+            <button className="mk-slides" onClick={() => addToSlides(passesOf(picked))} aria-label={t("Add to slides")} title={t("Add to slides")}><Icon n="slides" /></button>
         </div>
       )}
       {(!panel || panel.name === "slides") && (showGo || (picked.length > 0 && !near)) && (
-        <div className="actions" role="toolbar" aria-label={picked.length && !near ? "Verse actions" : "Scripture slides"} aria-orientation="vertical">
+        <div className="actions" role="toolbar" aria-label={picked.length && !near ? t("Verse actions") : t("Scripture slides")} aria-orientation="vertical">
           {picked.length > 0 && !near && <>
-            <span className="lab">{picked.length === 1 ? `v${parseKey(picked[0]).v}` : `${picked.length} verses`}</span>
-            <button onClick={toggleHl} aria-pressed={allHl} aria-label="Highlight" title="Highlight"><Icon n="hl" /></button>
-            <button onClick={() => setPanel({ name: "notes", edit: picked[0] })} disabled={picked.length > 1} aria-label="Note" title={picked.length > 1 ? "Note (one verse at a time)" : "Note"}><Icon n="note" /></button>
-            <button onClick={toggleSave} aria-pressed={allSaved} aria-label={allSaved ? "Saved" : "Save"} title={allSaved ? "Saved" : "Save"}><Icon n="save" /></button>
-            <button onClick={copy} aria-label="Copy" title="Copy"><Icon n="copy" /></button>
-            <button onClick={sendPicked} aria-label="Send verse" title="Send verse"><Icon n="send" /></button>
-            <button onClick={sharePicked} aria-label="Post to church group" title="Post to church group"><Icon n="share" /></button>
-            <button className="mk-slides" onClick={() => addToSlides(passesOf(picked))} aria-label="Add to slides" title="Add to slides"><Icon n="slides" /></button>
+            <span className="lab">{picked.length === 1 ? `v${parseKey(picked[0]).v}` : t("{n} verses", { n: picked.length })}</span>
+            <button onClick={toggleHl} aria-pressed={allHl} aria-label={t("Highlight")} title={t("Highlight")}><Icon n="hl" /></button>
+            <button onClick={() => setPanel({ name: "notes", edit: picked[0] })} disabled={picked.length > 1} aria-label={t("Note")} title={picked.length > 1 ? t("Note (one verse at a time)") : t("Note")}><Icon n="note" /></button>
+            <button onClick={toggleSave} aria-pressed={allSaved} aria-label={allSaved ? t("Saved") : t("Save")} title={allSaved ? t("Saved") : t("Save")}><Icon n="save" /></button>
+            <button onClick={copy} aria-label={t("Copy")} title={t("Copy")}><Icon n="copy" /></button>
+            <button onClick={sendPicked} aria-label={t("Send verse")} title={t("Send verse")}><Icon n="send" /></button>
+            <button onClick={sharePicked} aria-label={t("Post to church group")} title={t("Post to church group")}><Icon n="share" /></button>
+            <button className="mk-slides" onClick={() => addToSlides(passesOf(picked))} aria-label={t("Add to slides")} title={t("Add to slides")}><Icon n="slides" /></button>
           </>}
           {showGo && <button className="go" aria-pressed={desk ? panel?.name === "slides" : undefined}
             onClick={() => (desk ? setPanel(panel?.name === "slides" ? null : { name: "slides" }) : openScripture(forSlides))}
-            aria-label={`${desk ? "For slides" : "Go to Scripture"}${forSlides.length ? `, ${forSlides.length} passage${forSlides.length === 1 ? "" : "s"} waiting` : ""}`} title={desk ? "For slides" : "Go to Scripture"}>
+            aria-label={`${desk ? t("For slides") : t("Go to Scripture")}${forSlides.length ? t(forSlides.length === 1 ? ", {n} passage waiting" : ", {n} passages waiting", { n: forSlides.length }) : ""}`} title={desk ? t("For slides") : t("Go to Scripture")}>
             <Icon n="open" />{forSlides.length > 0 && <span className="badge" aria-hidden="true">{forSlides.length}</span>}
           </button>}
         </div>
       )}
 
       {nudges.length > 0 && <div className={`nudges${showGo ? " beside" : ""}`}>
-        {nudges.map((n) => <button key={n.key} className="nudge" onClick={n.open}>{n.key === "shared" && <Icon n="shared" />}{n.label} &middot; {refLabel(n.found)}<Icon n="r" /></button>)}
+        {nudges.map((n) => <button key={n.key} className="nudge" onClick={n.open}>{n.key === "shared" && <Icon n="shared" />}{n.label} &middot; {refLabel(n.found, t)}<Icon n="r" /></button>)}
       </div>}
 
       {panel && <Panels p={panel} setPanel={setPanel} books={books} s={s} update={update} sync={sync} go={go} say={say} refOf={refOf} textOf={textOf} current={text}
         churches={churches} shared={shared} clearPicked={() => setPicked([])}
         passLabel={passLabel} passesOf={passesOf} addToSlides={addToSlides} forSlides={forSlides} removeForSlides={removeForSlides} clearForSlides={clearForSlides} moveForSlides={moveForSlides} />}
-      {toast && <div className={`toast${toast.open ? " act" : ""}`} role="status">{toast.m}{toast.open && <button onClick={() => { setToast(null); openScripture(forSlides); }}>Open Scripture</button>}</div>}
+      {toast && <div className={`toast${toast.open ? " act" : ""}`} role="status">{toast.m}{toast.open && <button onClick={() => { setToast(null); openScripture(forSlides); }}>{t("Open Scripture")}</button>}</div>}
     </>
   );
 }
 
 // ---------- The passage: paragraphs as printed, section headings between them ----------
 function Passage({ book, chap, ch, s, picked, onSelect }: { book: string; chap: number; ch: Chapter; s: State; picked: string[]; onSelect: (k: string) => void }) {
+  const { t } = useLang();
   const blocks = useMemo(() => {
     const out: ({ kind: "h"; text: string; sub: boolean } | { kind: "p"; verses: Chapter["verses"] })[] = [];
     let para: Chapter["verses"] | null = null;
@@ -473,7 +476,7 @@ function Passage({ book, chap, ch, s, picked, onSelect }: { book: string; chap: 
             return <span key={k}>
               <span id={`v${v.v}`} data-k={k} tabIndex={0} role="button"
                 className={`v${s.hl[k] ? " hl" : ""}${picked.includes(k) ? " sel-on" : ""}`}
-                aria-label={`Verse ${label}${s.saved[k] ? ", saved" : ""}${s.notes[k] ? ", has note" : ""}`}
+                aria-label={`${t("Verse {n}", { n: label })}${s.saved[k] ? t(", saved") : ""}${s.notes[k] ? t(", has note") : ""}`}
                 onClick={() => onSelect(k)} onKeyDown={(e) => key(e, k)}>
                 <sup>{label}</sup>{v.text}
                 {s.notes[k] && <span className="mk note" aria-hidden="true" />}
@@ -518,6 +521,7 @@ function Panels(props: PanelProps) {
 const DESK = "(min-width: 900px)";
 const NEAR_MQ = "(min-width: 768px)";
 function Panel({ title, sub, wide, top, drawer: asDrawer, bodyClass, close, children }: { title: string; sub?: string; wide?: boolean; top?: boolean; drawer?: boolean; bodyClass?: string; close: () => void; children: ReactNode }) {
+  const { t } = useLang();
   const ref = useRef<HTMLElement>(null);
   const [drawer] = useState(() => !!asDrawer && matchMedia(DESK).matches);
   useEffect(() => {
@@ -545,7 +549,7 @@ function Panel({ title, sub, wide, top, drawer: asDrawer, bodyClass, close, chil
       <section ref={ref} className={`panel${wide ? " wide" : ""}${top ? " from-top" : ""}${drawer ? " drawer" : ""}`} role="dialog" aria-modal={!drawer} aria-labelledby="pTitle" onKeyDown={onKey}>
         <div className="ph">
           <div><h2 id="pTitle">{title}</h2>{sub && <div className="sub">{sub}</div>}</div>
-          <button className="ib" aria-label="Close" onClick={close}><Icon n="x" /></button>
+          <button className="ib" aria-label={t("Close")} onClick={close}><Icon n="x" /></button>
         </div>
         <div className="pb">{children}</div>
       </section>
@@ -558,52 +562,55 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
 }
 
 function BooksPanel({ books, s, setPanel, close }: PanelProps & { close: () => void }) {
+  const { t, lang } = useLang();
   const [order, setOrder] = useState<"canon" | "alpha">("canon");
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }); }, [order]);
   const list = (arr: Book[]) => <div className="books">{arr.map((b) => (
     <button key={b.code} className="book" aria-current={b.code === s.book} onClick={() => setPanel({ name: "chapters", book: b.code })}>
-      <span><span className="bn">{b.local}</span>{b.local !== b.name && <span className="en">{b.name}</span>}</span><small>{b.chapters}</small>
+      <span><span className="bn">{b.local}</span>{b.local !== b.name && <span className="en">{lang === "vi" ? bookNameVi(b.code, b.name) : b.name}</span>}</span><small>{b.chapters}</small>
     </button>))}</div>;
   const alpha = [...books].sort((a, b) => a.local.localeCompare(b.local, "vi"));
   return (
-    <Panel title="Books" sub="Chapter count on the right" wide close={close}>
+    <Panel title={t("Books")} sub={t("Chapter count on the right")} wide close={close}>
       <div ref={body}>
-        <Seg label="Book order" value={order} options={[["canon", "Canonical"], ["alpha", "Alphabetical"]]} onChange={setOrder} />
+        <Seg label={t("Book order")} value={order} options={[["canon", t("Canonical")], ["alpha", t("Alphabetical")]]} onChange={setOrder} />
         {order === "canon" ? <>
-          <p className="testament">Old Testament</p>{list(books.filter((b) => b.testament === "OT"))}
-          <p className="testament">New Testament</p>{list(books.filter((b) => b.testament === "NT"))}
-        </> : <><p className="testament">All books</p>{list(alpha)}</>}
+          <p className="testament">{t("Old Testament")}</p>{list(books.filter((b) => b.testament === "OT"))}
+          <p className="testament">{t("New Testament")}</p>{list(books.filter((b) => b.testament === "NT"))}
+        </> : <><p className="testament">{t("All books")}</p>{list(alpha)}</>}
       </div>
     </Panel>
   );
 }
 
 function ChaptersPanel({ p, books, s, setPanel, close, go }: PanelProps & { close: () => void }) {
+  const { t, lang } = useLang();
   const b = books.find((x) => x.code === p.book) ?? books[0];
   return (
-    <Panel title={b.local} sub={b.local !== b.name ? `${b.name} · choose a chapter` : "Choose a chapter"} close={close}>
-      <div className="grid" role="group" aria-label="Chapters">
+    <Panel title={b.local} sub={b.local !== b.name ? `${lang === "vi" ? bookNameVi(b.code, b.name) : b.name} · ${t("choose a chapter")}` : t("Choose a chapter")} close={close}>
+      <div className="grid" role="group" aria-label={t("Chapters")}>
         {Array.from({ length: b.chapters }, (_, i) => i + 1).map((c) => (
           <button key={c} aria-current={b.code === s.book && c === s.chap} onClick={() => setPanel({ name: "verses", book: b.code, chap: c })}>{c}</button>
         ))}
       </div>
-      <div className="btns"><button className="btn" onClick={() => setPanel({ name: "books" })}>Books</button><button className="btn pri" onClick={() => go(b.code, b.code === s.book ? s.chap : 1)}>Read</button></div>
+      <div className="btns"><button className="btn" onClick={() => setPanel({ name: "books" })}>{t("Books")}</button><button className="btn pri" onClick={() => go(b.code, b.code === s.book ? s.chap : 1)}>{t("Read")}</button></div>
     </Panel>
   );
 }
 
 function VersesPanel({ p, books, setPanel, close, go }: PanelProps & { close: () => void }) {
+  const { t } = useLang();
   const b = books.find((x) => x.code === p.book) ?? books[0];
   const c = p.chap ?? 1;
   const [ch, setCh] = useState<Chapter | null | "error">(null);
   useEffect(() => { getBook(b.code).then((t) => setCh(t.chapters[c] ?? "error")).catch(() => setCh("error")); }, [b.code, c]);
   return (
-    <Panel title={`${b.local} ${c}`} sub="Jump to a verse" close={close}>
-      {ch === null ? <p className="hint" role="status">Loading verses…</p>
-        : ch === "error" ? <p className="hint">The verse list needs this book on the device or an internet connection. You can still open the chapter.</p>
-        : <div className="grid" role="group" aria-label="Verses">{ch.verses.map((v) => <button key={v.v} onClick={() => go(b.code, c, v.v)}>{v.end ? `${v.v}–${v.end}` : v.v}</button>)}</div>}
-      <div className="btns"><button className="btn" onClick={() => setPanel({ name: "chapters", book: b.code })}>Chapters</button><button className="btn pri" onClick={() => go(b.code, c)}>Read from start</button></div>
+    <Panel title={`${b.local} ${c}`} sub={t("Jump to a verse")} close={close}>
+      {ch === null ? <p className="hint" role="status">{t("Loading verses…")}</p>
+        : ch === "error" ? <p className="hint">{t("The verse list needs this book on the device or an internet connection. You can still open the chapter.")}</p>
+        : <div className="grid" role="group" aria-label={t("Verses")}>{ch.verses.map((v) => <button key={v.v} onClick={() => go(b.code, c, v.v)}>{v.end ? `${v.v}–${v.end}` : v.v}</button>)}</div>}
+      <div className="btns"><button className="btn" onClick={() => setPanel({ name: "chapters", book: b.code })}>{t("Chapters")}</button><button className="btn pri" onClick={() => go(b.code, c)}>{t("Read from start")}</button></div>
     </Panel>
   );
 }
@@ -613,36 +620,37 @@ function VersesPanel({ p, books, setPanel, close, go }: PanelProps & { close: ()
 function openScripture(list: Pass[]) { window.location.href = scriptureLink(list.map(toShared)); }
 
 function SavedPanel(props: PanelProps & { close: () => void }) {
+  const { t } = useLang();
   const { s, update, go, close, passLabel, passesOf, addToSlides, forSlides, removeForSlides, clearForSlides } = props;
   const keys = Object.keys(s.saved).sort((a, b) => s.saved[b].at - s.saved[a].at);
   const list = forSlides;
-  const sub = `${keys.length} saved verse${keys.length === 1 ? "" : "s"}${list.length ? ` · ${list.length} for slides` : ""}`;
+  const sub = `${t(keys.length === 1 ? "{n} saved verse" : "{n} saved verses", { n: keys.length })}${list.length ? ` · ${t("{n} for slides", { n: list.length })}` : ""}`;
   return (
-    <Panel drawer title="Saved" sub={sub} close={close}>
+    <Panel drawer title={t("Saved")} sub={sub} close={close}>
       {list.length > 0 && <>
-        <p className="testament">For slides ({list.length})</p>
+        <p className="testament">{t("For slides")} ({list.length})</p>
         {list.map((ps, i) => (
           <div className="item" key={`${passLabel(ps)}-${i}`}>
             <div className="r"><b>{passLabel(ps)}</b>
-              <button className="lnk" aria-label={`Remove ${passLabel(ps)} from the slide list`} onClick={() => removeForSlides(i)}>Remove</button></div>
+              <button className="lnk" aria-label={t("Remove {ref} from the slide list", { ref: passLabel(ps) })} onClick={() => removeForSlides(i)}>{t("Remove")}</button></div>
           </div>))}
         <div className="btns">
-          <button className="btn" onClick={clearForSlides}>Clear list</button>
-          <button className="btn pri" onClick={() => openScripture(list)}>Open in Scripture</button>
+          <button className="btn" onClick={clearForSlides}>{t("Clear list")}</button>
+          <button className="btn pri" onClick={() => openScripture(list)}>{t("Open in Scripture")}</button>
         </div>
       </>}
-      {keys.length > 0 && list.length > 0 && <p className="testament">Saved verses</p>}
+      {keys.length > 0 && list.length > 0 && <p className="testament">{t("Saved verses")}</p>}
       {keys.length ? <>
         {keys.map((k) => { const m = s.saved[k]; const { b, c, v } = parseKey(k); return (
           <div className="item" key={k}>
             <div className="r"><b>{m.ref}</b><span>
-              <button className="lnk" onClick={() => go(b, c, v)}>Read</button>
-              <button className="lnk" aria-label={`Remove ${m.ref} from Saved`} onClick={() => update((p) => { const saved = { ...p.saved }; delete saved[k]; return { ...p, saved }; })}>Remove</button>
+              <button className="lnk" onClick={() => go(b, c, v)}>{t("Read")}</button>
+              <button className="lnk" aria-label={t("Remove {ref} from Saved", { ref: m.ref })} onClick={() => update((p) => { const saved = { ...p.saved }; delete saved[k]; return { ...p, saved }; })}>{t("Remove")}</button>
             </span></div>
             <p>{m.text}</p>
           </div>); })}
-        <div className="btns"><button className="btn" onClick={() => addToSlides(passesOf(keys))}><Icon n="slides" />Add saved verses to slides</button></div>
-      </> : !list.length && <div className="none">No saved verses yet.<br />Tap a verse, then choose Save.</div>}
+        <div className="btns"><button className="btn" onClick={() => addToSlides(passesOf(keys))}><Icon n="slides" />{t("Add saved verses to slides")}</button></div>
+      </> : !list.length && <div className="none">{t("No saved verses yet.")}<br />{t("Tap a verse, then choose Save.")}</div>}
     </Panel>
   );
 }
@@ -650,6 +658,7 @@ function SavedPanel(props: PanelProps & { close: () => void }) {
 // For slides (desktop drawer): the passages waiting for the Scripture page, in slide order, beside the text. The verse
 // tools stay usable while it is open, so passages can be added while reading; the list updates in place.
 function SlidesPanel({ forSlides, passLabel, moveForSlides, removeForSlides, clearForSlides, close }: PanelProps & { close: () => void }) {
+  const { t } = useLang();
   // The first words of each passage, from the books saved on this device (or fetched once)
   const [texts, setTexts] = useState<Record<string, string>>({});
   const codes = forSlides.map((x) => `${x.b}|${x.c}|${x.v1}|${x.v2}`).join(",");
@@ -667,32 +676,33 @@ function SlidesPanel({ forSlides, passLabel, moveForSlides, removeForSlides, cle
   }, [codes]);
   const n = forSlides.length;
   return (
-    <Panel drawer bodyClass="slides-open" title="For slides" sub={n ? `${n} passage${n === 1 ? "" : "s"} · in this order on the Scripture page` : undefined} close={close}>
+    <Panel drawer bodyClass="slides-open" title={t("For slides")} sub={n ? t(n === 1 ? "{n} passage · in this order on the Scripture page" : "{n} passages · in this order on the Scripture page", { n }) : undefined} close={close}>
       {n ? <>
         <ol className="fs-list">
           {forSlides.map((x, i) => { const label = passLabel(x); return (
             <li className="fs-item" key={`${label}-${i}`}>
               <div className="fs-main">
-                <div className="r"><b>{label}</b><small className="cnt">{x.v2 - x.v1 + 1} verse{x.v2 > x.v1 ? "s" : ""}</small></div>
+                <div className="r"><b>{label}</b><small className="cnt">{t(x.v2 > x.v1 ? "{n} verses" : "{n} verse", { n: x.v2 - x.v1 + 1 })}</small></div>
                 <p>{texts[`${x.b}|${x.c}|${x.v1}|${x.v2}`] ?? "\u00a0"}</p>
               </div>
               <div className="fs-ctl">
-                <button className="ib sm" onClick={() => moveForSlides(i, -1)} disabled={i === 0} aria-label={`Move ${label} up`}><Icon n="up" /></button>
-                <button className="ib sm" onClick={() => moveForSlides(i, 1)} disabled={i === n - 1} aria-label={`Move ${label} down`}><Icon n="dn" /></button>
-                <button className="ib sm" onClick={() => removeForSlides(i)} aria-label={`Remove ${label}`}><Icon n="x" /></button>
+                <button className="ib sm" onClick={() => moveForSlides(i, -1)} disabled={i === 0} aria-label={t("Move {ref} up", { ref: label })}><Icon n="up" /></button>
+                <button className="ib sm" onClick={() => moveForSlides(i, 1)} disabled={i === n - 1} aria-label={t("Move {ref} down", { ref: label })}><Icon n="dn" /></button>
+                <button className="ib sm" onClick={() => removeForSlides(i)} aria-label={t("Remove {ref}", { ref: label })}><Icon n="x" /></button>
               </div>
             </li>); })}
         </ol>
         <div className="fs-foot">
-          <button className="btn" onClick={clearForSlides}>Clear</button>
-          <button className="btn pri" onClick={() => openScripture(forSlides)}><Icon n="open" />Open in Scripture</button>
+          <button className="btn" onClick={clearForSlides}>{t("Clear")}</button>
+          <button className="btn pri" onClick={() => openScripture(forSlides)}><Icon n="open" />{t("Open in Scripture")}</button>
         </div>
-      </> : <div className="none">Nothing for slides yet.<br />Select verses, then tap the slides button <span className="inl"><Icon n="slides" /></span>.<br />They’ll collect here while you read.</div>}
+      </> : <div className="none">{t("Nothing for slides yet.")}<br />{t("Select verses, then tap the slides button")} <span className="inl"><Icon n="slides" /></span>.<br />{t("They’ll collect here while you read.")}</div>}
     </Panel>
   );
 }
 
 function NotesPanel({ p, s, update, go, setPanel, close, say, refOf, textOf }: PanelProps & { close: () => void }) {
+  const { t } = useLang();
   const edit = p.edit;
   const [draft, setDraft] = useState(edit ? s.notes[edit]?.note ?? "" : "");
   const keys = Object.keys(s.notes).filter((k) => k !== edit).sort((a, b) => s.notes[b].at - s.notes[a].at);
@@ -700,43 +710,44 @@ function NotesPanel({ p, s, update, go, setPanel, close, say, refOf, textOf }: P
   const remove = (k: string) => update((st) => { const notes = { ...st.notes }; delete notes[k]; return { ...st, notes }; });
   const saveNote = () => {
     if (!edit) return;
-    const t = draft.trim();
-    update((st) => { const notes = { ...st.notes }; if (t) notes[edit] = { ref: st.notes[edit]?.ref ?? refOf(edit), text: st.notes[edit]?.text ?? textOf(edit), note: t, at: Date.now() }; else delete notes[edit]; return { ...st, notes }; });
-    say(t ? "Note saved" : "Note removed");
+    const tx = draft.trim();
+    update((st) => { const notes = { ...st.notes }; if (tx) notes[edit] = { ref: st.notes[edit]?.ref ?? refOf(edit), text: st.notes[edit]?.text ?? textOf(edit), note: tx, at: Date.now() }; else delete notes[edit]; return { ...st, notes }; });
+    say(tx ? t("Note saved") : t("Note removed"));
     setPanel({ name: "notes" });
   };
   return (
-    <Panel drawer title="Notes" sub={`${total} note${total === 1 ? "" : "s"}`} close={close}>
+    <Panel drawer title={t("Notes")} sub={t(total === 1 ? "{n} note" : "{n} notes", { n: total })} close={close}>
       {edit && <div className="item">
         <div className="r"><b>{s.notes[edit]?.ref ?? refOf(edit)}</b></div>
         <p>{s.notes[edit]?.text ?? textOf(edit)}</p>
-        <label className="sr" htmlFor="noteText">Note</label>
-        <textarea id="noteText" data-autofocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a note" />
+        <label className="sr" htmlFor="noteText">{t("Note")}</label>
+        <textarea id="noteText" data-autofocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("Write a note")} />
         <div className="btns">
-          {s.notes[edit] && <button className="btn" onClick={() => { remove(edit); setPanel({ name: "notes" }); }}>Remove note</button>}
-          <button className="btn pri" onClick={saveNote}>Save note</button>
+          {s.notes[edit] && <button className="btn" onClick={() => { remove(edit); setPanel({ name: "notes" }); }}>{t("Remove note")}</button>}
+          <button className="btn pri" onClick={saveNote}>{t("Save note")}</button>
         </div>
       </div>}
       {keys.map((k) => { const n = s.notes[k]; const { b, c, v } = parseKey(k); return (
         <div className="item" key={k}>
           <div className="r"><b>{n.ref}</b><span>
-            <button className="lnk" onClick={() => go(b, c, v)}>Read</button>
-            <button className="lnk" onClick={() => setPanel({ name: "notes", edit: k })}>Edit</button>
-            <button className="lnk" aria-label={`Remove note on ${n.ref}`} onClick={() => remove(k)}>Remove</button>
+            <button className="lnk" onClick={() => go(b, c, v)}>{t("Read")}</button>
+            <button className="lnk" onClick={() => setPanel({ name: "notes", edit: k })}>{t("Edit")}</button>
+            <button className="lnk" aria-label={t("Remove note on {ref}", { ref: n.ref })} onClick={() => remove(k)}>{t("Remove")}</button>
           </span></div>
           <p>{n.text}</p>
           <div className="note">{n.note}</div>
         </div>); })}
-      {!edit && !keys.length && <div className="none">No notes yet.<br />Tap a verse, then choose Note.</div>}
+      {!edit && !keys.length && <div className="none">{t("No notes yet.")}<br />{t("Tap a verse, then choose Note.")}</div>}
     </Panel>
   );
 }
 
 // "Nau Ntơm 1:1–2", or "Nau Mprơ Ơm 23" for a whole chapter
-const refLabel = ({ book, chap, v1, v2 }: Found) => `${book.local} ${chap}${v1 === null ? "" : `:${v1}${v2 === 999 ? " onwards" : v2! > v1 ? `–${v2}` : ""}`}`;
+const refLabel = ({ book, chap, v1, v2 }: Found, t: T = translate) => `${book.local} ${chap}${v1 === null ? "" : `:${v1}${v2 === 999 ? t(" onwards") : v2! > v1 ? `–${v2}` : ""}`}`;
 
 // Search: a reference ("Nau Ntơm 1:1", "John 3:16") opens that passage; anything else is looked for in the text
 function SearchPanel({ books, go, close }: PanelProps & { close: () => void }) {
+  const { t } = useLang();
   const [q, setQ] = useState("");
   const [result, setResult] = useState<(SearchResult & { q: string }) | null>(null);
   const [busy, setBusy] = useState(false);
@@ -758,20 +769,20 @@ function SearchPanel({ books, go, close }: PanelProps & { close: () => void }) {
   };
   const name = (code: string) => books.find((x) => x.code === code)?.local ?? code;
   return (
-    <Panel title="Search" sub="A reference, or words from a verse" wide top close={close}>
+    <Panel title={t("Search")} sub={t("A reference, or words from a verse")} wide top close={close}>
       <form className="search-form" role="search" onSubmit={submit}>
-        <label className="sr" htmlFor="searchText">Search the Bible</label>
+        <label className="sr" htmlFor="searchText">{t("Search the Bible")}</label>
         <input id="searchText" data-autofocus type="search" enterKeyHint="search" autoComplete="off" autoCapitalize="off" spellCheck={false}
-          placeholder="John 3:16, or brah ndu" value={q} onChange={(e) => type(e.target.value)} />
-        <button type="submit" className="btn pri">Search</button>
+          placeholder={t("John 3:16, or brah ndu")} value={q} onChange={(e) => type(e.target.value)} />
+        <button type="submit" className="btn pri">{t("Search")}</button>
       </form>
-      {refs.map((f) => <button key={f.book.code} className="hit" onClick={() => open(f)}><b>{refLabel(f)}</b><span>Open this passage</span></button>)}
-      {busy && <p className="hint" role="status">Searching…</p>}
-      {failed && <p className="hint" role="alert">The search didn’t finish. Try again.</p>}
+      {refs.map((f) => <button key={f.book.code} className="hit" onClick={() => open(f)}><b>{refLabel(f, t)}</b><span>{t("Open this passage")}</span></button>)}
+      {busy && <p className="hint" role="status">{t("Searching…")}</p>}
+      {failed && <p className="hint" role="alert">{t("The search didn’t finish. Try again.")}</p>}
       {result && !refs.length && <>
         <p className="hint" role="status">
-          {result.hits.length ? (result.more ? `First ${SEARCH_LIMIT} verses with “${result.q}”. Add more words to narrow it.` : `${result.hits.length} verse${result.hits.length === 1 ? "" : "s"} with “${result.q}”`) : `No verse has “${result.q}”. Check the spelling and accents.`}
-          {result.searched !== null && ` Searched only the ${result.searched} book${result.searched === 1 ? "" : "s"} saved on this device.`}
+          {result.hits.length ? (result.more ? t("First {n} verses with “{q}”. Add more words to narrow it.", { n: SEARCH_LIMIT, q: result.q }) : t(result.hits.length === 1 ? "{n} verse with “{q}”" : "{n} verses with “{q}”", { n: result.hits.length, q: result.q })) : t("No verse has “{q}”. Check the spelling and accents.", { q: result.q })}
+          {result.searched !== null && t(result.searched === 1 ? " Searched only the {n} book saved on this device." : " Searched only the {n} books saved on this device.", { n: result.searched })}
         </p>
         {result.hits.map((h) => <button key={`${h.b}|${h.c}|${h.v}`} className="hit" onClick={() => go(h.b, h.c, h.v)}>
           <b>{name(h.b)} {h.c}:{h.v}{h.end ? `–${h.end}` : ""}</b><span className="tx">{h.text}</span></button>)}
@@ -783,11 +794,12 @@ function SearchPanel({ books, go, close }: PanelProps & { close: () => void }) {
 function ChurchSelect({ id, label, none, value, list, onChange }: { id: string; label: string; none: string; value: ChurchChoice["church"]; list: ChurchChoice["list"]; onChange: (c: ChurchChoice["church"]) => void }) {
   // The chosen church stays listed when the list couldn't load (offline)
   const all = value && !list?.some((c) => c.id === value.id) ? [value, ...(list ?? [])] : list ?? [];
+  const { t } = useLang();
   return (
     <>
       <label className="sr" htmlFor={id}>{label}</label>
       <select id={id} className="select" value={value?.id ?? ""} onChange={(e) => onChange(all.find((c) => c.id === e.target.value) ?? null)}>
-        <option value="">{all.length ? none : "Needs a connection"}</option>
+        <option value="">{all.length ? none : t("Needs a connection")}</option>
         {all.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
     </>
@@ -796,6 +808,7 @@ function ChurchSelect({ id, label, none, value, list, onChange }: { id: string; 
 
 // Post to church group: shows which church will see the verse before anything is posted
 function SharePanel({ p, sync, churches, shared, passLabel, textOf, say, clearPicked, close }: PanelProps & { close: () => void }) {
+  const { t } = useLang();
   const pass = p.pass!;
   const uid = sync.session?.user.id ?? null;
   // Only a church the person belongs to can be shared to
@@ -821,45 +834,47 @@ function SharePanel({ p, sync, churches, shared, passLabel, textOf, say, clearPi
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uid || busy) return;
-    if (!audience) { setMsg("Choose the church that will see this."); return; }
-    if (!name.trim()) { setMsg("Add your name, so people know who shared it."); return; }
-    if (!navigator.onLine) { setMsg("You’re offline. Connect to share."); return; }
+    if (!audience) { setMsg(t("Choose the church that will see this.")); return; }
+    if (!name.trim()) { setMsg(t("Add your name, so people know who shared it.")); return; }
+    if (!navigator.onLine) { setMsg(t("You’re offline. Connect to share.")); return; }
     setBusy(true); setMsg(null);
     const error = await postShare({ church_id: audience.id, sharer_name: name.trim(), book_code: pass.b, chapter: pass.c, verse_from: pass.v1, verse_to: pass.v2, note: note.trim() });
     setBusy(false);
-    if (error) { setMsg(error); return; }
+    if (error) { setMsg(t(error)); return; }
     rememberName(uid, name.trim());
-    shared.reload(); clearPicked(); close(); say(`Posted to ${audience.name}`);
+    shared.reload(); clearPicked(); close(); say(t("Posted to {church}", { church: audience.name }));
   };
   return (
-    <Panel title="Post to church group" sub={passLabel(pass)} top close={close}>
+    <Panel title={t("Post to church group")} sub={passLabel(pass)} top close={close}>
       <div className="item"><p className="clip">{words}</p></div>
-      {!sync.session ? <Backup sync={sync} title="Sign in to share" intro="Only people who belong to a church can share. Signing in also keeps a copy of your highlights, saved verses and notes on your account." />
-        : !own ? <p className="hint" role="status">Checking your church…</p>
-        : own.error ? <div className="none" role="alert">{own.error}<div className="btns mid"><button className="btn" onClick={() => { setMine(null); setAgain((n) => n + 1); }}>Try again</button></div></div>
-        : !own.list?.length ? <div className="none">Only people who belong to a church can share.<br />Ask a church admin to add you on the Team page.</div>
+      {!sync.session ? <Backup sync={sync} title={t("Sign in to share")} intro={t("Only people who belong to a church can share. Signing in also keeps a copy of your highlights, saved verses and notes on your account.")} />
+        : !own ? <p className="hint" role="status">{t("Checking your church…")}</p>
+        : own.error ? <div className="none" role="alert">{t(own.error)}<div className="btns mid"><button className="btn" onClick={() => { setMine(null); setAgain((n) => n + 1); }}>{t("Try again")}</button></div></div>
+        : !own.list?.length ? <div className="none">{t("Only people who belong to a church can share.")}<br />{t("Ask a church admin to add you on the Team page.")}</div>
         : <form className="share-form" onSubmit={submit}>
-          <span className="k" aria-hidden="true">Church</span>
-          <ChurchSelect id="share-church" label="Church that will see this" none="Choose a church" value={audience} list={own.list} onChange={setPicked} />
-          {churches.church && !own.list.some((c) => c.id === churches.church!.id) && <p className="hint">You don’t belong to {churches.church.name}, so you can’t share to it.</p>}
-          {audience && <p className="hint">Anyone who opens this Bible and chooses <b>{audience.name}</b> will see the verse, your name and your note.</p>}
-          <label className="k" htmlFor="share-name">Your name</label>
+          <span className="k" aria-hidden="true">{t("Church")}</span>
+          <ChurchSelect id="share-church" label={t("Church that will see this")} none={t("Choose a church")} value={audience} list={own.list} onChange={setPicked} />
+          {churches.church && !own.list.some((c) => c.id === churches.church!.id) && <p className="hint">{t("You don’t belong to {church}, so you can’t share to it.", { church: churches.church.name })}</p>}
+          {audience && <p className="hint">{rich(t("Anyone who opens this Bible and chooses **{church}** will see the verse, your name and your note.", { church: audience.name }))}</p>}
+          <label className="k" htmlFor="share-name">{t("Your name")}</label>
           <input id="share-name" value={name} maxLength={60} onChange={(e) => setTyped(e.target.value)} autoComplete="name" />
-          <label className="k" htmlFor="share-note">Note (optional)</label>
+          <label className="k" htmlFor="share-note">{t("Note (optional)")}</label>
           <textarea id="share-note" value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} />
           {msg && <p className="hint" role="alert">{msg}</p>}
-          <div className="btns"><button type="button" className="btn" onClick={close}>Cancel</button><button type="submit" className="btn pri" disabled={busy || !audience}>{busy ? "Sharing…" : "Share"}</button></div>
+          <div className="btns"><button type="button" className="btn" onClick={close}>{t("Cancel")}</button><button type="submit" className="btn pri" disabled={busy || !audience}>{busy ? t("Sharing…") : t("Share")}</button></div>
         </form>}
     </Panel>
   );
 }
 
 function SharedPanel(props: PanelProps & { close: () => void }) {
-  return <Panel drawer title="Shared verses" sub={props.churches.church?.name} close={props.close}><SharedList {...props} /></Panel>;
+  const { t } = useLang();
+  return <Panel drawer title={t("Shared verses")} sub={props.churches.church?.name} close={props.close}><SharedList {...props} /></Panel>;
 }
 
 // The church's shared verses, newest first, and what you shared yourself
 function SharedList({ churches, shared, books, go, sync, passLabel, say }: PanelProps) {
+  const { t, lang } = useLang();
   const church = churches.church;
   const signedIn = !!sync.session;
   const [view, setView] = useState<"church" | "me">("church");
@@ -879,84 +894,87 @@ function SharedList({ churches, shared, books, go, sync, passLabel, say }: Panel
     for (const code of codes ? codes.split(",") : []) void getBook(code).then((t) => { if (live) setTexts((cur) => ({ ...cur, [code]: t })); }).catch(() => {});
     return () => { live = false; };
   }, [codes]);
-  const churchName = (id: string) => churches.list?.find((c) => c.id === id)?.name ?? "a church";
+  const churchName = (id: string) => churches.list?.find((c) => c.id === id)?.name ?? t("a church");
   const remove = async (r: MyShare) => {
-    if (!window.confirm(`Remove this shared verse from ${churchName(r.church_id)}?`)) return;
+    if (!window.confirm(t("Remove this shared verse from {church}?", { church: churchName(r.church_id) }))) return;
     const failed = await removeShare(r.id);
-    if (failed) say(failed); else shared.drop(r.id);
+    if (failed) say(t(failed)); else shared.drop(r.id);
   };
   const list = () => {
     if (!mineView && !church) return <>
-      <div className="none">Choose your church to see the verses shared with it.</div>
-      <ChurchSelect id="shared-church" label="Your church" none="Choose a church" value={null} list={churches.list} onChange={churches.choose} />
+      <div className="none">{t("Choose your church to see the verses shared with it.")}</div>
+      <ChurchSelect id="shared-church" label={t("Your church")} none={t("Choose a church")} value={null} list={churches.list} onChange={churches.choose} />
     </>;
     if (!rows) return error
-      ? <div className="none" role="alert">{error}<div className="btns mid"><button className="btn" onClick={shared.reload}>Try again</button></div></div>
-      : <p className="hint" role="status">Loading shared verses…</p>;
+      ? <div className="none" role="alert">{t(error)}<div className="btns mid"><button className="btn" onClick={shared.reload}>{t("Try again")}</button></div></div>
+      : <p className="hint" role="status">{t("Loading shared verses…")}</p>;
     const known = rows.filter((r) => books.some((b) => b.code === r.book_code));
-    if (!known.length) return mineView ? <div className="none">You haven’t shared any verses yet.</div>
-      : <div className="none">Nothing shared yet.<br />Select verses, then tap the share button <span className="inl"><Icon n="share" /></span>.</div>;
+    if (!known.length) return mineView ? <div className="none">{t("You haven’t shared any verses yet.")}</div>
+      : <div className="none">{t("Nothing shared yet.")}<br />{t("Select verses, then tap the share button")} <span className="inl"><Icon n="share" /></span>.</div>;
     return <>{known.map((r) => {
       const label = passLabel({ b: r.book_code, c: r.chapter, v1: r.verse_from, v2: r.verse_to });
       const words = versesInRange(texts[r.book_code]?.chapters[r.chapter]?.verses ?? [], r.verse_from, r.verse_to).map((v) => v.text).join(" ");
-      const when = new Date(r.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const when = new Date(r.created_at).toLocaleString(lang === "vi" ? "vi-VN" : undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       return (
         <div className="shared" key={r.id}>
           <button className="hit" onClick={() => go(r.book_code, r.chapter, r.verse_from, r.verse_to)}>
             <b>{label}</b>
             {words && <span className="tx two">{words}</span>}
             {r.note && <span className="nt">{r.note}</span>}
-            <span>{mineView ? `To ${churchName(r.church_id)}` : r.mine ? <strong>You</strong> : r.sharer_name} · {when}</span>
+            <span>{mineView ? t("To {church}", { church: churchName(r.church_id) }) : r.mine ? <strong>{t("You")}</strong> : r.sharer_name} · {when}</span>
           </button>
-          {(mineView || r.can_remove) && <button className="lnk" aria-label={`Remove ${label} shared by ${mineView || r.mine ? "you" : r.sharer_name}`} onClick={() => void remove(r)}>Remove</button>}
+          {(mineView || r.can_remove) && <button className="lnk" aria-label={t("Remove {ref} shared by {who}", { ref: label, who: mineView || r.mine ? t("you") : r.sharer_name })} onClick={() => void remove(r)}>{t("Remove")}</button>}
         </div>);
     })}</>;
   };
   return <>
-    {signedIn && <div className="views"><Seg label="Whose shares" value={view} options={[["church", "From church"], ["me", "Shared by me"]]} onChange={setView} /></div>}
+    {signedIn && <div className="views"><Seg label={t("Whose shares")} value={view} options={[["church", t("From church")], ["me", t("Shared by me")]]} onChange={setView} /></div>}
     {list()}
   </>;
 }
 
 // Settings: keep highlights, saved verses and notes on your account (sign in), so they survive a new phone
-function Backup({ sync, title = "Backup", intro = "Highlights, saved verses and notes are kept on this phone. Sign in to keep a copy on your account too." }: { sync: PanelProps["sync"]; title?: string; intro?: string }) {
+function Backup({ sync, title: titleIn, intro: introIn }: { sync: PanelProps["sync"]; title?: string; intro?: string }) {
+  const { t, lang } = useLang();
+  const title = titleIn ?? t("Backup");
+  const intro = introIn ?? t("Highlights, saved verses and notes are kept on this phone. Sign in to keep a copy on your account too.");
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const signIn = async (create: boolean) => {
     if (!supabase) return;
-    if (!email.trim() || pass.length < 6) { setMsg("Enter your email and a password of at least 6 characters."); return; }
+    if (!email.trim() || pass.length < 6) { setMsg(t("Enter your email and a password of at least 6 characters.")); return; }
     const creds = { email: email.trim(), password: pass };
     const { data, error } = create ? await supabase.auth.signUp(creds) : await supabase.auth.signInWithPassword(creds);
-    if (error) { setMsg(/invalid login/i.test(error.message) ? "That email and password don’t match. Check them and try again." : "Signing in didn’t work. Check the connection and try again."); return; }
-    if (create && !data.session) { setMsg("Account made. Check your email to confirm it, then sign in here."); return; }
+    if (error) { setMsg(/invalid login/i.test(error.message) ? t("That email and password don’t match. Check them and try again.") : t("Signing in didn’t work. Check the connection and try again.")); return; }
+    if (create && !data.session) { setMsg(t("Account made. Check your email to confirm it, then sign in here.")); return; }
     setPass(""); setMsg(null); setOpen(false);
   };
   if (!supabase) return null;
-  const when = sync.savedAt ? new Date(sync.savedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const when = sync.savedAt ? new Date(sync.savedAt).toLocaleString(lang === "vi" ? "vi-VN" : undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   if (sync.session) {
-    const line = sync.state === "syncing" ? "Saving to your account…"
-      : sync.state === "offline" ? "Offline. Changes stay on this device and are saved when you’re back online."
-      : sync.state === "missing" ? "Backup isn’t switched on yet. Ask the person who looks after the app."
-      : sync.state === "error" ? "Couldn’t save to your account just now. It will try again."
-      : `Saved to your account${when ? ` · ${when}` : ""}. Sign in on another phone to see them there.`;
+    const line = sync.state === "syncing" ? t("Saving to your account…")
+      : sync.state === "offline" ? t("Offline. Changes stay on this device and are saved when you’re back online.")
+      : sync.state === "missing" ? t("Backup isn’t switched on yet. Ask the person who looks after the app.")
+      : sync.state === "error" ? t("Couldn’t save to your account just now. It will try again.")
+      : `${t("Saved to your account")}${when ? ` · ${when}` : ""}. ${t("Sign in on another phone to see them there.")}`;
     return (
-      <div className="row"><div><div className="k">Backup</div><div className="d">{sync.session.user.email}<br />{line}</div></div>
-        <button className="btn" onClick={() => void supabase?.auth.signOut()}>Sign out</button></div>
+      <div className="row"><div><div className="k">{t("Backup")}</div><div className="d">{sync.session.user.email}<br />{line}</div></div>
+        <button className="btn" onClick={() => void supabase?.auth.signOut()}>{t("Sign out")}</button></div>
     );
   }
   return (
     <div className="row backup"><div><div className="k">{title}</div><div className="d">{intro}</div></div>
-      {!open ? <button className="btn" onClick={() => setOpen(true)}>Sign in</button> : (
+      {!open ? <button className="btn" onClick={() => setOpen(true)}>{t("Sign in")}</button> : (
         <form className="backup-form" onSubmit={(e) => { e.preventDefault(); void signIn(false); }}>
-          <label className="sr" htmlFor="bk-email">Email</label>
-          <input id="bk-email" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          <label className="sr" htmlFor="bk-pass">Password</label>
-          <input id="bk-pass" type="password" placeholder="Password (6+ characters)" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
+          <label className="sr" htmlFor="bk-email">{t("Email")}</label>
+          <input id="bk-email" type="email" placeholder={t("Email")} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <label className="sr" htmlFor="bk-pass">{t("Password")}</label>
+          <input id="bk-pass" type="password" placeholder={t("Password (6+ characters)")} value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" />
           <div className="backup-acts">
-            <button type="submit" className="btn pri">Sign in</button>
-            <button type="button" className="btn" onClick={() => void signIn(true)}>Create account</button>
+            <button type="submit" className="btn pri">{t("Sign in")}</button>
+            <button type="button" className="btn" onClick={() => void signIn(true)}>{t("Create account")}</button>
           </div>
           {msg && <p className="hint" role="alert">{msg}</p>}
         </form>
@@ -966,6 +984,7 @@ function Backup({ sync, title = "Backup", intro = "Highlights, saved verses and 
 }
 
 function SettingsPanel({ s, update, close, sync, books, current, churches }: PanelProps & { close: () => void }) {
+  const { t, lang, setLang } = useLang();
   const dark = s.theme ? s.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   const [saved, setSaved] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -978,36 +997,38 @@ function SettingsPanel({ s, update, close, sync, books, current, churches }: Pan
   const download = async () => {
     setBusy(true); setErr(null); stop.current = false;
     try { await saveWholeBible((d) => setSaved(d), () => stop.current); }
-    catch (e) { setErr((e as Error).message === "offline" ? "You’re offline. Connect and try again; books already saved stay saved." : (e as Error).message); }
+    catch (e) { setErr((e as Error).message === "offline" ? t("You’re offline. Connect and try again; books already saved stay saved.") : t((e as Error).message)); }
     setBusy(false);
   };
   return (
-    <Panel drawer title="Settings" close={close}>
-      <div className="row"><div><div className="k">Appearance</div><div className="d">{s.theme ? "Set here" : "Following your device"}</div></div>
-        <Seg label="Appearance" value={dark ? "dark" : "light"} options={[["light", "Light"], ["dark", "Dark"]]} onChange={(v) => update((p) => ({ ...p, theme: v }))} /></div>
-      <div className="row"><div className="k">Text size</div>
-        <Seg label="Text size" value={s.size} options={[["s", "Small"], ["m", "Medium"], ["l", "Large"]]} onChange={(v) => update((p) => ({ ...p, size: v }))} /></div>
-      <div className="row"><div className="k">Line spacing</div>
-        <Seg label="Line spacing" value={s.leading} options={[["compact", "Compact"], ["normal", "Normal"], ["relaxed", "Relaxed"]]} onChange={(v) => update((p) => ({ ...p, leading: v }))} /></div>
-      {!matchMedia(DESK).matches && <div className="row"><div><div className="k">Go to Scripture button</div><div className="d">The round button for slides</div></div>
-        <Seg label="Go to Scripture button" value={s.goScripture ? "show" : "hide"} options={[["show", "Show"], ["hide", "Hide"]]} onChange={(v) => update((p) => ({ ...p, goScripture: v === "show" }))} /></div>}
-      <div className="row"><div><div className="k">Your church</div><div className="d">For the service reading and shared verses. Nau Mpro on this browser uses the same choice.</div></div>
-        <ChurchSelect id="set-church" label="Your church" none="No church" value={churches.church} list={churches.list} onChange={churches.choose} /></div>
-      <div className="row"><div><div className="k">Post to church group</div>
-        <div className="d">Select verses and tap the church button to post them to your church, with your name and a short note. It doesn’t send anything to anyone’s phone.
-          <br /><b>Who can see it:</b> anyone who opens this Bible and chooses that church, with or without signing in. Shown under Shared, newest first.
-          <br /><b>Who can post:</b> signed-in members of the church (its admins and editors), up to 20 a day.
-          <br /><b>Removing:</b> you can take down your own posts, and the church’s admins can remove any of them.</div></div></div>
-      <div className="row"><div><div className="k">Offline reading</div>
-        <div className="d">{saved === null ? "Checking…" : saved >= 66 ? "The whole Bible is saved on this device." : `${saved} of 66 books saved on this device.`}
-          {saved !== null && saved < 66 && hereSaved !== null && <><br />{books.find((x) => x.code === s.book)?.local} (open now) is {hereSaved ? "saved" : "not saved yet"}.</>}{err && <><br />{err}</>}</div></div>
+    <Panel drawer title={t("Settings")} close={close}>
+      <div className="row"><div><div className="k">{t("Language")}</div><div className="d">{t("For the app’s buttons and menus. The Bible text stays Bunong.")}</div></div>
+        <Seg label={t("Language")} value={lang} options={[["en", "English"], ["vi", "Tiếng Việt"]]} onChange={setLang} /></div>
+      <div className="row"><div><div className="k">{t("Appearance")}</div><div className="d">{s.theme ? t("Set here") : t("Following your device")}</div></div>
+        <Seg label={t("Appearance")} value={dark ? "dark" : "light"} options={[["light", t("Light")], ["dark", t("Dark")]]} onChange={(v) => update((p) => ({ ...p, theme: v }))} /></div>
+      <div className="row"><div className="k">{t("Text size")}</div>
+        <Seg label={t("Text size")} value={s.size} options={[["s", t("Small")], ["m", t("Medium")], ["l", t("Large")]]} onChange={(v) => update((p) => ({ ...p, size: v }))} /></div>
+      <div className="row"><div className="k">{t("Line spacing")}</div>
+        <Seg label={t("Line spacing")} value={s.leading} options={[["compact", t("Compact")], ["normal", t("Normal")], ["relaxed", t("Relaxed")]]} onChange={(v) => update((p) => ({ ...p, leading: v }))} /></div>
+      {!matchMedia(DESK).matches && <div className="row"><div><div className="k">{t("Go to Scripture button")}</div><div className="d">{t("The round button for slides")}</div></div>
+        <Seg label={t("Go to Scripture button")} value={s.goScripture ? "show" : "hide"} options={[["show", t("Show")], ["hide", t("Hide")]]} onChange={(v) => update((p) => ({ ...p, goScripture: v === "show" }))} /></div>}
+      <div className="row"><div><div className="k">{t("Your church")}</div><div className="d">{t("For the service reading and shared verses. Nau Mpro on this browser uses the same choice.")}</div></div>
+        <ChurchSelect id="set-church" label={t("Your church")} none={t("No church")} value={churches.church} list={churches.list} onChange={churches.choose} /></div>
+      <div className="row"><div><div className="k">{t("Post to church group")}</div>
+        <div className="d">{t("Select verses and tap the church button to post them to your church, with your name and a short note. It doesn’t send anything to anyone’s phone.")}
+          <br />{rich(t("**Who can see it:** anyone who opens this Bible and chooses that church, with or without signing in. Shown under Shared, newest first."))}
+          <br />{rich(t("**Who can post:** signed-in members of the church (its admins and editors), up to 20 a day."))}
+          <br />{rich(t("**Removing:** you can take down your own posts, and the church’s admins can remove any of them."))}</div></div></div>
+      <div className="row"><div><div className="k">{t("Offline reading")}</div>
+        <div className="d">{saved === null ? t("Checking…") : saved >= 66 ? t("The whole Bible is saved on this device.") : t("{n} of 66 books saved on this device.", { n: saved })}
+          {saved !== null && saved < 66 && hereSaved !== null && <><br />{t(hereSaved ? "{book} (open now) is saved." : "{book} (open now) is not saved yet.", { book: books.find((x) => x.code === s.book)?.local ?? "" })}</>}{err && <><br />{err}</>}</div></div>
         {saved !== null && saved < 66 && (busy
-          ? <button className="btn" onClick={() => { stop.current = true; }}>Stop</button>
-          : <button className="btn pri" onClick={download}>Save all</button>)}
+          ? <button className="btn" onClick={() => { stop.current = true; }}>{t("Stop")}</button>
+          : <button className="btn pri" onClick={download}>{t("Save all")}</button>)}
       </div>
-      {busy && <progress className="prog" max={66} value={saved ?? 0} aria-label="Books saved" />}
+      {busy && <progress className="prog" max={66} value={saved ?? 0} aria-label={t("Books saved")} />}
       <Backup sync={sync} />
-      <p className="hint">Books you open are saved automatically. Nau Brah Ndu Ngơi: the Bunong Bible (Vietnam dialect).</p>
+      <p className="hint">{t("Books you open are saved automatically. Nau Brah Ndu Ngơi: the Bunong Bible (Vietnam dialect).")}</p>
     </Panel>
   );
 }

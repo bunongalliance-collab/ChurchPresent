@@ -44,6 +44,9 @@ body { margin: 0; overflow: hidden; }
 .nm-search::placeholder { color: var(--nm-muted); }
 .nm-icon { width: var(--nm-tap); height: var(--nm-tap); border-radius: 6px; flex: none; font-size: 1rem; }
 .nm-icon:hover, .nm-icon[aria-pressed="true"] { background: var(--nm-green-soft) !important; }
+/* English / Tiếng Việt switch for the app words (lib/i18n.ts) */
+.nm button.nm-lang { height: var(--nm-tap); min-width: var(--nm-tap); padding: 0 8px; border-radius: 6px; flex: none; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.02em; color: var(--nm-green) !important; border: 1px solid var(--nm-rule) !important; }
+.nm button.nm-lang:hover { background: var(--nm-green-soft) !important; }
 .nm-songs-btn { display: none; flex: none; height: var(--nm-tap); padding: 0 12px !important; border: 1px solid var(--nm-rule) !important; border-radius: 6px; font-size: 0.92rem; }
 .nm-back { display: none; flex: none; width: var(--nm-tap); height: var(--nm-tap); border-radius: 6px; font-size: 1.6rem; line-height: 1; }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { rich, useLang } from "../lib/i18n";
 import { chromeIntentUrl, inAppBrowser, isAndroid, isIOS } from "./install";
 
 // When the reader opens inside Facebook, Messenger or Instagram (their in-app browser cannot install apps):
@@ -13,6 +14,7 @@ const sGet = (k: string) => { try { return sessionStorage.getItem(k); } catch { 
 const sSet = (k: string) => { try { sessionStorage.setItem(k, "1"); } catch { /* storage blocked */ } };
 
 export default function OpenInBrowser() {
+  const { t } = useLang();
   const app = inAppBrowser();
   const android = isAndroid();
   const [show, setShow] = useState(() => !!app && !sGet(HIDE_KEY));
@@ -33,7 +35,7 @@ export default function OpenInBrowser() {
   const stay = () => { sSet(HIDE_KEY); setShow(false); };
   async function copy() {
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true); }
-    catch { window.prompt?.("Copy this link:", window.location.href); }
+    catch { window.prompt?.(t("Copy this link:"), window.location.href); }
   }
 
   return (
@@ -41,22 +43,22 @@ export default function OpenInBrowser() {
       <div className="nm-install-scrim" onClick={stay} />
       <div ref={box} className="nm-install" role="dialog" aria-modal="true" aria-labelledby="nm-open-h" aria-describedby="nm-open-d">
         <img className="nm-install-icon" src="/nau-mpro/icon-192.png" alt="" width="64" height="64" />
-        <h2 id="nm-open-h">Open in your browser</h2>
-        <p id="nm-open-d">You opened Nau Mpro inside {name}. To install the hymn book on your phone, open it in {android ? "Chrome" : "Safari"}.</p>
+        <h2 id="nm-open-h">{t("Open in your browser")}</h2>
+        <p id="nm-open-d">{t("You opened Nau Mpro inside {name}. To install the hymn book on your phone, open it in {browser}.", { name, browser: android ? "Chrome" : "Safari" })}</p>
         {android ? (
           <div className="nm-install-actions">
-            <a className="nm-install-go nm-install-link" href={chromeIntentUrl()}>Open in Chrome</a>
-            <button className="nm-install-later" onClick={stay}>Keep reading here</button>
+            <a className="nm-install-go nm-install-link" href={chromeIntentUrl()}>{t("Open in Chrome")}</a>
+            <button className="nm-install-later" onClick={stay}>{t("Keep reading here")}</button>
           </div>
         ) : (
           <>
             <ol className="nm-install-steps">
-              <li>Tap <b>⋯</b> {isIOS() ? "at the top or bottom of the screen" : "in the corner"}.</li>
-              <li>Choose <b>Open in {isIOS() ? "Safari" : "browser"}</b> (or <b>Open in external browser</b>).</li>
+              <li>{rich(t(isIOS() ? "Tap **⋯** at the top or bottom of the screen." : "Tap **⋯** in the corner."))}</li>
+              <li>{rich(t(isIOS() ? "Choose **Open in Safari** (or **Open in external browser**)." : "Choose **Open in browser** (or **Open in external browser**)."))}</li>
             </ol>
             <div className="nm-install-actions">
-              <button className="nm-install-go" onClick={() => void copy()}>{copied ? "Link copied: paste it in Safari" : "Copy link"}</button>
-              <button className="nm-install-later" onClick={stay}>Keep reading here</button>
+              <button className="nm-install-go" onClick={() => void copy()}>{copied ? t("Link copied: paste it in Safari") : t("Copy link")}</button>
+              <button className="nm-install-later" onClick={stay}>{t("Keep reading here")}</button>
             </div>
           </>
         )}

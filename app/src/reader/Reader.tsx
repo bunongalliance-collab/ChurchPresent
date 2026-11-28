@@ -7,6 +7,7 @@ import { PULL_THRESHOLD, usePullToRefresh } from "./usePullToRefresh";
 import { inAppBrowser, isStandalone } from "./install";
 import OpenInBrowser from "./OpenInBrowser";
 import PrayerForm from "./PrayerForm";
+import { locale, useLang } from "../lib/i18n";
 import { countSaved, keepStorage, prefetch, saveAll } from "./scores";
 import { followAlong, loadChurchList, loadTodayService, readerChurch, setReaderChurch, type PublishedService, type PubSub, type ReaderChurch } from "../lib/publishedService";
 
@@ -35,6 +36,7 @@ type Tab = "lyrics" | "score";
 type SideTab = "songs" | "today" | "prayer";
 
 export default function Reader() {
+  const { t, lang: uiLang, setLang: setUiLang } = useLang();   // app words: English or Vietnamese (lib/i18n.ts)
   const [load, setLoad] = useState<LoadResult | null>(null);
   const [q, setQ] = useState("");
   const [lang, setLang] = useState("");
@@ -168,7 +170,7 @@ export default function Reader() {
   const noteTimer = useRef(0);
   const { pull, state: pullState } = usePullToRefresh(sideRef, async () => {
     const ok = await reload();
-    setNoteBriefly(ok ? "Updated" : "Offline. Showing the saved copy.");
+    setNoteBriefly(ok ? t("Updated") : t("Offline. Showing the saved copy."));
   });
   function setNoteBriefly(text: string) {
     window.clearTimeout(noteTimer.current);
@@ -262,8 +264,8 @@ export default function Reader() {
     await keepStorage();
     const failed = await saveAll(allScores, setScoresSaved, ctl.signal);
     setSaving(false);
-    if (ctl.signal.aborted) setSaveNote("Paused. Tap again to continue.");
-    else setSaveNote(failed ? `${failed} could not be saved. Check the connection and tap again.` : "All music sheets are saved on this device.");
+    if (ctl.signal.aborted) setSaveNote(t("Paused. Tap again to continue."));
+    else setSaveNote(failed ? t("{n} could not be saved. Check the connection and tap again.", { n: failed }) : t("All music sheets are saved on this device."));
   }
 
   // Is the open song's sheet on this device? Checked again after saving, and after its images load.
@@ -289,12 +291,12 @@ export default function Reader() {
     setSavingOne("");
     setChecks((n) => n + 1);
     countSaved(allScores).then(setScoresSaved);
-    setNoteBriefly(failed ? "Could not save. Check the connection." : "Music sheet saved");
+    setNoteBriefly(failed ? t("Could not save. Check the connection.") : t("Music sheet saved"));
   }
   const lyricsStored = passage || load?.source === "saved" || load?.stored !== false;
   const canSave = typeof caches !== "undefined";
   const saveThisButton = canSave && thisSaved === false && (
-    <button className="nm-save-one" onClick={saveThis} disabled={!!savingOne}>{savingOne === sheetKey ? "Saving…" : "Save this sheet"}</button>
+    <button className="nm-save-one" onClick={saveThis} disabled={!!savingOne}>{savingOne === sheetKey ? t("Saving…") : t("Save this sheet")}</button>
   );
 
   // The next and previous songs' scores load in the background, so swiping shows them at once
@@ -365,12 +367,12 @@ export default function Reader() {
   };
 
   const savedLine = (() => {
-    if (!load) return "Loading songs…";
-    const n = `${all.length} song${all.length === 1 ? "" : "s"}`;
-    const when = load.savedAt ? new Date(load.savedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
-    if (load.source === "online") return load.stored === false ? `Lyrics could not be saved on this device · ${n}` : `Lyrics saved for offline · ${n}`;
-    if (load.source === "saved") return load.error ? `No connection · showing the lyrics saved ${when ? "on " + when : "earlier"} · ${n}` : `Lyrics saved for offline · ${n}`;
-    return load.error ? "Could not load songs. Connect to the internet once to save the hymn book on this device." : "No songs yet.";
+    if (!load) return t("Loading songs…");
+    const n = t(all.length === 1 ? "{n} song" : "{n} songs", { n: all.length });
+    const when = load.savedAt ? new Date(load.savedAt).toLocaleDateString(locale(uiLang), { day: "numeric", month: "short" }) : "";
+    if (load.source === "online") return load.stored === false ? t("Lyrics could not be saved on this device · {n}", { n }) : t("Lyrics saved for offline · {n}", { n });
+    if (load.source === "saved") return load.error ? (when ? t("No connection · showing the lyrics saved on {when} · {n}", { when, n }) : t("No connection · showing the lyrics saved earlier · {n}", { n })) : t("Lyrics saved for offline · {n}", { n });
+    return load.error ? t("Could not load songs. Connect to the internet once to save the hymn book on this device.") : t("No songs yet.");
   })();
 
   const cls = ["nm", song ? "reading" : "", noSheet ? "nosheet" : "", playing ? "playing" : "", drawer ? "drawer" : ""].filter(Boolean).join(" ");
@@ -378,46 +380,48 @@ export default function Reader() {
   return (
     <div className={cls} data-tab={noSheet ? "lyrics" : tab}>
       <header className="nm-bar">
-        {song && <button className="nm-songs-btn" onClick={() => setDrawer((d) => !d)} aria-expanded={drawer} aria-controls="nm-side">Songs</button>}
-        {song && <button className="nm-back" onClick={close} aria-label="Back to songs">‹</button>}
+        {song && <button className="nm-songs-btn" onClick={() => setDrawer((d) => !d)} aria-expanded={drawer} aria-controls="nm-side">{t("Songs")}</button>}
+        {song && <button className="nm-back" onClick={close} aria-label={t("Back to songs")}>‹</button>}
         <div className="nm-brand">Nau <span>Mpro</span></div>
-        <input className="nm-search" type="search" value={q} placeholder="Number, title or words" aria-label="Search songs"
+        <input className="nm-search" type="search" value={q} placeholder={t("Number, title or words")} aria-label={t("Search songs")}
           onChange={(e) => { setQ(e.target.value); setSideTabState("songs"); if (song && drawerLayout()) setDrawer(true); }}
           onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) open(shown[0]); }} />
         {!isStandalone() && !inAppBrowser() && (
-          <button className="nm-install-btn" onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL_EVENT))} title="Install the Nau Mpro app" aria-label="Install the Nau Mpro app">
+          <button className="nm-install-btn" onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL_EVENT))} title={t("Install the Nau Mpro app")} aria-label={t("Install the Nau Mpro app")}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <span>Install</span>
+            <span>{t("Install")}</span>
           </button>
         )}
-        <button className="nm-icon" onClick={() => setDark((d) => !d)} aria-pressed={dark} aria-label="Dark mode" title="Dark mode">◐</button>
+        <button className="nm-lang" onClick={() => setUiLang(uiLang === "vi" ? "en" : "vi")} lang={uiLang === "vi" ? "en" : "vi"}
+          aria-label={uiLang === "vi" ? "Switch to English" : "Chuyển sang tiếng Việt"} title={uiLang === "vi" ? "English" : "Tiếng Việt"}>{uiLang === "vi" ? "EN" : "VI"}</button>
+        <button className="nm-icon" onClick={() => setDark((d) => !d)} aria-pressed={dark} aria-label={t("Dark mode")} title={t("Dark mode")}>◐</button>
       </header>
 
       {song && (
         <div className="nm-head">
           {song.number && <span className="nm-hnum">{song.number}</span>}
-          <h1 className="nm-htitle">{song.title || "Untitled"}</h1>
+          <h1 className="nm-htitle">{song.title || t("Untitled")}</h1>
           <div className="nm-steps">
-            <button className="nm-step" onClick={() => prev && open(prev)} disabled={!prev} aria-label={prev ? `Previous song: ${prev.number} ${prev.title}` : "No previous song"} title="Previous song">‹</button>
-            <button className="nm-step" onClick={() => next && open(next)} disabled={!next} aria-label={next ? `Next song: ${next.number} ${next.title}` : "No next song"} title="Next song">›</button>
+            <button className="nm-step" onClick={() => prev && open(prev)} disabled={!prev} aria-label={prev ? t("Previous song: {n} {title}", { n: prev.number, title: prev.title }) : t("No previous song")} title={t("Previous song")}>‹</button>
+            <button className="nm-step" onClick={() => next && open(next)} disabled={!next} aria-label={next ? t("Next song: {n} {title}", { n: next.number, title: next.title }) : t("No next song")} title={t("Next song")}>›</button>
           </div>
           {!noSheet && (
-            <button className="nm-play" onClick={togglePlay} aria-pressed={playing} aria-label="Play" title={playing ? "Leave play mode" : "Play: music sheet fills the screen"}>
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" /></svg><span>{playing ? "Playing" : "Play"}</span>
+            <button className="nm-play" onClick={togglePlay} aria-pressed={playing} aria-label={t("Play")} title={playing ? t("Leave play mode") : t("Play: music sheet fills the screen")}>
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" /></svg><span>{playing ? t("Playing") : t("Play")}</span>
             </button>
           )}
         </div>
       )}
 
       {song && !noSheet && (
-        <div className="nm-tabs" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={tab === "lyrics"} aria-controls="nm-lyrics" onClick={() => setTab("lyrics")}>Lyrics</button>
-          <button role="tab" aria-selected={tab === "score"} aria-controls="nm-score" onClick={() => setTab("score")}>Music Sheet</button>
+        <div className="nm-tabs" role="tablist" aria-label={t("View")}>
+          <button role="tab" aria-selected={tab === "lyrics"} aria-controls="nm-lyrics" onClick={() => setTab("lyrics")}>{t("Lyrics")}</button>
+          <button role="tab" aria-selected={tab === "score"} aria-controls="nm-score" onClick={() => setTab("score")}>{t("Music Sheet")}</button>
         </div>
       )}
 
       <div className="nm-panes">
-        <aside ref={sideRef} className={`nm-side${pull ? " pulled" : ""}${pullState === "idle" ? "" : " pulling"}${showAsk ? " asking" : ""}`} id="nm-side" aria-label="Songs"
+        <aside ref={sideRef} className={`nm-side${pull ? " pulled" : ""}${pullState === "idle" ? "" : " pulling"}${showAsk ? " asking" : ""}`} id="nm-side" aria-label={t("Songs")}
           style={pull ? ({ "--nm-pull": `${pull}px` } as CSSProperties) : undefined}>
           {pullState !== "idle" && (
             <div className={`nm-ptr${pullState === "refreshing" ? " spin" : ""}`} aria-hidden="true">
@@ -427,45 +431,45 @@ export default function Reader() {
               </svg>
             </div>
           )}
-          {pullState === "ready" && <div className="nm-ptr-label" aria-hidden="true">Release to refresh</div>}
+          {pullState === "ready" && <div className="nm-ptr-label" aria-hidden="true">{t("Release to refresh")}</div>}
           {showAsk && (
             <section className="nm-ask" aria-labelledby="nm-ask-h">
-              <h2 id="nm-ask-h">Which church do you go to?</h2>
-              <p>We'll show your church's service each Sunday.</p>
+              <h2 id="nm-ask-h">{t("Which church do you go to?")}</h2>
+              <p>{t("We'll show your church's service each Sunday.")}</p>
               {churchList!.map((c) => (
                 <button key={c.id} className={`nm-church${churchId === c.id ? " on" : ""}`} onClick={() => pickChurch(c)}>
                   <span>{c.name}</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
                 </button>
               ))}
-              <button className="nm-later" onClick={() => (asking && church !== null ? setAsking(false) : pickChurch("none"))}>{asking && church !== null ? "Cancel" : "Not now"}</button>
+              <button className="nm-later" onClick={() => (asking && church !== null ? setAsking(false) : pickChurch("none"))}>{asking && church !== null ? t("Cancel") : t("Not now")}</button>
             </section>
           )}
           {/* Songs | Today | Prayer */}
-          <div className="nm-stabs" role="tablist" aria-label="Show">
-            <button role="tab" id="nm-stab-songs" aria-selected={sideTab === "songs"} aria-controls="nm-stp" onClick={() => setSideTab("songs")}>Songs</button>
+          <div className="nm-stabs" role="tablist" aria-label={t("Show")}>
+            <button role="tab" id="nm-stab-songs" aria-selected={sideTab === "songs"} aria-controls="nm-stp" onClick={() => setSideTab("songs")}>{t("Songs")}</button>
             <button role="tab" id="nm-stab-today" aria-selected={sideTab === "today"} aria-controls="nm-stp" onClick={() => setSideTab("today")}>
-              Today{service && todayItems.length > 0 && <span className="nm-stab-dot" aria-label=", a service is ready" />}
+              {t("Today")}{service && todayItems.length > 0 && <span className="nm-stab-dot" aria-label={t(", a service is ready")} />}
             </button>
-            <button role="tab" id="nm-stab-prayer" aria-selected={sideTab === "prayer"} aria-controls="nm-stp" onClick={() => setSideTab("prayer")}>Prayer</button>
+            <button role="tab" id="nm-stab-prayer" aria-selected={sideTab === "prayer"} aria-controls="nm-stp" onClick={() => setSideTab("prayer")}>{t("Prayer")}</button>
           </div>
           <div id="nm-stp" role="tabpanel" aria-labelledby={`nm-stab-${sideTab}`} className="nm-stp">
           {sideTab === "today" && (
             !churchId ? (
               <div className="nm-today nm-today-none">
-                <span className="nm-today-h">Today’s service</span>
-                <p>Choose your church to see its service each Sunday.</p>
-                <button className="nm-alt" onClick={() => setAsking(true)}>Choose your church</button>
+                <span className="nm-today-h">{t("Today’s service")}</span>
+                <p>{t("Choose your church to see its service each Sunday.")}</p>
+                <button className="nm-alt" onClick={() => setAsking(true)}>{t("Choose your church")}</button>
               </div>
             ) : !(service && todayItems.length > 0) ? (
               <div className="nm-today nm-today-none">
-                <span className="nm-today-h">Today’s service</span>
-                <p>Not ready yet. Check again on Sunday.</p>
+                <span className="nm-today-h">{t("Today’s service")}</span>
+                <p>{t("Not ready yet. Check again on Sunday.")}</p>
               </div>
             ) : (
-              <section className="nm-today nm-today-tab" aria-label="Today’s service">
+              <section className="nm-today nm-today-tab" aria-label={t("Today’s service")}>
                 <div className="nm-today-top">
-                  <span className="nm-today-h">Today’s service</span>
+                  <span className="nm-today-h">{t("Today’s service")}</span>
                   <span className="nm-today-d">{[service.title, service.dateLabel].filter(Boolean).join(" · ")}</span>
                 </div>
               <ol className="nm-today-list">
@@ -484,7 +488,7 @@ export default function Reader() {
                       return sg ? (
                         <button key={k} className={`nm-row nm-today-song${sg.id === selId ? " sel" : ""}`} onClick={() => open(sg)} aria-current={sg.id === selId ? "true" : undefined}>
                           <span className="nm-num">{sg.number}</span>
-                          <span className="nm-rt">{sg.title || "Untitled"}{isUnavailable(sg) && <span className="nm-na">Not available</span>}</span>
+                          <span className="nm-rt">{sg.title || t("Untitled")}{isUnavailable(sg) && <span className="nm-na">{t("Not available")}</span>}</span>
                         </button>
                       ) : <span key={k} className="nm-today-sub">{sub.text}</span>;
                     })}
@@ -500,8 +504,8 @@ export default function Reader() {
           )}
           {sideTab === "songs" && (<>
           {languages.length > 1 && (
-            <div className="nm-chips" role="group" aria-label="Language">
-              <button className={`nm-chip${!lang ? " on" : ""}`} aria-pressed={!lang} onClick={() => setLang("")}>All languages</button>
+            <div className="nm-chips" role="group" aria-label={t("Language")}>
+              <button className={`nm-chip${!lang ? " on" : ""}`} aria-pressed={!lang} onClick={() => setLang("")}>{t("All languages")}</button>
               {languages.map((l) => <button key={l} className={`nm-chip${lang === l ? " on" : ""}`} aria-pressed={lang === l} onClick={() => setLang(lang === l ? "" : l)}>{l}</button>)}
             </div>
           )}
@@ -509,16 +513,16 @@ export default function Reader() {
           {allScores.length > 0 && typeof caches !== "undefined" && (
             <div className="nm-offline">
               <span className="nm-offline-text" role="status">
-                {scoresSaved >= allScores.length ? `All ${allScores.length} music sheet pages saved for offline` : `Music sheet pages saved for offline: ${scoresSaved} of ${allScores.length}`}
-                {scoresSaved < allScores.length && <small>{`Saving downloads the sheet pictures for the ${sheetSongs} song${sheetSongs === 1 ? " that has" : "s that have"} one, about ${Math.max(1, Math.round((allScores.length - scoresSaved) * 0.15))} MB. Other songs have lyrics only.`}</small>}
+                {scoresSaved >= allScores.length ? t("All {n} music sheet pages saved for offline", { n: allScores.length }) : t("Music sheet pages saved for offline: {a} of {b}", { a: scoresSaved, b: allScores.length })}
+                {scoresSaved < allScores.length && <small>{t(sheetSongs === 1 ? "Saving downloads the sheet pictures for the {n} song that has one, about {mb} MB. Other songs have lyrics only." : "Saving downloads the sheet pictures for the {n} songs that have one, about {mb} MB. Other songs have lyrics only.", { n: sheetSongs, mb: Math.max(1, Math.round((allScores.length - scoresSaved) * 0.15)) })}</small>}
                 {saveNote && <small>{saveNote}</small>}
               </span>
               {scoresSaved < allScores.length && (
                 <button className="nm-offline-btn" onClick={saveScores} aria-pressed={saving}>
-                  {saving ? "Pause" : scoresSaved ? "Save the rest" : "Save all music sheets"}
+                  {saving ? t("Pause") : scoresSaved ? t("Save the rest") : t("Save all music sheets")}
                 </button>
               )}
-              {saving && <progress max={allScores.length} value={scoresSaved} aria-label="Music sheets saved" />}
+              {saving && <progress max={allScores.length} value={scoresSaved} aria-label={t("Music sheets saved")} />}
             </div>
           )}
           <ul className="nm-list">
@@ -526,112 +530,112 @@ export default function Reader() {
               <li key={s.id}>
                 <button className={`nm-row${s.id === selId ? " sel" : ""}`} onClick={() => open(s)} aria-current={s.id === selId ? "true" : undefined}>
                   <span className="nm-num">{s.number}</span>
-                  <span className="nm-rt">{s.title || "Untitled"}{isUnavailable(s) && <span className="nm-na">Not available</span>}</span>
+                  <span className="nm-rt">{s.title || t("Untitled")}{isUnavailable(s) && <span className="nm-na">{t("Not available")}</span>}</span>
                 </button>
               </li>
             ))}
-            {load && all.length > 0 && !shown.length && <li className="nm-empty">No songs match. Try a number, a title or a line of the words.</li>}
+            {load && all.length > 0 && !shown.length && <li className="nm-empty">{t("No songs match. Try a number, a title or a line of the words.")}</li>}
           </ul>
           </>)}
           </div>
           {churchList !== null || church !== null ? (
             <div className="nm-church-foot">
-              <span>{churchId && church !== "none" && church ? `Your church: ${church.name}` : "No church chosen"}</span>
-              <button onClick={() => setAsking(true)}>{churchId ? "Change church" : "Choose church"}</button>
+              <span>{churchId && church !== "none" && church ? t("Your church: {name}", { name: church.name }) : t("No church chosen")}</span>
+              <button onClick={() => setAsking(true)}>{churchId ? t("Change church") : t("Choose church")}</button>
             </div>
           ) : null}
         </aside>
 
-        <main className="nm-lyrics" id="nm-lyrics" ref={lyricsRef} aria-label="Lyrics" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <main className="nm-lyrics" id="nm-lyrics" ref={lyricsRef} aria-label={t("Lyrics")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {song && missing ? (
             <section className="nm-missing" aria-labelledby="nm-missing-h">
-              <h2 id="nm-missing-h">Song {song.number} is not available</h2>
-              <p>Its page is missing from the scanned hymn book, so the words and music sheet are not here.</p>
-              <p>Look up number {song.number} in a printed Nau Mpro book, or ask the person leading the singing.</p>
+              <h2 id="nm-missing-h">{t("Song {n} is not available", { n: song.number })}</h2>
+              <p>{t("Its page is missing from the scanned hymn book, so the words and music sheet are not here.")}</p>
+              <p>{t("Look up number {n} in a printed Nau Mpro book, or ask the person leading the singing.", { n: song.number })}</p>
               <div className="nm-actions">
-                <button className="nm-go" onClick={close}>Back to the song list</button>
-                {next && <button className="nm-alt" onClick={() => open(next)}>Next song</button>}
+                <button className="nm-go" onClick={close}>{t("Back to the song list")}</button>
+                {next && <button className="nm-alt" onClick={() => open(next)}>{t("Next song")}</button>}
               </div>
             </section>
           ) : song ? (
             <article className="nm-song" style={{ fontSize: `${size}px` }}>
               <div className="nm-facts">
                 {refLine && <span>{refLine}</span>}
-                {music?.key && <span>Key <b>{music.key}</b></span>}
-                {music?.meter && <span>Time <b>{music.meter}</b></span>}
+                {music?.key && <span>{t("Key")} <b>{music.key}</b></span>}
+                {music?.meter && <span>{t("Time")} <b>{music.meter}</b></span>}
                 {(song.category || song.language) && <span>{[song.category, song.language].filter(Boolean).join(" · ")}</span>}
                 <span className="nm-size">
-                  <button onClick={() => setSize((v) => Math.max(MIN_SIZE, v - 2))} disabled={size <= MIN_SIZE} aria-label="Smaller text" title="Smaller text">A−</button>
-                  <button onClick={() => setSize((v) => Math.min(MAX_SIZE, v + 2))} disabled={size >= MAX_SIZE} aria-label="Bigger text" title="Bigger text">A+</button>
+                  <button onClick={() => setSize((v) => Math.max(MIN_SIZE, v - 2))} disabled={size <= MIN_SIZE} aria-label={t("Smaller text")} title={t("Smaller text")}>A−</button>
+                  <button onClick={() => setSize((v) => Math.min(MAX_SIZE, v + 2))} disabled={size >= MAX_SIZE} aria-label={t("Bigger text")} title={t("Bigger text")}>A+</button>
                 </span>
               </div>
               <p className="nm-avail">
-                <span>{lyricsStored ? "Lyrics saved for offline" : "Lyrics need a connection next time"}</span>
-                {!passage && <span>{!hasSheet ? "No music sheet for this song"
-                  : !images.length ? "Music sheet (PDF) may need a connection"
-                  : !canSave ? "This browser can’t save the music sheet"
-                  : thisSaved === null ? "Checking the music sheet…"
-                  : thisSaved ? "Music sheet saved for offline" : "Music sheet not saved for offline"}</span>}
+                <span>{lyricsStored ? t("Lyrics saved for offline") : t("Lyrics need a connection next time")}</span>
+                {!passage && <span>{!hasSheet ? t("No music sheet for this song")
+                  : !images.length ? t("Music sheet (PDF) may need a connection")
+                  : !canSave ? t("This browser can’t save the music sheet")
+                  : thisSaved === null ? t("Checking the music sheet…")
+                  : thisSaved ? t("Music sheet saved for offline") : t("Music sheet not saved for offline")}</span>}
                 {saveThisButton}
               </p>
               {!!music?.chords.length && (
-                <div className="nm-chords" aria-label="Chords printed in this hymn">{music.chords.map((c, i) => <span key={i}>{c}</span>)}</div>
+                <div className="nm-chords" aria-label={t("Chords printed in this hymn")}>{music.chords.map((c, i) => <span key={i}>{c}</span>)}</div>
               )}
               {sections.length ? sections.map((sec, i) => (
                 <section key={i} className={`nm-sec${sec.chorus ? " chorus" : ""}`}>
                   {sec.label && <h2 className="nm-sec-label">{sec.label}</h2>}
                   {sec.lines.map((l, k) => <p key={k} className="nm-line">{l}</p>)}
                 </section>
-              )) : <p className="nm-empty">This song has no words yet.</p>}
+              )) : <p className="nm-empty">{t("This song has no words yet.")}</p>}
             </article>
           ) : (
             <section className="nm-welcome" aria-labelledby="nm-welcome-h">
-              <h1 id="nm-welcome-h">Choose a song</h1>
+              <h1 id="nm-welcome-h">{t("Choose a song")}</h1>
               <ul>
-                <li><b>Find it</b> by typing a number, a title or a line of the words in the search box.</li>
-                <li><b>Browse</b> the Songs list, or narrow it with the language buttons. <b>Today</b> has this Sunday’s service, and <b>Prayer</b> asks your church to pray for you.</li>
-                <li><b>Before church</b>, lyrics are saved for offline after they load. To have music sheets without a connection too, use “Save all music sheets” above the list.</li>
+                <li><b>{t("Find it")}</b>{t(" by typing a number, a title or a line of the words in the search box.")}</li>
+                <li><b>{t("Browse")}</b>{t(" the Songs list, or narrow it with the language buttons. ")}<b>{t("Today")}</b>{t(" has this Sunday’s service, and ")}<b>{t("Prayer")}</b>{t(" asks your church to pray for you.")}</li>
+                <li><b>{t("Before church")}</b>{t(", lyrics are saved for offline after they load. To have music sheets without a connection too, use “Save all music sheets” above the list.")}</li>
               </ul>
               <div className="nm-actions">
-                {firstToday && <button className="nm-go" onClick={() => open(firstToday)}>Start Today’s service: {firstToday.number} {firstToday.title}</button>}
-                <button className="nm-alt" onClick={openPrayer}>Send a prayer request</button>
+                {firstToday && <button className="nm-go" onClick={() => open(firstToday)}>{t("Start Today’s service: {n} {title}", { n: firstToday.number, title: firstToday.title })}</button>}
+                <button className="nm-alt" onClick={openPrayer}>{t("Send a prayer request")}</button>
               </div>
             </section>
           )}
         </main>
 
-        <section className="nm-score" id="nm-score" ref={scoreRef} aria-label="Music sheet" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <section className="nm-score" id="nm-score" ref={scoreRef} aria-label={t("Music sheet")} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {song && (images.length ? (
             <div className="nm-score-inner" style={{ width: `${zoom * 100}%` }}>
-              {!playing && thisSaved === false && <p className="nm-avail"><span>Music sheet not saved for offline</span>{saveThisButton}</p>}
-              {brokenSheet === sheetKey && <p className="nm-empty" role="alert">The music sheet could not load. It is not saved on this device yet: connect to the internet and open this song again.</p>}
+              {!playing && thisSaved === false && <p className="nm-avail"><span>{t("Music sheet not saved for offline")}</span>{saveThisButton}</p>}
+              {brokenSheet === sheetKey && <p className="nm-empty" role="alert">{t("The music sheet could not load. It is not saved on this device yet: connect to the internet and open this song again.")}</p>}
               {images.map((src, i) => (
                 <figure key={src}>
-                  <img src={src} alt={`Music sheet for hymn ${song.number}, part ${i + 1} of ${images.length}`} loading={i ? "lazy" : "eager"}
+                  <img src={src} alt={t("Music sheet for hymn {n}, part {i} of {c}", { n: song.number, i: i + 1, c: images.length })} loading={i ? "lazy" : "eager"}
                     onLoad={() => { setBrokenSheet(""); setChecks((n) => n + 1); }} onError={() => setBrokenSheet(sheetKey)} />
-                  {images.length > 1 && <figcaption>Part {i + 1} of {images.length}</figcaption>}
+                  {images.length > 1 && <figcaption>{t("Part {i} of {c}", { i: i + 1, c: images.length })}</figcaption>}
                 </figure>
               ))}
             </div>
           ) : pdf ? (
-            <p className="nm-empty"><a href={pdf} target="_blank" rel="noopener">Open the music sheet (PDF)</a></p>
+            <p className="nm-empty"><a href={pdf} target="_blank" rel="noopener">{t("Open the music sheet (PDF)")}</a></p>
           ) : (
-            <p className="nm-empty">{missing ? "This song is not available." : "No music sheet for this song."}</p>
+            <p className="nm-empty">{missing ? t("This song is not available.") : t("No music sheet for this song.")}</p>
           ))}
         </section>
       </div>
 
       {playing && (
-        <div className="nm-controls" role="toolbar" aria-label="Play controls">
-          <button onClick={() => step(-1)} aria-label="Previous system" title="Previous system">▲</button>
-          <button onClick={() => step(1)} aria-label="Next system" title="Next system">▼</button>
+        <div className="nm-controls" role="toolbar" aria-label={t("Play controls")}>
+          <button onClick={() => step(-1)} aria-label={t("Previous system")} title={t("Previous system")}>▲</button>
+          <button onClick={() => step(1)} aria-label={t("Next system")} title={t("Next system")}>▼</button>
           <span className="nm-sep" />
-          <button onClick={() => changeZoom(-0.1)} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" title="Zoom out">−</button>
+          <button onClick={() => changeZoom(-0.1)} disabled={zoom <= MIN_ZOOM} aria-label={t("Zoom out")} title={t("Zoom out")}>−</button>
           <span className="nm-zoom">{Math.round(zoom * 100)}%</span>
-          <button onClick={() => changeZoom(0.1)} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" title="Zoom in">+</button>
-          <button onClick={() => setZoom(1)} title="Fit to width">Fit</button>
+          <button onClick={() => changeZoom(0.1)} disabled={zoom >= MAX_ZOOM} aria-label={t("Zoom in")} title={t("Zoom in")}>+</button>
+          <button onClick={() => setZoom(1)} title={t("Fit to width")}>{t("Fit")}</button>
           <span className="nm-sep" />
-          <button onClick={togglePlay}>Done</button>
+          <button onClick={togglePlay}>{t("Done")}</button>
         </div>
       )}
       {drawer && <div className="nm-scrim" onClick={() => setDrawer(false)} />}
