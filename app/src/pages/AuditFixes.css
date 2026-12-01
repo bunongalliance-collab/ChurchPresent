@@ -63,3 +63,23 @@ html body .ct-app :is(button, input, select, textarea):disabled {
 @media (min-width: 901px) {
   html body .ct-app .lv2.lf.ref .lf-stop { overflow: clip; }
 }
+
+/* Readings V2 and Scripture: the three column cards round their corners like the Lyric page's cards */
+html body .ct-app .lv2.lf.ref .lv2-grid > .lv2-card,
+html body .ct-app .lv2.lf.ref .lv2-grid > .sc-col { border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
+
+/* Readings V2 and Scripture: no dashed lines above the step numbers, details or summaries (Lyric has none) */
+html body .ct-app .lv2.lf.ref .lv2-step-head,
+html body .ct-app .lv2.lf.ref details,
+html body .ct-app .lv2.lf.ref details > summary,
+html body .ct-app .lv2.lf.ref .lv2-preview-head { border-top: 0; }
+html body .ct-app .lv2.lf.ref details > summary { border-style: solid; }
+
+/* Readings V2 and Scripture: Lyric look. No dashed borders anywhere in the layout (boxes, summaries, step headers). */
+html body .ct-app .lv2.lf.ref .sc-box,
+html body .ct-app .lv2.lf.ref .sc-signin,
+html body .ct-app .lv2.lf.ref .sc-incoming,
+html body .ct-app .lv2.lf.ref .editor,
+html body .ct-app .lv2.lf.ref .lv2-step-head::before,
+html body .ct-app .lv2.lf.ref .lv2-step-head::after { border-style: solid; background-image: none; }
+html body .ct-app .lv2.lf.ref .lv2-step-head::before { content: none; }

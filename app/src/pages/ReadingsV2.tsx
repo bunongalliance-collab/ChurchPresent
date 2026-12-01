@@ -436,7 +436,7 @@ export default function ReadingsV2() {
   return (
     <>
       <NavBar />
-    <div className="lv2 rl lt">
+    <div className="lv2 lf ref rl">
       <header className="lv2-top">
         <div>
           <h1>Readings</h1>

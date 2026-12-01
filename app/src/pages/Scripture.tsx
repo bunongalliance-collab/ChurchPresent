@@ -890,7 +890,7 @@ export default function Scripture() {
   return (
     <>
       <NavBar />
-      <div className="sc rl">
+      <div className="sc rl lv2 lf ref">
         <header className="sc-top">
           <div className="sc-title">
             <h1>Scripture Slides</h1>
@@ -959,7 +959,7 @@ export default function Scripture() {
 
 
 
-        <div className="sc-body">
+        <div className="sc-body lv2-grid">
           {/* Edit the selected slide */}
           <section className="sc-col sc-edit" aria-label="Edit slide">
             <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
