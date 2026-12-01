@@ -1,3 +1,4 @@
+import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import NavBar from "../components/NavBar";
 import { loadTeam, useChurch, type Member } from "../lib/church";
@@ -92,7 +93,7 @@ export default function Prayer() {
   }
 
   async function remove(p: PrayerRequest) {
-    if (!window.confirm(`Delete the request from ${p.name || "Anonymous"}? This can't be undone.`)) return;
+    if (!(await askConfirm(`Delete the request from ${p.name || "Anonymous"}? This can't be undone.`))) return;
     setBusy(p.id);
     const err = await deletePrayer(p.id);
     setBusy("");

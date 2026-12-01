@@ -303,7 +303,7 @@ function TeamView({ cid, role, code, name }: { cid: string; role: Role; code: st
             }}>
               <input id="tm-invite" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Add by email, e.g. someone@example.com" aria-label="Email of the person to add" required />
               <select id="tm-invite-role" aria-label="Role" value={newRole} onChange={(e) => setNewRole(e.target.value as Role)}><option value="editor">Editor</option><option value="admin">Admin</option></select>
-              <button type="submit">Add</button>
+              <button type="submit">Add to team</button>
             </form>
             <p className="hint">They join when they sign in with this email. Until then they show as invited.</p>
           </>

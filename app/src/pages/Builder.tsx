@@ -1,3 +1,4 @@
+import { askConfirm } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { selectAll, supabase } from "../lib/supabase";
 import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
@@ -506,7 +507,7 @@ export default function Builder() {
 
   async function deletePresentation() {
     if (!currentId) { newPresentation(); return; }
-    if (!window.confirm("Delete this presentation?")) return;
+    if (!(await askConfirm("Delete this presentation?"))) return;
     if (supabase) {
       const r = await saveRow({ table: "presentations", op: "delete", id: currentId });
       if (r.status === "error") { say("Could not delete: " + r.message); return; }
@@ -570,7 +571,7 @@ export default function Builder() {
         </select>
         <div className="row">
           <button onClick={savePresentation}>Save</button>
-          <button className="secondary" onClick={newPresentation}>New</button>
+          <button className="secondary" onClick={newPresentation}>New presentation</button>
           <button className="secondary" onClick={duplicatePresentation}>Duplicate</button>
           <button className="secondary" onClick={deletePresentation} disabled={!mayDelete} title={mayDelete ? undefined : "Only the person who made it, or a church admin, can delete it"}>Delete</button>
           <button className="primary" onClick={present} disabled={!items.length}>Present</button>

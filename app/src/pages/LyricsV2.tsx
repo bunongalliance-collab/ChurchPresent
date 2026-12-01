@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./LyricsBlueprint.css";
-import "./LyricsLight.css";
+import "./LyricsReference.css";
 import PptxGenJS from "pptxgenjs";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
@@ -18,6 +18,22 @@ import { parseRows, songRowSchema } from "../lib/schemas";
 import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
 import { canEdit, saveChurchId, useChurch, useChurchNames } from "../lib/church";
 import { mayDiscard, songDirty, useUnsaved } from "../lib/unsaved";
+
+// Theme colours for the Lyric page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
+// Kept here so the other pages keep their own list.
+const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [
+  ...COLOR_PRESETS,
+  { name: "Dark", bg: "#020617", fg: "#ffffff" },
+  { name: "Light", bg: "#ffffff", fg: "#0f172a" },
+  { name: "Forest", bg: "#064e3b", fg: "#6ee7b7" },
+  { name: "Royal", bg: "#581c87", fg: "#fbcfe8" },
+  { name: "Midnight", bg: "#1e1b4b", fg: "#c7d2fe" },
+  { name: "Sunset", bg: "#431407", fg: "#fed7aa" },
+  { name: "Emerald", bg: "#022c22", fg: "#a7f3d0" },
+  { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
+  { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
+  { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
+];
 
 // Lyric V2: the Lyrics page in the find | edit | check layout.
 // It reads and writes the same songs, drafts and browser storage as the Lyrics page, so the two stay in step.
@@ -596,11 +612,9 @@ export default function LyricsV2({ skin }: { skin?: "blueprint" } = {}) {
   return (
     <>
       <NavBar />
-      <div className={`lv2 lf${skin === "blueprint" ? " bp" : ""}`}>
+      <div className={`lv2 lf${skin === "blueprint" ? " bp" : " ref"}`}>
         <header className="lv2-top">
-          <div className="lf-greet">
-            <h1>Create Slide Show</h1>
-          </div>
+          <h1 className="lv2-sr-title">Create Slide Show</h1>
           <SlideshowStrip inline extra={slideshowExtra} />
           <div className="lv2-top-actions lv2-top-actions-desk">
             <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>
@@ -708,74 +722,8 @@ export default function LyricsV2({ skin }: { skin?: "blueprint" } = {}) {
                   </button>
                 )}
 
-                {/* Slide Appearance: a button here; the controls open over the lyrics box */}
-                <details className="lv2-appearance cmp lf-ap">
-                  <summary className="lf-ap-btn">Slide Appearance <span className="lv2-summary">{appearanceSummary}</span> <span aria-hidden="true">▾</span></summary>
-                  <div className="lv2-cats lf-ap-panel">
-                    <div className="lv2-cat rv2-line">
-                      <h3 className="lv2-field-label">Text</h3>
-                      <div className="lv2-cat-body rv2-row">
-                        <div className="lv2-row">
-                        <label className="lv2-inline">Font
-                          <select id="font" value={font} onChange={(e) => setFont(e.target.value)}>
-                            {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                          </select>
-                        </label>
-                        <label className="lv2-inline">Lines
-                          <select id="perSlide" aria-label="Maximum lines per slide" value={perSlide} onChange={(e) => setPerSlide(parseInt(e.target.value, 10))}>
-                            {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
-                          </select>
-                        </label>
-                        </div>
-                        <div className="lv2-row">
-                        <div className="lv2-size-mode" role="radiogroup" aria-label="Font size mode">
-                          <label><input type="radio" name="sizeModeV2" checked={sizeMode === "auto"} onChange={() => setCustomSize("")} /> Auto</label>
-                          <label><input type="radio" name="sizeModeV2" checked={sizeMode === "manual"} onChange={() => setCustomSize(customSize || "60")} /> Manual</label>
-                        </div>
-                        <div className="lv2-slider">
-                          <input
-                            id="fontSize" type="range" min={20} max={200} step={1}
-                            disabled={sizeMode === "auto"}
-                            value={customSize ? parseInt(customSize, 10) : 60}
-                            onChange={(e) => setCustomSize(e.target.value)}
-                            aria-label="Font size in points"
-                          />
-                          <output>{customSize ? `${customSize} pt` : "Auto"}</output>
-                        </div>
-                        <button type="button" className="lv2-quick" onClick={() => setCustomSize(String(RECOMMENDED_PT))}>
-                          Recommended {RECOMMENDED_PT} pt
-                        </button>
-                        <button type="button" className="lv2-quick" title="Use the biggest size at which every verse of this song fits on one slide"
-                          onClick={() => { const n = fitLyricSize({ lyrics, removeRepeats, font, measure }); setCustomSize(n >= LYRIC_PT ? "" : String(n)); }}>
-                          Fit verses on one slide
-                        </button>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="lv2-cat rv2-line">
-                      <h3 className="lv2-field-label">Theme</h3>
-                      <div className="lv2-cat-body rv2-row">
-                        <div className="lv2-presets" role="group" aria-label="Recommended colours">
-                          {COLOR_PRESETS.map((p) => (
-                            <button key={p.name} type="button" className={`lv2-preset${colorBg === p.bg && colorText === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name} aria-pressed={colorBg === p.bg && colorText === p.fg}
-                              style={{ background: p.bg, color: p.fg }} onClick={() => { setColorBg(p.bg); setColorText(p.fg); }}>Aa</button>
-                          ))}
-                        </div>
-                        <label className="lv2-inline">Background <input type="color" value={colorBg} onChange={(e) => setColorBg(e.target.value)} /></label>
-                        <label className="lv2-inline">Text <input type="color" value={colorText} onChange={(e) => setColorText(e.target.value)} /></label>
-                      </div>
-                    </div>
-                    <div className="lv2-cat rv2-line">
-                      <h3 className="lv2-field-label">Show</h3>
-                      <div className="lv2-cat-body rv2-row">
-                        <label className="lv2-check"><input type="checkbox" checked={showTitle} onChange={(e) => setShowTitle(e.target.checked)} /> Title slide</label>
-                        <label className="lv2-check"><input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} /> Section labels</label>
-                        <label className="lv2-check"><input type="checkbox" checked={removeRepeats} onChange={(e) => setRemoveRepeats(e.target.checked)} /> Remove repeats</label>
-                      </div>
-                    </div>
-                  </div>
-                </details>
               </div>
+                {/* Slide Appearance: a button here; the controls open over the lyrics box */}
 
               {pendingUpdate && (
                 <div className="lv2-approve" role="alert">
@@ -800,23 +748,6 @@ export default function LyricsV2({ skin }: { skin?: "blueprint" } = {}) {
               </div>
 
               {/* Quick theme colours, then the font size, right under the lyrics */}
-              <div className="lf-quick" role="group" aria-label="Quick theme colours and font size">
-                <span className="lf-ql">Theme</span>
-                {COLOR_PRESETS.map((t) => {
-                  const on = colorBg.toLowerCase() === t.bg.toLowerCase() && colorText.toLowerCase() === t.fg.toLowerCase();
-                  return (
-                    <button key={t.name} type="button" className={`lf-q${on ? " on" : ""}`} title={t.name} aria-label={t.name} aria-pressed={on}
-                      style={{ background: t.bg, color: t.fg }} onClick={() => { setColorBg(t.bg); setColorText(t.fg); }}>Aa</button>
-                  );
-                })}
-                <span className="lf-qsize">
-                  <span className="lf-ql">Size</span>
-                  <button type="button" className="lf-qb" aria-label="Smaller text" onClick={() => setSizeClamped(sizeNow - 2)}>A−</button>
-                  <input type="range" min={20} max={200} step={1} value={Math.min(200, Math.max(20, sizeNow))} onChange={(e) => setSizeClamped(parseInt(e.target.value, 10))} aria-label="Font size in points" />
-                  <button type="button" className="lf-qb" aria-label="Larger text" onClick={() => setSizeClamped(sizeNow + 2)}>A+</button>
-                  <output className="lf-qo">{sizeNow} pt</output>
-                </span>
-              </div>
               {warning && <p className="lv2-status">{warning}</p>}
 
               <div className="lv2-actions">
@@ -849,6 +780,77 @@ export default function LyricsV2({ skin }: { skin?: "blueprint" } = {}) {
                   <button className="secondary small" onClick={() => { window.location.hash = "#builder"; }}>Open Presentation Builder</button>
                 </div>
               )}
+                <details className="lv2-appearance cmp lf-ap">
+                  <summary className="lf-ap-btn">Slide Appearance <span className="lv2-summary">{appearanceSummary}</span></summary>
+                  <div className="lv2-cats lf-ap-panel">
+                  <div className="sc-field">
+                  <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
+                    <div className="fmt-toolbar">
+                      <label className="tool-color">Font <select id="font" value={font} onChange={(e) => setFont(e.target.value)}>
+                        {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                      </select></label>
+                      <label className="tool-color">Lines <select id="perSlide" aria-label="Maximum lines per slide" value={perSlide} onChange={(e) => setPerSlide(parseInt(e.target.value, 10))}>
+                        {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select></label>
+                    </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Colours</span><div className="rv2-row">
+                    <div className="fmt-toolbar">
+                      <label className="tool-color">Background <input type="color" value={colorBg} onChange={(e) => setColorBg(e.target.value)} aria-label="Background colour" /></label>
+                      <label className="tool-color">Text <input type="color" value={colorText} onChange={(e) => setColorText(e.target.value)} aria-label="Text colour" /></label>
+                    </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
+                    <div className="fmt-toolbar" role="radiogroup" aria-label="Font size mode">
+                      <label className="tool"><input type="radio" name="sizeModeV2" checked={sizeMode === "auto"} onChange={() => setCustomSize("")} /> Auto</label>
+                      <label className="tool"><input type="radio" name="sizeModeV2" checked={sizeMode === "manual"} onChange={() => setCustomSize(customSize || "60")} /> Manual</label>
+                    </div>
+                    <div className="fmt-size rl-qsize">
+                      <button type="button" className="rl-qb" aria-label="Smaller text" disabled={sizeMode === "auto"} onClick={() => setCustomSize(String(Math.max(20, (customSize ? parseInt(customSize, 10) : 60) - 2)))}>A−</button>
+                      <input id="fontSize" type="range" min={20} max={200} step={1} disabled={sizeMode === "auto"} value={customSize ? parseInt(customSize, 10) : 60} onChange={(e) => setCustomSize(e.target.value)} aria-label="Font size in points" />
+                      <button type="button" className="rl-qb" aria-label="Larger text" disabled={sizeMode === "auto"} onClick={() => setCustomSize(String(Math.min(200, (customSize ? parseInt(customSize, 10) : 60) + 2)))}>A+</button>
+                      <output>{customSize ? `${customSize} pt` : "Auto"}</output>
+                      <button className="tool" type="button" onClick={() => setCustomSize("")} disabled={sizeMode === "auto"}>Auto</button>
+                    </div>
+                    <div className="fmt-toolbar">
+                      <button type="button" className="tool" onClick={() => setCustomSize(String(RECOMMENDED_PT))}>Recommended {RECOMMENDED_PT} pt</button>
+                      <button type="button" className="tool" title="Use the biggest size at which every verse of this song fits on one slide"
+                        onClick={() => { const n = fitLyricSize({ lyrics, removeRepeats, font, measure }); setCustomSize(n >= LYRIC_PT ? "" : String(n)); }}>Fit verses on one slide</button>
+                    </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
+                    <div className="fmt-presets" role="group" aria-label="Recommended colours">
+                      {LYRIC_THEMES.map((p) => (
+                        <button key={p.name} type="button" className={`sc-preset${colorBg === p.bg && colorText === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name} aria-pressed={colorBg === p.bg && colorText === p.fg}
+                          style={{ background: p.bg, color: p.fg }} onClick={() => { setColorBg(p.bg); setColorText(p.fg); }}>Aa</button>
+                      ))}
+                    </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Show</span><div className="rv2-row">
+                    <label className="lv2-check"><input type="checkbox" checked={showTitle} onChange={(e) => setShowTitle(e.target.checked)} /> Title slide</label>
+                    <label className="lv2-check"><input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} /> Section labels</label>
+                    <label className="lv2-check"><input type="checkbox" checked={removeRepeats} onChange={(e) => setRemoveRepeats(e.target.checked)} /> Remove repeats</label>
+                  </div></div>
+                  </div>
+                  </div>
+                </details>
+              <div className="lf-quick" role="group" aria-label="Quick theme colours and font size">
+                <span className="lf-ql">Theme</span>
+                {LYRIC_THEMES.map((t) => {
+                  const on = colorBg.toLowerCase() === t.bg.toLowerCase() && colorText.toLowerCase() === t.fg.toLowerCase();
+                  return (
+                    <button key={t.name} type="button" className={`lf-q${on ? " on" : ""}`} title={t.name} aria-label={t.name} aria-pressed={on}
+                      style={{ background: t.bg, color: t.fg }} onClick={() => { setColorBg(t.bg); setColorText(t.fg); }}>Aa</button>
+                  );
+                })}
+                <span className="lf-qsize">
+                  <span className="lf-ql">Size</span>
+                  <button type="button" className="lf-qb" aria-label="Smaller text" onClick={() => setSizeClamped(sizeNow - 2)}>A−</button>
+                  <input type="range" min={20} max={200} step={1} value={Math.min(200, Math.max(20, sizeNow))} onChange={(e) => setSizeClamped(parseInt(e.target.value, 10))} aria-label="Font size in points" />
+                  <button type="button" className="lf-qb" aria-label="Larger text" onClick={() => setSizeClamped(sizeNow + 2)}>A+</button>
+                  <output className="lf-qo">{sizeNow} pt</output>
+                </span>
+              </div>
             </section>
           </div>
 

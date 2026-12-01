@@ -22,6 +22,8 @@ import Home from "./pages/Home";
 import Demos from "./pages/Demos";
 import Readings from "./pages/Readings";
 import Toasts from "./components/Toasts";
+import "./pages/ReferenceTheme.css";   // app-wide dark reference look; loaded last so it wins
+import "./pages/AuditFixes.css";
 
 // Pages in one app, chosen by the address hash:
 // "#projector" = projector view, "#builder" = presentation builder, "#scripture" = scripture slides,
@@ -35,6 +37,12 @@ export default function App() {
   }, []);
   // Some pages take extra data after a colon (#builder:<id>), so route on the part before it
   const page = hash.split(":")[0];
+  // The reference's dark look applies to every page except the landing page and the output screens (projector, thumbnail, overlays, service)
+  useEffect(() => {
+    const landing = page === "" || page === "#" || page === "#home" || page === "#home-new" || page === "#home-old";
+    const output = ["#projector", "#thumbnail", "#lowerthird", "#service"].includes(page);
+    document.documentElement.classList.toggle("ref-dark", !landing && !output);
+  }, [page]);
   const body = renderPage(page);
   return <div className="ct-app">{body}<Toasts /></div>;
 }

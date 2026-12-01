@@ -1,3 +1,4 @@
+import { askConfirm, askText } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, supabase } from "../lib/supabase";
@@ -9,10 +10,11 @@ import SlideshowStrip from "../components/SlideshowStrip";
 import { queueReading, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
-import { COLOR_PRESETS, FONTS, READING_BOX_H, RECOMMENDED_PT, SCRIPTURE_BOX_W, SLIDE_PAD, browserMeasure, layoutPassage, passageAutoSize } from "../lib/slides";
-import { carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
+import { READING_BOX_H, RECOMMENDED_PT, SCRIPTURE_BOX_W, SLIDE_PAD, browserMeasure, layoutPassage, passageAutoSize } from "../lib/slides";
+import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, setVerseMode, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { setTextSelection, VerseTextBox } from "../components/RichTextBox";
+import { READING_THEMES } from "./Readings";
 import { downloadDeckPptx } from "../lib/pptx";
 import type { ProjDeck, ProjSlide } from "./Projector";
 import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
@@ -48,7 +50,10 @@ export function readingSlides(content: string, look: ReadingLook): { rows: strin
   const size = look.customSize > 0 ? look.customSize : passageAutoSize(all.join(" ").split(/\s+/).filter(Boolean), look.font, RECOMMENDED_PT, measure);
   return paragraphs.flatMap((p) => {
     const words = p.join(" ").split(/\s+/).filter(Boolean);
-    const { slides: laid, tooWide } = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, READING_BOX_H, measure);
+    const laidOut = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, READING_BOX_H, measure);
+    const tooWide = laidOut.tooWide;
+    // Colours and bold/italic carry from one row to the next, so every row of a coloured run is coloured
+    const laid = carryFormattingSlides(laidOut.slides);
     return laid.map((rows, k) => ({ rows, size, tooWide: k === 0 ? tooWide : [] }));
   });
 }
@@ -92,6 +97,8 @@ export default function ReadingsV2() {
   const [, setAddedNow] = useState<string[]>([]);
   const [newCat, setNewCat] = useState("");
   const [sel, setSel] = useState({ start: 0, end: 0 });
+  const [pickColor, setPickColor] = useState("#ff5050");
+  const [pickHighlight, setPickHighlight] = useState("#fff176");
   const seedingFor = useRef<string | null>(null);
   // The current church decides which categories show and who may edit; switching church reloads them
   const church = useChurch();
@@ -283,7 +290,7 @@ export default function ReadingsV2() {
     setNewCat("");
   }
   async function renameCategory(c: Category) {
-    const name = window.prompt("Rename category", c.name)?.trim();
+    const name = (await askText("Rename category", c.name))?.trim();
     if (!name || name === c.name) return;
     if (supabase && user) {
       const r = await saveRow({ table: "reading_categories", op: "update", id: c.id, data: { name } });
@@ -308,7 +315,7 @@ export default function ReadingsV2() {
     writeCategories(withSort);
   }
   async function deleteCategory(c: Category) {
-    if (!window.confirm(`Delete the category "${c.name}"? Its readings move to Other.`)) return;
+    if (!(await askConfirm(`Delete the category "${c.name}"? Its readings move to Other.`))) return;
     if (supabase && user) {
       const r = await saveRow({ table: "reading_categories", op: "delete", id: c.id });
       if (r.status === "error") { say("Could not delete: " + r.message, true); return; }
@@ -353,6 +360,12 @@ export default function ReadingsV2() {
     const r = kind === "text"
       ? setColors(content, sel.start, sel.end, { c: off ? null : hex })
       : setColors(content, sel.start, sel.end, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
+    if (r) put(r.text, r.start, r.end);
+  }
+  // Normal text / verse number on the selected text; pressing it again goes back to automatic
+  function applyVerseMode(mode: "v" | "n") {
+    if (sel.start === sel.end) { say("Select the text in the box first.", true); return; }
+    const r = setVerseMode(content, sel.start, sel.end, mode);
     if (r) put(r.text, r.start, r.end);
   }
   function clearFormat() {
@@ -513,67 +526,7 @@ export default function ReadingsV2() {
             </div>
           )}
 
-          <div className="rv2-dock">
-          <details className="lv2-appearance" open>
-            <summary>Slide Appearance <span className="lv2-summary">{look.font} · {look.customSize ? `${look.customSize} pt` : "Automatic size"}</span></summary>
             {slides.some((x) => x.tooWide.length > 0) && <p className="sc-warn" role="alert">A word is too wide for the slide at this size. Reduce the font size.</p>}
-            <div className="lv2-appearance-grid">
-              <div className="lv2-group rv2-line">
-                <span className="lv2-field-label" title="Select text in the box first, then pick a style">Format</span>
-                <div className="rv2-row">
-                <div className="fmt-toolbar" role="toolbar" aria-label="Formatting">
-                  <button className={`tool${active().b ? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!active().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
-                  <button className={`tool${active().i ? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!active().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
-                  <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
-                  <button className="tool" onClick={clearFormat} aria-label="Clear formatting of selected text">Clear</button>
-                </div>
-                <div className="fmt-swatches" aria-label="Ready-made text colours">
-                  {TEXT_COLOR_OPTIONS.map((c) => <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColor(c, "text")}>A</button>)}
-                </div>
-                </div>
-              </div>
-              <div className="lv2-group rv2-line">
-                <span className="lv2-field-label">Highlight</span>
-                <div className="rv2-row">
-                <div className="fmt-swatches" aria-label="Ready-made highlight colours">
-                  {HIGHLIGHT_OPTIONS.map((c) => <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColor(c, "highlight")}>A</button>)}
-                </div>
-                </div>
-              </div>
-              <div className="lv2-group rv2-line">
-                <span className="lv2-field-label">Type</span>
-                <div className="rv2-row">
-                  <select id="rv2-font" aria-label="Font" value={look.font} onChange={(e) => setLook({ ...look, font: e.target.value })}>
-                    {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                  </select>
-                  <div className="lv2-size-mode" role="radiogroup" aria-label="Font size mode">
-                    <label><input type="radio" name="rv2Size" checked={!look.customSize} onChange={() => setLook({ ...look, customSize: 0 })} /> Auto</label>
-                    <label><input type="radio" name="rv2Size" checked={!!look.customSize} onChange={() => setLook({ ...look, customSize: look.customSize || 60 })} /> Manual</label>
-                  </div>
-                  <div className="lv2-slider rl-qsize">
-                    <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => setLook({ ...look, customSize: Math.max(20, (look.customSize || 60) - 2) })}>A−</button>
-                    <input type="range" min={20} max={200} step={1} disabled={!look.customSize} value={look.customSize || 60} onChange={(e) => setLook({ ...look, customSize: parseInt(e.target.value, 10) })} aria-label="Font size in points" />
-                    <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => setLook({ ...look, customSize: Math.min(200, (look.customSize || 60) + 2) })}>A+</button>
-                    {look.customSize ? <output>{look.customSize} pt</output> : null}
-                  </div>
-                  <button type="button" className="lv2-quick" onClick={() => setLook({ ...look, customSize: RECOMMENDED_PT })}>Recommended {RECOMMENDED_PT} pt</button>
-                </div>
-              </div>
-              <div className="lv2-group rv2-line">
-                <span className="lv2-field-label">Theme</span>
-                <div className="rv2-row">
-                <div className="lv2-presets" role="group" aria-label="Recommended colours">
-                  {COLOR_PRESETS.map((p) => <button key={p.name} type="button" className={`lv2-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name} aria-pressed={look.bg === p.bg && look.fg === p.fg} style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>)}
-                </div>
-                <div className="lv2-colors">
-                  <label>Bg <input type="color" value={look.bg} onChange={(e) => setLook({ ...look, bg: e.target.value })} /></label>
-                  <label>Text <input type="color" value={look.fg} onChange={(e) => setLook({ ...look, fg: e.target.value })} /></label>
-                </div>
-                </div>
-              </div>
-            </div>
-          </details>
-          </div>
 
           <details className="lv2-appearance lv2-cats">
             <summary>Manage categories</summary>
@@ -589,10 +542,66 @@ export default function ReadingsV2() {
               ))}
               <div className="lv2-cat-row">
                 <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="New category" aria-label="New category name" />
-                <button className="secondary small" onClick={addCategory} disabled={!newCat.trim()}>Add</button>
+                <button className="secondary small" onClick={addCategory} disabled={!newCat.trim()}>Add category</button>
               </div>
             </div>
           </details>
+                <div className="sc-format-dock cmp">
+                <div className="sc-field">
+                  <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
+                  <div className="fmt-toolbar">
+                    <button className={`tool${active().b ? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!active().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
+                    <button className={`tool${active().i ? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!active().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
+                    <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
+                    <label className="tool-color" title="Text colour for the selected text">Text <input type="color" value={pickColor} onChange={(e) => { setPickColor(e.target.value); applyColor(e.target.value, "text"); }} aria-label="Pick text colour" /></label>
+                    <button className="tool" onClick={() => applyColor(pickColor, "text")} aria-label="Colour the selected text">Colour</button>
+                    <label className="tool-color" title="Highlight colour for the selected text">Highlight <input type="color" value={pickHighlight} onChange={(e) => { setPickHighlight(e.target.value); applyColor(e.target.value, "highlight"); }} aria-label="Pick highlight colour" /></label>
+                    <button className="tool" onClick={() => applyColor(pickHighlight, "highlight")} aria-label="Highlight the selected text">Mark</button>
+                    <button className={`tool${active().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!active().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
+                    <button className={`tool${active().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!active().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
+                    <button className="tool" onClick={clearFormat} aria-label="Clear formatting of the selected text">Clear</button>
+                    <label className="tool-color" title="Verse number colour (not used on reading slides yet)">Verse no. <input type="color" value={look.fg} disabled aria-label="Verse number colour (not available for readings yet)" /></label>
+                    <span className="fmt-align" role="group" aria-label="Text alignment">
+                      {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
+                        <button key={v} type="button" className="tool" disabled aria-label={`${title} (not available for readings yet)`} title={`${title} (not available for readings yet)`}>{label}</button>
+                      ))}
+                    </span>
+                    <button className="tool" onClick={() => setContent(stripMarkers(content))} title="Remove all formatting from this reading">Reset</button>
+                  </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Colours</span><div className="rv2-row">
+                  <div className="fmt-swatch-row">
+                  <div className="fmt-swatches" aria-label="Ready-made text colours">
+                    {TEXT_COLOR_OPTIONS.map((c) => (
+                      <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColor(c, "text")}>A</button>
+                    ))}
+                  </div>
+                  <div className="fmt-swatches" aria-label="Ready-made highlight colours">
+                    {HIGHLIGHT_OPTIONS.map((c) => (
+                      <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColor(c, "highlight")}>A</button>
+                    ))}
+                  </div>
+                  </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
+                  <div className="fmt-size rl-qsize">
+                    <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => setLook({ ...look, customSize: Math.max(20, (look.customSize || 60) - 2) })}>A−</button>
+                    <input type="range" min={20} max={200} step={1} disabled={!look.customSize} value={look.customSize || 60} onChange={(e) => setLook({ ...look, customSize: parseInt(e.target.value, 10) })} aria-label="Text size" />
+                    <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => setLook({ ...look, customSize: Math.min(200, (look.customSize || 60) + 2) })}>A+</button>
+                    <output>{look.customSize ? `${look.customSize} pt` : "Auto"}</output>
+                    <button className="tool" onClick={() => setLook({ ...look, customSize: 0 })} disabled={!look.customSize}>Auto</button>
+                  </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
+                  <div className="fmt-presets" role="group" aria-label="Recommended colours">
+                    {READING_THEMES.map((p) => (
+                      <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
+                        style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
+                    ))}
+                  </div>
+                  </div></div>
+                </div>
+                </div>
         </section>
 
         {/* Check the slides */}
