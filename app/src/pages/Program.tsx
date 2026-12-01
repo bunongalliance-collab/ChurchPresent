@@ -533,7 +533,7 @@ export default function Program() {
         <p>Saved in the database, so everyone who uses the app sees the same names. You need to be signed in to add or remove a name.</p>
         <div className="pg-people-add">
           <input className="pg-field" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addPerson(); }} placeholder="Add a name" aria-label="Add a person" />
-          <button className="pg-btn" onClick={addPerson} disabled={!newPerson.trim()}>Add</button>
+          <button className="pg-btn" onClick={addPerson} disabled={!newPerson.trim()}>Add person</button>
         </div>
         <ul className="pg-people-list">
           {people.map((p) => (

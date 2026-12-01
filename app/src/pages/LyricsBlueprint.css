@@ -62,7 +62,7 @@ html body .ct-app .lf.bp .lv2-card { background: var(--bp-paper); border: 0; bor
 html body .ct-app .lf.bp input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 html body .ct-app .lf.bp select,
 html body .ct-app .lf.bp textarea { border-radius: 8px; border: 1px solid var(--bp-hair); background: var(--bp-paper); color: var(--bp-ink); font: 400 16px/1.2 var(--bp-sans); letter-spacing: -0.04px; padding: 8px 12px; box-shadow: none; transition: border-color var(--bp-ease); }
-html body .ct-app .lf.bp input:focus, html body .ct-app .lf.bp select:focus, html body .ct-app .lf.bp textarea:focus { border-color: var(--bp-orange); outline: none; }
+html body .ct-app .lf.bp input:focus, html body .ct-app .lf.bp select:focus, html body .ct-app .lf.bp textarea:focus { border-color: var(--bp-orange); }
 html body .ct-app .lf.bp input.lv2-title { font: 500 18px/1.2 var(--bp-sans); letter-spacing: -0.45px; }
 html body .ct-app .lf.bp textarea.lv2-lyrics { border-radius: 8px; padding: 16px; font: 400 16px/1.5 var(--bp-sans); }
 html body .ct-app .lf.bp input[type="range"] { accent-color: var(--bp-orange); }

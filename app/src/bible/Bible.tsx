@@ -1,4 +1,5 @@
 // Bunong Bible reader (/nau-brah-ndu-ngoi/). Design approved from the sample in bible-pwa/sample/index.html.
+import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addForSlides, readForSlides, scriptureLink, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { useReaderSync, type SyncState } from "./sync";
@@ -896,7 +897,7 @@ function SharedList({ churches, shared, books, go, sync, passLabel, say }: Panel
   }, [codes]);
   const churchName = (id: string) => churches.list?.find((c) => c.id === id)?.name ?? t("a church");
   const remove = async (r: MyShare) => {
-    if (!window.confirm(t("Remove this shared verse from {church}?", { church: churchName(r.church_id) }))) return;
+    if (!(await askConfirm(t("Remove this shared verse from {church}?", { church: churchName(r.church_id) })))) return;
     const failed = await removeShare(r.id);
     if (failed) say(t(failed)); else shared.drop(r.id);
   };

@@ -1,0 +1,65 @@
+/* Audit fixes: shared focus, disabled, text size, mobile input size, toolbar wrap and dialog styles */
+
+/* Text floor: nothing below 12px */
+html body .ct-app .sc-format-dock .fmt-toolbar { flex-wrap: wrap; gap: 4px; }
+html body .ct-app .sc-format-dock .fmt-toolbar .tool { min-height: 32px; }
+@media (max-width: 720px) {
+  html body .ct-app .sc-format-dock .fmt-toolbar .tool { min-height: 40px; }
+}
+
+/* Keyboard focus is always visible (the outline is no longer removed on inputs) */
+html body :is(input, select, textarea, button, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent, #6aa9ff);
+  outline-offset: 2px;
+}
+
+/* Disabled controls look disabled everywhere */
+html body .ct-app :is(button, input, select, textarea):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Phones: fields at 16px so iOS does not zoom the page when a field is tapped */
+@media (max-width: 720px) {
+  html body .ct-app :is(input, select, textarea):not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]) {
+    font-size: 16px;
+  }
+}
+
+/* In-app dialog (confirm and rename) */
+.ad-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.55); display: grid; place-items: center; z-index: 1000; padding: 16px; }
+.ad-box { background: var(--panel, #1b2a3a); color: var(--text, #f5f2ea); border: 1px solid var(--line, #34475c); border-radius: 12px; padding: 18px; width: min(420px, 100%); box-sizing: border-box; box-shadow: 0 12px 40px rgb(0 0 0 / 0.4); }
+.ad-msg { margin: 0 0 12px; line-height: 1.4; font-size: 0.95rem; }
+.ad-input { width: 100%; box-sizing: border-box; margin-bottom: 12px; font-size: 16px; padding: 8px 10px; border-radius: 8px; }
+.ad-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ad-btn { min-height: 40px; padding: 8px 14px; border-radius: 8px; font: inherit; font-size: 0.9rem; cursor: pointer; border: 1px solid var(--line, #34475c); background: transparent; color: inherit; }
+.ad-btn.ad-ok { background: var(--accent, #6aa9ff); border-color: var(--accent, #6aa9ff); color: #fff; }
+.ad-btn.ad-danger { background: #b3261e; border-color: #b3261e; color: #fff; }
+
+
+/* Desktop: the Lyric editor stacks its parts as a flex column, so the Slide Appearance card can stick to the bottom of it (a grid item cannot stick) */
+@media (min-width: 901px) {
+  html body .ct-app .lv2 .lv2-editor { display: flex; flex-direction: column; }
+}
+
+/* Readings, desktop: the formatting card is the last part of the middle column and stays pinned to the bottom */
+@media (min-width: 901px) {
+  html body .ct-app .ly-check { display: flex; flex-direction: column; }
+  html body .ct-app .ly-check > .sc-format-dock.cmp { position: sticky; bottom: 0; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px; background: rgb(17 24 39); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; box-shadow: 0 -8px 16px -12px rgb(0 0 0 / 0.5); }
+}
+
+/* Readings V2, desktop: the formatting card is the last part of the editor and stays pinned to the bottom, as on Scripture */
+@media (min-width: 901px) {
+  html body .ct-app .lv2 .lv2-editor > .sc-format-dock.cmp { position: sticky; bottom: 0; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px; background: rgb(17 24 39); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; box-shadow: 0 -8px 16px -12px rgb(0 0 0 / 0.5); }
+}
+
+
+/* Lyric page, desktop: the compact Theme and Size bar stays pinned to the bottom of the editor */
+@media (min-width: 901px) {
+  html body .ct-app .lv2 .lv2-editor > .lf-quick { position: sticky; bottom: 0; z-index: 5; margin: 12px -14px -14px; padding: 10px 14px 14px; background: rgb(17 24 39); border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; box-shadow: 0 -8px 16px -12px rgb(0 0 0 / 0.5); }
+}
+
+/* Lyric page, desktop: the column wrapper clips its corners without becoming a scroll box, so the pinned bar can stick to the screen */
+@media (min-width: 901px) {
+  html body .ct-app .lv2.lf.ref .lf-stop { overflow: clip; }
+}

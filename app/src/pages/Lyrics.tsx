@@ -1,3 +1,4 @@
+import { askConfirm } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PptxGenJS from "pptxgenjs";
 import type { Session } from "@supabase/supabase-js";
@@ -313,7 +314,7 @@ export default function Lyrics() {
   async function onDelete() {
     if (!selectedId) return;
     if (supabase && !user) { say("Sign in to delete songs.", true); return; }
-    if (!window.confirm("Delete this saved song?")) return;
+    if (!(await askConfirm("Delete this saved song?"))) return;
     if (supabase && user) {
       const mine = songs.find((s) => s.id === selectedId);
       if (mine && mine.owner !== user.id) { say("You can only delete songs you saved.", true); return; }

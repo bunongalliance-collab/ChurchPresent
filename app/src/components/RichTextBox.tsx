@@ -46,6 +46,17 @@ function locate(el: HTMLElement, v: number): { node: Node; off: number } {
   const last = blocks[blocks.length - 1];
   return last ? { node: last, off: last.childNodes.length } : { node: el, off: 0 };
 }
+// The selection in the box at this moment, as stored-text offsets. Read when a formatting button is pressed,
+// so a long selection is never cut short by a stale record of the last selection change.
+export function liveSelection(id: string, text: string): { start: number; end: number } | null {
+  const el = document.getElementById(id);
+  const sel = window.getSelection();
+  if (!el || !sel || sel.rangeCount === 0 || !sel.anchorNode || !el.contains(sel.anchorNode)) return null;
+  const a = visibleOffset(el, sel.anchorNode, sel.anchorOffset);
+  const b = sel.focusNode && el.contains(sel.focusNode) ? visibleOffset(el, sel.focusNode, sel.focusOffset) : a;
+  return { start: visibleToMarker(text, Math.min(a, b)), end: visibleToMarker(text, Math.max(a, b)) };
+}
+
 // Puts the caret or selection back at the given stored-text offsets after a formatting change
 export function setTextSelection(el: HTMLElement, text: string, start: number, end: number) {
   const a = locate(el, markerToVisible(text, start));

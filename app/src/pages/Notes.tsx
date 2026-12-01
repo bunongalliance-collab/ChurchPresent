@@ -1,3 +1,4 @@
+import { askConfirm } from "../lib/dialog";
 import { useEffect, useState } from "react";
 import NavBar from "../components/NavBar";
 import { selectAll, supabase } from "../lib/supabase";
@@ -260,9 +261,9 @@ export default function Notes() {
     setNotes((cur) => [n, ...cur]);
     setSelectedId(n.id);
   }
-  function remove() {
+  async function remove() {
     if (!selected) return;
-    if (!window.confirm(`Delete "${selected.title}"? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Delete "${selected.title}"? This cannot be undone.`))) return;
     const rest = notes.filter((n) => n.id !== selected.id);
     setNotes(rest);
     setSelectedId(rest[0]?.id ?? "");

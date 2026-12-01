@@ -1,6 +1,7 @@
+import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./ScriptureLight.css";
-import { setTextSelection, VerseTextBox } from "../components/RichTextBox";
+import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { QUEUED_NOTE, newId, saveRow, NOTHING_CHANGED } from "../lib/outbox";
 import { canDeleteWork, saveChurchId, useChurch } from "../lib/church";
 import { GONE_NOTE, lostAccess, shownInChurch, useRecheck } from "../lib/access";
@@ -21,6 +22,22 @@ import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible
 import { addForSlides, claimForSlides, passCode, readForSlides, releaseForSlides, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { savedBook } from "../bible/data";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
+import "./ScriptureReference.css";
+
+// Theme colours for the Scripture page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
+const SCRIPTURE_THEMES: { name: string; bg: string; fg: string; num?: string }[] = [
+  ...COLOR_PRESETS,
+  { name: "Dark", bg: "#020617", fg: "#ffffff" },
+  { name: "Light", bg: "#ffffff", fg: "#0f172a" },
+  { name: "Forest", bg: "#064e3b", fg: "#6ee7b7" },
+  { name: "Royal", bg: "#581c87", fg: "#fbcfe8" },
+  { name: "Midnight", bg: "#1e1b4b", fg: "#c7d2fe" },
+  { name: "Sunset", bg: "#431407", fg: "#fed7aa" },
+  { name: "Emerald", bg: "#022c22", fg: "#a7f3d0" },
+  { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
+  { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
+  { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
+];
 
 // ---------- Bible versions (YouVersion IDs). Kept in this browser; add or remove as needed. ----------
 interface BibleVersion { id: string; name: string }
@@ -180,7 +197,10 @@ export function buildOutput(slides: StudySlide[], look: Look): { size: number; s
       const manual = sl.fmt?.size || look.customSize;
       const measure = browserMeasure(look.font);
       const size = manual > 0 ? manual : passageAutoSize(words, look.font, RECOMMENDED_PT, measure);
-      const { slides: laid, tooWide } = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, SCRIPTURE_BOX_H, measure);
+      const laidOut = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, SCRIPTURE_BOX_H, measure);
+      const tooWide = laidOut.tooWide;
+      // Colours and bold/italic carry from one row to the next, so every row of a coloured run is coloured
+      const laid = carryFormattingSlides(laidOut.slides);
       tooWide.forEach((w) => warnings.push(`A word is too wide for the slide at ${size} pt: “${w.replace(/[\u0001-\u0003]/g, "")}”. Reduce the font size.`));
       laid.forEach((rows) => pieces.push({
         label: sl.title,
@@ -354,7 +374,9 @@ export default function Scripture() {
   // already there removes it (a toggle). An earlier colour in the selection is replaced.
   function applyColorHex(hex: string, kind: "text" | "highlight") {
     if (!selected) return;
-    const { start: a, end: b } = sel;
+    // The selection as it is now in the box (so a long selection is not cut short)
+    const live = liveSelection("sc-text", selected.text);
+    const { start: a, end: b } = live ?? sel;
     if (a === b) { say("Select the text in the text box first, then choose a colour.", true); return; }
     // Pressing the colour the selection already has removes it
     const lo = hex.replace("#", "").toLowerCase();
@@ -676,7 +698,7 @@ export default function Scripture() {
   async function deleteStudy() {
     if (!currentId) { newStudy(); return; }
     if (!supabase || !user) { say("Sign in to delete saved studies.", true); return; }
-    if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Delete "${title}"? This cannot be undone.`))) return;
     const r = await saveRow({ table: "scripture_studies", op: "delete", id: currentId });
     if (r.status === "error") { say("Could not delete: " + r.message, true); return; }
     if (r.status === "sent") await loadSaved();
@@ -908,7 +930,7 @@ export default function Scripture() {
                 </>
               )}
             </select>
-            <button className="secondary" onClick={newStudy}>New</button>
+            <button className="secondary" onClick={newStudy}>New study</button>
             <details className="sc-more" ref={moreRef}>
               <summary>More</summary>
               <div className="sc-menu">
@@ -1060,7 +1082,7 @@ export default function Scripture() {
                   </div></div>
                   <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
                   <div className="fmt-presets" role="group" aria-label="Recommended colours for this slide">
-                    {COLOR_PRESETS.map((p) => (
+                    {SCRIPTURE_THEMES.map((p) => (
                       <button key={p.name} type="button" className={`sc-preset${selected.fmt?.bg === p.bg && selected.fmt?.color === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
                         style={{ background: p.bg, color: p.fg }} onClick={() => update(selected.id, { fmt: { ...selected.fmt, bg: p.bg, color: p.fg, numColor: p.num } })}>Aa</button>
                     ))}
@@ -1215,7 +1237,7 @@ export default function Scripture() {
                   <div className="sc-group">
                     <h3>Colors</h3>
                     <div className="sc-presets" role="group" aria-label="Recommended colours">
-                      {COLOR_PRESETS.map((p) => (
+                      {SCRIPTURE_THEMES.map((p) => (
                         <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
                           style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
                       ))}

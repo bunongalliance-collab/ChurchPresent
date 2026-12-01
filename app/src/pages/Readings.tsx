@@ -1,12 +1,13 @@
+import { askConfirm, askText } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, supabase } from "../lib/supabase";
 import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
 import { COLOR_PRESETS, deckSize, flowLines, FONTS } from "../lib/slides";
-import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
+import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, setVerseMode, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
-import { setTextSelection, VerseTextBox } from "../components/RichTextBox";
+import { setTextSelection, VerseTextBox, liveSelection } from "../components/RichTextBox";
 import { parseReadings } from "../lib/readingImport";
 import { downloadDeckPptx } from "../lib/pptx";
 import type { ProjDeck, ProjSlide } from "./Projector";
@@ -59,6 +60,21 @@ function RowText({ rows }: { rows: string[] }) {
   );
 }
 
+// Theme colours for the Readings page: the shared slide presets plus the ten global themes, the same set as the Scripture page.
+export const READING_THEMES: { name: string; bg: string; fg: string }[] = [
+  ...COLOR_PRESETS,
+  { name: "Dark", bg: "#020617", fg: "#ffffff" },
+  { name: "Light", bg: "#ffffff", fg: "#0f172a" },
+  { name: "Forest", bg: "#064e3b", fg: "#6ee7b7" },
+  { name: "Royal", bg: "#581c87", fg: "#fbcfe8" },
+  { name: "Midnight", bg: "#1e1b4b", fg: "#c7d2fe" },
+  { name: "Sunset", bg: "#431407", fg: "#fed7aa" },
+  { name: "Emerald", bg: "#022c22", fg: "#a7f3d0" },
+  { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
+  { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
+  { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
+];
+
 export default function Readings() {
   const draft = useMemo(() => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); } catch { return null; } }, []);
   const [title, setTitle] = useState<string>(draft?.title ?? "");
@@ -81,6 +97,8 @@ export default function Readings() {
   const [addedNow, setAddedNow] = useState<string[]>([]);
   const [newCat, setNewCat] = useState("");
   const [sel, setSel] = useState({ start: 0, end: 0 });
+  const [pickColor, setPickColor] = useState("#ff5050");
+  const [pickHighlight, setPickHighlight] = useState("#fff176");
   const seedingFor = useRef<string | null>(null);
   const user = session?.user ?? null;
 
@@ -242,7 +260,7 @@ export default function Readings() {
     setNewCat("");
   }
   async function renameCategory(c: Category) {
-    const name = window.prompt("Rename category", c.name)?.trim();
+    const name = (await askText("Rename category", c.name))?.trim();
     if (!name || name === c.name) return;
     if (supabase && user) {
       const { error } = await supabase.from("reading_categories").update({ name }).eq("id", c.id);
@@ -264,7 +282,7 @@ export default function Readings() {
     writeCategories(withSort);
   }
   async function deleteCategory(c: Category) {
-    if (!window.confirm(`Delete the category "${c.name}"? Its readings move to Other.`)) return;
+    if (!(await askConfirm(`Delete the category "${c.name}"? Its readings move to Other.`))) return;
     if (supabase && user) {
       const { error } = await supabase.from("reading_categories").delete().eq("id", c.id);
       if (error) { say("Could not delete: " + error.message, true); return; }
@@ -300,14 +318,22 @@ export default function Readings() {
   }
   // Colours the selection, replacing an earlier colour; pressing the same colour again removes it
   function applyColor(hex: string, kind: "text" | "highlight") {
-    if (needSelection()) return;
+    // The selection as it is now in the box (so a long selection is not cut short)
+    const cur = liveSelection("rd-content", content) ?? sel;
+    if (cur.start === cur.end) { say("Select the text in the box first, then choose the formatting.", true); return; }
     const key = kind === "text" ? "c" : "h";
-    let at = sel.start;
-    while (at < sel.end && tokenLenAt(content, at)) at += tokenLenAt(content, at);
+    let at = cur.start;
+    while (at < cur.end && tokenLenAt(content, at)) at += tokenLenAt(content, at);
     const off = fmtAt(content, at)[key] === hex;
     const r = kind === "text"
-      ? setColors(content, sel.start, sel.end, { c: off ? null : hex })
-      : setColors(content, sel.start, sel.end, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
+      ? setColors(content, cur.start, cur.end, { c: off ? null : hex })
+      : setColors(content, cur.start, cur.end, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
+    if (r) put(r.text, r.start, r.end);
+  }
+  // Normal text / verse number on the selected text; pressing it again goes back to automatic
+  function applyVerseMode(mode: "v" | "n") {
+    if (sel.start === sel.end) { say("Select the text in the box first.", true); return; }
+    const r = setVerseMode(content, sel.start, sel.end, mode);
     if (r) put(r.text, r.start, r.end);
   }
   function clearFormat() {
@@ -409,15 +435,6 @@ export default function Readings() {
               <button className="secondary" onClick={onSave}>Save Reading</button>
               <button className="primary ly-add" onClick={addToPresentation} disabled={!slides.length}>{addedNow.length && selected && addedNow.includes(selected.id) ? "✓ Added" : "+ Add to Presentation"}</button>
             </div>
-            <div className="rd-meta">
-              <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="No." aria-label="Number" className="rd-num" />
-              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Reading title" className="rd-title" />
-              <input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Subtitle / reference" aria-label="Subtitle" className="rd-sub" />
-              <select value={categoryId || otherId} onChange={(e) => setCategoryId(e.target.value)} aria-label="Category" className="rd-cat">
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-
             <details className="ly-more">
               <summary>Import readings from text</summary>
               <div className="rd-import">
@@ -431,10 +448,42 @@ export default function Readings() {
             </details>
 
 
+            <details className="ly-more">
+              <summary>Manage categories</summary>
+              <div className="rd-cats">
+                {categories.map((c, i) => (
+                  <div key={c.id} className="rd-cat-row">
+                    <span>{c.name}</span>
+                    <button className="secondary small" onClick={() => moveCategory(c, -1)} disabled={i === 0} aria-label={`Move ${c.name} up`}>↑</button>
+                    <button className="secondary small" onClick={() => moveCategory(c, 1)} disabled={i === categories.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
+                    <button className="secondary small" onClick={() => renameCategory(c)}>Rename</button>
+                    <button className="secondary small danger" onClick={() => deleteCategory(c)}>Delete</button>
+                  </div>
+                ))}
+                <div className="rd-cat-row">
+                  <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="New category" aria-label="New category name" />
+                  <button className="secondary small" onClick={addCategory} disabled={!newCat.trim()}>Add category</button>
+                </div>
+              </div>
+            </details>
+          </section>
+
+          {/* Middle: check the words */}
+          <section className="ly-col ly-check" aria-label="Check the words">
+            <div className="rd-meta">
+              <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="No." aria-label="Number" className="rd-num" />
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Reading title" className="rd-title" />
+              <input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Subtitle / reference" aria-label="Subtitle" className="rd-sub" />
+              <select value={categoryId || otherId} onChange={(e) => setCategoryId(e.target.value)} aria-label="Category" className="rd-cat">
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+
             <div className="ly-lyrics-field">
               <label htmlFor="rd-content">Reading content <small className="rd-hint">(blank line = new paragraph and new slide)</small></label>
               <VerseTextBox id="rd-content" value={content} onChange={setContent} onSelect={(start, end) => setSel({ start, end })} numbers={false} />
             </div>
+
 
 
             {addedList.length > 0 && (
@@ -447,21 +496,6 @@ export default function Readings() {
             <details className="ly-appearance" open>
               <summary>Slide Appearance <span className="ly-summary">{look.font} · {look.perSlide} lines · {look.customSize ? `${look.customSize} pt` : "Automatic size"}</span></summary>
               <div className="ly-appearance-grid">
-                <div className="ly-group rd-fmt">
-                  <span className="ly-label">Formatting (select text in the box first)</span>
-                  <div className="fmt-toolbar rd-tools" role="toolbar" aria-label="Formatting">
-                    <button className={`tool${active().b ? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!active().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
-                    <button className={`tool${active().i ? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!active().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
-                    <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
-                    <button className="tool" onClick={clearFormat} aria-label="Clear formatting of selected text">Clear</button>
-                  </div>
-                  <div className="fmt-swatches" aria-label="Ready-made text colours">
-                    {TEXT_COLOR_OPTIONS.map((c) => <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColor(c, "text")}>A</button>)}
-                  </div>
-                  <div className="fmt-swatches" aria-label="Ready-made highlight colours">
-                    {HIGHLIGHT_OPTIONS.map((c) => <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColor(c, "highlight")}>A</button>)}
-                  </div>
-                </div>
                 <div className="ly-group">
                   <label htmlFor="rd-font">Font</label>
                   <select id="rd-font" value={look.font} onChange={(e) => setLook({ ...look, font: e.target.value })}>
@@ -482,9 +516,6 @@ export default function Readings() {
                   </div>
                 </div>
                 <div className="ly-group">
-                  <div className="ly-presets" role="group" aria-label="Recommended colours">
-                    {COLOR_PRESETS.map((p) => <button key={p.name} type="button" className={`ly-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name} style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>)}
-                  </div>
                   <div className="ly-colors">
                     <label>Background <input type="color" value={look.bg} onChange={(e) => setLook({ ...look, bg: e.target.value })} /></label>
                     <label>Text <input type="color" value={look.fg} onChange={(e) => setLook({ ...look, fg: e.target.value })} /></label>
@@ -493,24 +524,62 @@ export default function Readings() {
               </div>
             </details>
 
-            <details className="ly-more">
-              <summary>Manage categories</summary>
-              <div className="rd-cats">
-                {categories.map((c, i) => (
-                  <div key={c.id} className="rd-cat-row">
-                    <span>{c.name}</span>
-                    <button className="secondary small" onClick={() => moveCategory(c, -1)} disabled={i === 0} aria-label={`Move ${c.name} up`}>↑</button>
-                    <button className="secondary small" onClick={() => moveCategory(c, 1)} disabled={i === categories.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
-                    <button className="secondary small" onClick={() => renameCategory(c)}>Rename</button>
-                    <button className="secondary small danger" onClick={() => deleteCategory(c)}>Delete</button>
+                <div className="sc-format-dock cmp">
+                <div className="sc-field">
+                  <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
+                  <div className="fmt-toolbar">
+                    <button className={`tool${active().b ? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!active().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
+                    <button className={`tool${active().i ? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!active().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
+                    <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
+                    <label className="tool-color" title="Text colour for the selected text">Text <input type="color" value={pickColor} onChange={(e) => { setPickColor(e.target.value); applyColor(e.target.value, "text"); }} aria-label="Pick text colour" /></label>
+                    <button className="tool" onClick={() => applyColor(pickColor, "text")} aria-label="Colour the selected text">Colour</button>
+                    <label className="tool-color" title="Highlight colour for the selected text">Highlight <input type="color" value={pickHighlight} onChange={(e) => { setPickHighlight(e.target.value); applyColor(e.target.value, "highlight"); }} aria-label="Pick highlight colour" /></label>
+                    <button className="tool" onClick={() => applyColor(pickHighlight, "highlight")} aria-label="Highlight the selected text">Mark</button>
+                    <button className={`tool${active().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!active().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
+                    <button className={`tool${active().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!active().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
+                    <button className="tool" onClick={clearFormat} aria-label="Clear formatting of the selected text">Clear</button>
+                    <label className="tool-color" title="Verse number colour (not used on reading slides yet)">Verse no. <input type="color" value={look.fg} disabled aria-label="Verse number colour (not available for readings yet)" /></label>
+                    <span className="fmt-align" role="group" aria-label="Text alignment">
+                      {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
+                        <button key={v} type="button" className="tool" disabled aria-label={`${title} (not available for readings yet)`} title={`${title} (not available for readings yet)`}>{label}</button>
+                      ))}
+                    </span>
+                    <button className="tool" onClick={() => setContent(stripMarkers(content))} title="Remove all formatting from this reading">Reset</button>
                   </div>
-                ))}
-                <div className="rd-cat-row">
-                  <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="New category" aria-label="New category name" />
-                  <button className="secondary small" onClick={addCategory} disabled={!newCat.trim()}>Add</button>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Colours</span><div className="rv2-row">
+                  <div className="fmt-swatch-row">
+                  <div className="fmt-swatches" aria-label="Ready-made text colours">
+                    {TEXT_COLOR_OPTIONS.map((c) => (
+                      <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColor(c, "text")}>A</button>
+                    ))}
+                  </div>
+                  <div className="fmt-swatches" aria-label="Ready-made highlight colours">
+                    {HIGHLIGHT_OPTIONS.map((c) => (
+                      <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColor(c, "highlight")}>A</button>
+                    ))}
+                  </div>
+                  </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
+                  <div className="fmt-size rl-qsize">
+                    <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => setLook({ ...look, customSize: Math.max(20, (look.customSize || 60) - 2) })}>A−</button>
+                    <input type="range" min={20} max={200} step={1} disabled={!look.customSize} value={look.customSize || 60} onChange={(e) => setLook({ ...look, customSize: parseInt(e.target.value, 10) })} aria-label="Text size" />
+                    <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => setLook({ ...look, customSize: Math.min(200, (look.customSize || 60) + 2) })}>A+</button>
+                    <output>{look.customSize ? `${look.customSize} pt` : "Auto"}</output>
+                    <button className="tool" onClick={() => setLook({ ...look, customSize: 0 })} disabled={!look.customSize}>Auto</button>
+                  </div>
+                  </div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
+                  <div className="fmt-presets" role="group" aria-label="Recommended colours">
+                    {READING_THEMES.map((p) => (
+                      <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
+                        style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
+                    ))}
+                  </div>
+                  </div></div>
                 </div>
-              </div>
-            </details>
+                </div>
           </section>
 
           {/* Right: the preview */}

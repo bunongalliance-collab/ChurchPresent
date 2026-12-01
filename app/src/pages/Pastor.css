@@ -67,7 +67,7 @@ html body .ct-app .ps-dock button { position: relative; display: grid; justify-i
 html body .ct-app .ps-dock button svg { width: 22px; height: 22px; }
 html body .ct-app .ps-dock button:hover { color: var(--ps-text) !important; background: var(--ps-surface); }
 html body .ct-app .ps-dock button[aria-current="page"] { color: var(--ps-accent) !important; box-shadow: inset 3px 3px 7px var(--ps-lo), inset -3px -3px 7px var(--ps-hi); }
-.ps-badge { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--ps-accent); color: var(--ps-on-accent); font-size: 0.7rem; display: grid; place-items: center; }
+.ps-badge { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--ps-accent); color: var(--ps-on-accent); font-size: 0.75rem; display: grid; place-items: center; }
 
 @media (max-width: 600px) {
   html body .ct-app .ps { padding-top: 20px; font-size: 1rem; }

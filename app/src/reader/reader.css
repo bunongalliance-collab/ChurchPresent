@@ -126,7 +126,7 @@ body { margin: 0; overflow: hidden; }
 .nm-chords { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; }
 .nm-chords span { font-family: var(--nm-sans); font-weight: 700; font-size: 0.8rem; color: var(--nm-green); border: 1px solid var(--nm-rule); border-radius: 4px; padding: 0 6px; }
 .nm-sec { margin: 0 0 1em; }
-.nm-sec-label { font-family: var(--nm-sans); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nm-muted); font-weight: 700; margin: 0 0 0.2em; }
+.nm-sec-label { font-family: var(--nm-sans); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nm-muted); font-weight: 700; margin: 0 0 0.2em; }
 .nm-sec.chorus { padding-left: 0.8em; border-left: 2px solid var(--nm-green-soft); }
 .nm-sec.chorus .nm-sec-label { color: var(--nm-green); }
 .nm-line { margin: 0; font-family: var(--nm-serif); line-height: 1.45; }
@@ -242,7 +242,7 @@ body { margin: 0; overflow: hidden; }
 .nm-today-d { font-size: 0.8rem; color: var(--nm-muted); }
 .nm-today-list { list-style: none; margin: 0; padding: 0 0 8px; border-top: 1px solid var(--nm-rule); }
 .nm-today-item { display: flex; flex-direction: column; padding: 6px 0 2px; }
-.nm-today-name { padding: 0 14px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nm-muted); }
+.nm-today-name { padding: 0 14px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nm-muted); }
 .nm-today-sub { padding: 2px 14px 2px calc(14px + 2.6em + 6px); font-size: 0.9rem; }
 .nm .nm-today-song { border-radius: 0; }
 

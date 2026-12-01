@@ -1,3 +1,4 @@
+import { askConfirm } from "../lib/dialog";
 import { useEffect, useMemo, useState } from "react";
 import { canDeleteWork, saveChurchId, useChurch } from "../lib/church";
 import { shownInChurch, useRecheck } from "../lib/access";
@@ -179,7 +180,7 @@ export default function Presentations() {
 
   async function remove(row: Row) {
     if (!supabase || !userId) { say("Sign in to delete presentations.", true); return; }
-    if (!window.confirm(`Delete "${row.title}"? This cannot be undone.`)) return;
+    if (!(await askConfirm(`Delete "${row.title}"? This cannot be undone.`))) return;
     setBusyId(row.id);
     const { data: hit, error: err } = await supabase.from("presentations").delete().eq("id", row.id).select("id");
     setBusyId("");
