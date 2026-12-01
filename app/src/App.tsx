@@ -24,6 +24,7 @@ import Readings from "./pages/Readings";
 import Toasts from "./components/Toasts";
 import "./pages/ReferenceTheme.css";   // app-wide dark reference look; loaded last so it wins
 import "./pages/AuditFixes.css";
+import "./pages/ButtonConsistency.css";
 
 // Pages in one app, chosen by the address hash:
 // "#projector" = projector view, "#builder" = presentation builder, "#scripture" = scripture slides,
