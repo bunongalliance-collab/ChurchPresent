@@ -592,13 +592,16 @@ export default function LyricsV2() {
         type="button"
         className="lv2-song"
         aria-current={s.id === selectedId ? "true" : undefined}
-        onClick={() => { if (s.id !== selectedId) pickSong(s); setLibOpen(false); }}
+        // On phones, tapping the open song goes on to its words (the next step)
+        onClick={() => { if (s.id !== selectedId) pickSong(s); else if (window.matchMedia("(max-width: 767px)").matches) goStep(1); setLibOpen(false); }}
       >
         <span className="lv2-song-name">
           {inPresentation.has(s.id) && <span className="lv2-tick" title="In presentation" aria-label="In presentation">✓ </span>}
           {songLabel(s)}
         </span>
         <span className="lv2-song-meta">{[s.category || "No category", s.language || "No language", fromOtherChurch(s)].filter(Boolean).join(" · ")}</span>
+        {/* Phones only: the open song says where its words are */}
+        <span className="lv2-song-next" aria-hidden="true">Words ›</span>
       </button>
     </li>
   );
