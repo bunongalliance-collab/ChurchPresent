@@ -4277,8 +4277,13 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
   html body .ct-app .lv2.lf.ref .lf-s1 > .lv2-lib:not(.open) .lv2-songs { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   html body .ct-app .lv2.lf.ref .lf-s1 > .lv2-lib { display: flex; flex-direction: column; min-height: 0; }
   /* Phones: one card per column. The column's own box is the card; the section inside it and the format card are flat */
-  html body .ct-app .lv2.lf.ref .lf-stop > .sc-col { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
   html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { background: var(--panel); border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; margin: 0 -14px -14px; padding: 8px 14px 14px; position: sticky; bottom: 0; z-index: 10; }
+  /* Phones: less side space, so the text gets the width. Page edge to card, card to text box, and inside the text box are each kept small */
+  html body .ct-app .sc.rl.lv2.lf.ref { padding-left: 4px; padding-right: 4px; }
+  html body .ct-app .lv2.lf.ref .lv2-grid { padding-left: 4px; padding-right: 4px; }
+  html body .ct-app .lv2.lf.ref .lf-stop > .sc-col { padding-left: 10px !important; padding-right: 10px !important; }
+  html body .ct-app .lv2.lf.ref .lf-s2 .vtb-edit, html body .ct-app .lv2.lf.ref .lf-s2 textarea { padding-left: 10px !important; padding-right: 10px !important; }
+  html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { margin: 0 -10px -14px; padding-left: 10px; padding-right: 10px; }
   /* Very narrow phones (320px): the brand name gives way so the step pill and the menu button stay on screen */
   @media (max-width: 359px) {
     html body .tn-top-centre a.tn-brand { display: none; }
