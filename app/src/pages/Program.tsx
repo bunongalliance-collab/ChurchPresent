@@ -302,12 +302,27 @@ export default function Program() {
   }
   async function removePerson(id: string) {
     if (!supabase) return;
+    const gone = people.find((p) => p.id === id);
     const { error } = await supabase.from("saved_people").delete().eq("id", id);
-    if (error) { setStatus(`Could not remove the name: ${error.message}`); return; }
+    if (error) { toast(`Could not remove the name: ${error.message}`, true); return; }
     await loadPeopleList();
+    if (!gone) return;
+    // Undo puts the name back on the list (a new row, same name)
+    toast(`Removed ${gone.name}.`, false, {
+      label: "Undo",
+      run: async () => {
+        if (!supabase || !userId) return;
+        const { error: undoErr } = await supabase.from("saved_people").insert({ owner_id: userId, church_id: saveChurchId(), name: gone.name });
+        if (undoErr) { toast(`Could not undo: ${undoErr.message}`, true); return; }
+        await loadPeopleList();
+        toast(`Put back ${gone.name}.`);
+      },
+    });
   }
 
   const today = todayScripture(pdfDraft);
+  // Which page the live preview in the right column shows (the full brochure stays below the order)
+  const [previewPage, setPreviewPage] = useState<"outside" | "inside" | "both">("inside");
 
   const coverDate = useMemo(() => {
     try { return new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase(); } catch { return d.date; }
@@ -344,7 +359,9 @@ export default function Program() {
     const dateLabel = new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
     const err = await publishService({ ownerId: userId, churchId: saveChurchId(), serviceDate: d.date, title, dateLabel, lines: orderLines, passages: passageText });
     setPublishing(false);
-    setStatus(err ? `Could not publish: ${err}` : `Published. The Nau Mpro App now shows this order for ${dateLabel}. Publish again after changes.`);
+    if (err) { setStatus(`Could not publish: ${err}`); toast(`Could not publish: ${err}`, true); return; }
+    setStatus(`Published. The Nau Mpro App now shows this order for ${dateLabel}. Publish again after changes.`);
+    toast(`Published for ${dateLabel}.`);
   }
 
   return (
@@ -353,7 +370,7 @@ export default function Program() {
     <div className="pg lt">
       <div className="pg-top">
         <div>
-          <h1>Service program</h1>
+          <h1 className="sr-only">Service program</h1>
         </div>
         <div className="pg-actions">
           <button className="pg-btn link" onClick={printBrochure} title="Opens the brochure PDF in a new tab, ready to print">Print</button>
@@ -371,13 +388,16 @@ export default function Program() {
             const made = await shared.startNew(from, blankFor);
             if (!made) return;
             const day = (iso: string) => new Date(iso + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
-            setStatus(from === "blank" ? `Blank program for ${day(made.date)}.` : from === "copy" ? `New program for ${day(made.date)}, copied from the last one.` : `New program for ${day(made.date)}, copied from ${day(from.date)}.`);
+            const msg = from === "blank" ? `Blank program for ${day(made.date)}.` : from === "copy" ? `New program for ${day(made.date)}, copied from the last one.` : `New program for ${day(made.date)}, copied from ${day(from.date)}.`;
+            setStatus(msg);
+            toast(msg);
           }}
           onDelete={async () => { const when = shared.current?.date; const err = await shared.remove(blankFor); if (!err && when) setStatus(`Program for ${new Date(when + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric" })} deleted.`); return err; }}
           onTheirs={() => void shared.showTheirs()} onMine={() => void shared.keepMine()}
           onPublish={() => void publishToReader()} publishing={publishing} />
       )}
 
+      <div className="pg-split">
       <section className="pg-ordersec" aria-labelledby="pg-order-h">
         <div className="pg-ordersec-head">
           <h2 id="pg-order-h">Order of worship</h2>
@@ -392,6 +412,63 @@ export default function Program() {
           personOptions={people.map((p) => ({ value: capitaliseName(p.name), date: p.created }))}
         />
       </section>
+
+      {/* Saved people: used by the Led by and team pickers on the brochure. Sits beside the order on desktop. */}
+      <aside className="pg-split-side" aria-label="Brochure preview and saved people">
+      <section className="pg-live" aria-label="Brochure preview">
+        <div className="pv-switch" role="group" aria-label="Preview page">
+          {([["outside", "Page 1 · Outside"], ["inside", "Page 2 · Inside"], ["both", "Both"]] as const).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={previewPage === k} onClick={() => setPreviewPage(k)}>{label}</button>
+          ))}
+        </div>
+        {(previewPage === "outside" || previewPage === "both") && (
+          <div className="pv-sheet" aria-label="Page 1 preview, outside">
+            <p className="pv-label">Page 1 · Outside</p>
+            <p className="pv-kicker">{coverDate}</p>
+            <p className="pv-title">{d.coverName1} {d.coverName2}</p>
+            <p className="pv-sub">{d.coverKind}</p>
+            <p className="pv-meta">{[d.coverTime, d.coverPlace].filter(Boolean).join(" · ")}</p>
+            {today.ref && <p className="pv-meta">Scripture: {today.ref}</p>}
+            <p className="pv-kicker">Welcome</p>
+            <p className="pv-clamp">{d.welcomeText}</p>
+          </div>
+        )}
+        {(previewPage === "inside" || previewPage === "both") && (
+          <div className="pv-sheet" aria-label="Page 2 preview, inside">
+            <p className="pv-label">Page 2 · Inside (order of worship)</p>
+            {printedOrder.length ? STAGES.map((stage, si) => {
+              const items = printedOrder.filter((r) => r.stage === si);
+              return items.length ? (
+                <div key={stage}>
+                  <p className="pv-stage">{stage}</p>
+                  {items.map((r) => (
+                    <div key={r.id} className="pv-row">
+                      <p>{r.item}{(r.lines ?? [])[0] ? ` — ${printCase((r.lines ?? [])[0].text)}` : ""}</p>
+                      {(r.lines ?? []).slice(1).map((ln, k) => <p key={k} className="pv-sub-line">{printCase(ln.text)}</p>)}
+                    </div>
+                  ))}
+                </div>
+              ) : null;
+            }) : <p className="pv-meta">Add items in the Order of worship table.</p>}
+          </div>
+        )}
+      </section>
+      <section className="pg-people" aria-label="Saved people list">
+        <h2>Saved people</h2>
+        <p>Saved in the database, so everyone who uses the app sees the same names. You need to be signed in to add or remove a name.</p>
+        <div className="pg-people-add">
+          <input className="pg-field" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addPerson(); }} placeholder="Add a name" aria-label="Add a person" />
+          <button className="pg-btn" onClick={addPerson} disabled={!newPerson.trim()}>Add person</button>
+        </div>
+        <ul className="pg-people-list">
+          {people.map((p) => (
+            <li key={p.id}>{capitaliseName(p.name)}{userId && canEdit({ owner: p.owner, church: p.church }) && <button className="pg-x" onClick={() => removePerson(p.id)} aria-label={`Remove ${p.name}`}>×</button>}</li>
+          ))}
+          {!people.length && <li className="pg-muted">No saved people yet.</li>}
+        </ul>
+      </section>
+      </aside>
+      </div>
 
       <datalist id="pg-people">{people.map((p) => <option key={p.id} value={capitaliseName(p.name)} />)}</datalist>
       {/* Suggestions for the Order of Worship: saved songs, passages (their text fills Today's Scripture and the cover) and names */}
@@ -527,21 +604,6 @@ export default function Program() {
         </section>
       </div>
 
-      {/* Saved people: used by the Led by and team pickers on the brochure */}
-      <section className="pg-people" aria-label="Saved people">
-        <h2>Saved people</h2>
-        <p>Saved in the database, so everyone who uses the app sees the same names. You need to be signed in to add or remove a name.</p>
-        <div className="pg-people-add">
-          <input className="pg-field" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addPerson(); }} placeholder="Add a name" aria-label="Add a person" />
-          <button className="pg-btn" onClick={addPerson} disabled={!newPerson.trim()}>Add person</button>
-        </div>
-        <ul className="pg-people-list">
-          {people.map((p) => (
-            <li key={p.id}>{capitaliseName(p.name)}{userId && canEdit({ owner: p.owner, church: p.church }) && <button className="pg-x" onClick={() => removePerson(p.id)} aria-label={`Remove ${p.name}`}>×</button>}</li>
-          ))}
-          {!people.length && <li className="pg-muted">No saved people yet.</li>}
-        </ul>
-      </section>
       <p className="pg-note-line">Projected slides still show the full lyrics. The brochure prints titles, numbers, references, passage text and names.</p>
     </div>
     </>

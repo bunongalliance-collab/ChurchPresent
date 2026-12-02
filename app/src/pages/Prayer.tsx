@@ -7,7 +7,6 @@ import { usePastor } from "../lib/pastor";
 import { qrSvg } from "../lib/remote";
 import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
-import "./Prayer.css";
 
 // Prayer page (#prayer): the church's prayer requests, sent from the Nau Mpro App or added by the team.
 // The team chooses who follows up and marks requests answered. Requests for the pastors only show to admins only
@@ -133,7 +132,7 @@ export default function Prayer() {
       <div className="py">
         <header className="py-top">
           <div>
-            <h1>Prayer requests</h1>
+            <h1 className="sr-only">Prayer requests</h1>
             <p>From the Nau Mpro App and from the team. Choose who follows up, and mark a request answered when God answers it.</p>
           </div>
           {cur?.status === "active" && !error && (

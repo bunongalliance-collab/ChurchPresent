@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import "./LyricsBlueprint.css";
-import "./LyricsReference.css";
 import PptxGenJS from "pptxgenjs";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
@@ -89,8 +87,7 @@ function songIdsInPresentation(): Set<string> {
 // Ten quick slide themes (background, text) shown under the lyrics box
 
 
-// skin "blueprint": the same page styled from app/DESIGN.md (#lyrics-blueprint)
-export default function LyricsV2({ skin }: { skin?: "blueprint" } = {}) {
+export default function LyricsV2() {
   // Form
   // The unsaved song and its formatting are kept for this browser tab, so moving to another page keeps them
   const draft = useMemo(() => {
@@ -612,14 +609,15 @@ export default function LyricsV2({ skin }: { skin?: "blueprint" } = {}) {
   return (
     <>
       <NavBar />
-      <div className={`lv2 lf${skin === "blueprint" ? " bp" : " ref"}`}>
+      <div className="lv2 lf ref">
         <header className="lv2-top">
           <h1 className="lv2-sr-title">Create Slide Show</h1>
-          <SlideshowStrip inline extra={slideshowExtra} />
-          <div className="lv2-top-actions lv2-top-actions-desk">
-            <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>
-            <button className="primary" onClick={openProjector} disabled={!slides.length}>Present</button>
-          </div>
+          <SlideshowStrip inline extra={slideshowExtra}>
+            <div className="lv2-top-actions lv2-top-actions-desk">
+              <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>
+              <button className="primary" onClick={openProjector} disabled={!slides.length}>Present</button>
+            </div>
+          </SlideshowStrip>
         </header>
 
         {returnToBuilder && (

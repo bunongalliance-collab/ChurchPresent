@@ -275,7 +275,7 @@ export default function Notes() {
       <div className="notes-page lt">
         <header className="pl-top">
           <div>
-            <h1>Notes</h1>
+            <h1 className="sr-only">Notes</h1>
           </div>
           <button className="primary" onClick={add}>New note</button>
         </header>

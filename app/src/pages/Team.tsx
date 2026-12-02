@@ -28,7 +28,7 @@ export default function Team() {
       <NavBar />
       <main className="tm lt">
         <div className="tm-head">
-          <h1>Team</h1>
+          <h1 className="sr-only">Team</h1>
           {cur && <p className="sub">Who can change <b>{cur.name}</b>'s songs, readings and Sunday slides.</p>}
         </div>
         {!ch.ready ? <p className="empty">Loading…</p>

@@ -439,13 +439,14 @@ export default function ReadingsV2() {
     <div className="lv2 lf ref rl">
       <header className="lv2-top">
         <div>
-          <h1>Readings</h1>
+          <h1 className="sr-only">Readings</h1>
         </div>
-        <SlideshowStrip inline extra={addedList.slice().reverse().map((a) => ({ id: a.id, label: a.title, kind: "reading" as const }))} />
-        <div className="lv2-top-actions lv2-top-actions-desk">
-          <button className="secondary" onClick={download} disabled={!slides.length}>Download PowerPoint</button>
-          <button className="primary" onClick={present} disabled={!slides.length}>Present</button>
-        </div>
+        <SlideshowStrip inline extra={addedList.slice().reverse().map((a) => ({ id: a.id, label: a.title, kind: "reading" as const }))}>
+          <div className="lv2-top-actions lv2-top-actions-desk">
+            <button className="secondary" onClick={download} disabled={!slides.length}>Download PowerPoint</button>
+            <button className="primary" onClick={present} disabled={!slides.length}>Present</button>
+          </div>
+        </SlideshowStrip>
       </header>
 
 

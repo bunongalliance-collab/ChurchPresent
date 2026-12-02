@@ -224,7 +224,7 @@ export default function ProgramV2() {
       <div className="pv">
         <div className="pv-top">
           <div>
-            <h1>Service program</h1>
+            <h1 className="sr-only">Service program</h1>
             <p>{status} The brochure format is the same as the current editor.</p>
           </div>
           <div className="pv-actions">

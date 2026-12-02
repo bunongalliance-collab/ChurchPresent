@@ -187,7 +187,7 @@ export default function Thumbnail() {
     <>
       <NavBar />
     <div className="th lt">
-      <h1>Sermon thumbnail</h1>
+      <h1 className="sr-only">Sermon thumbnail</h1>
 
       <div className="th-grid">
         <section className="th-card">

@@ -35,9 +35,9 @@ function rowsOf(s: number, list: Line[]): TRow[] {
 }
 
 // A text cell with suggestions that open on focus (songs, passages, readings, names). Typing narrows the list.
-function Cell({ value, onChange, onPick, options, placeholder, label, groups }: {
+function Cell({ value, onChange, onPick, options, placeholder, label, groups, needs }: {
   value: string; onChange: (v: string) => void; onPick?: (o: Option) => void; options?: Option[];
-  placeholder: string; label: string; groups?: [string, string];
+  placeholder: string; label: string; groups?: [string, string]; needs?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);
@@ -56,7 +56,8 @@ function Cell({ value, onChange, onPick, options, placeholder, label, groups }: 
   };
   return (
     <span className="ot-cellwrap">
-      <input className="ot-cell" value={value} placeholder={placeholder} aria-label={label}
+      <input className={`ot-cell${needs && !value.trim() ? " needs" : ""}`} value={value} placeholder={placeholder} aria-label={label}
+        aria-invalid={needs && !value.trim() ? true : undefined}
         role={options ? "combobox" : undefined} aria-expanded={options ? open && shown.length > 0 : undefined} aria-autocomplete={options ? "list" : undefined}
         onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 120)}
         onChange={(e) => { setTyped(true); setOpen(true); setHi(-1); onChange(e.target.value); }} onKeyDown={onKey} />
@@ -249,7 +250,7 @@ export default function OrderTable({ lines, setLines, songOptions = [], passageO
                         : <span className="ot-cont" aria-hidden="true">↳</span>}
                     </span>
                     <span role="cell" data-line={sub?.id}>
-                      <Cell value={sub?.text ?? ""} placeholder={subPh} label={`${item.text || "Item"}: song, passage or reading`} options={opts} groups={groups}
+                      <Cell needs value={sub?.text ?? ""} placeholder={subPh} label={`${item.text || "Item"}: song, passage or reading`} options={opts} groups={groups}
                         onChange={(v) => setSub(r, v)} onPick={(o) => setSub(r, o.value, { kind, id: o.id })} />
                     </span>
                     <span role="cell">

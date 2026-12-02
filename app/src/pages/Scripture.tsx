@@ -1,6 +1,5 @@
 import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "./ScriptureLight.css";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { QUEUED_NOTE, newId, saveRow, NOTHING_CHANGED } from "../lib/outbox";
 import { canDeleteWork, saveChurchId, useChurch } from "../lib/church";
@@ -22,7 +21,6 @@ import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible
 import { addForSlides, claimForSlides, passCode, readForSlides, releaseForSlides, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { savedBook } from "../bible/data";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
-import "./ScriptureReference.css";
 
 // Theme colours for the Scripture page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
 const SCRIPTURE_THEMES: { name: string; bg: string; fg: string; num?: string }[] = [
@@ -893,7 +891,7 @@ export default function Scripture() {
       <div className="sc rl lv2 lf ref">
         <header className="sc-top">
           <div className="sc-title">
-            <h1>Scripture Slides</h1>
+            <h1 className="sr-only">Scripture Slides</h1>
           </div>
           {incoming.length > 0 && !laterIncoming && (
             <section className="sc-incoming" aria-labelledby="sc-incoming-hd">

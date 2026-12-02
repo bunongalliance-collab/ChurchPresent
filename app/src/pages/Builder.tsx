@@ -560,7 +560,7 @@ export default function Builder() {
     <NavBar />
     <div className="builder-page lt">
       <header>
-        <h1>Presentation Builder</h1>
+        <h1 className="sr-only">Presentation Builder</h1>
       </header>
 
       <div className="builder-top">
