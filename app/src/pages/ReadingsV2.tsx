@@ -111,10 +111,6 @@ export default function ReadingsV2() {
   // ----- Loading (Supabase when configured, otherwise this browser) -----
   const refresh = async (u: Session["user"] | null) => {
     if (supabase) {
-      // Show the copy saved on this device at once; the fresh list replaces it when it arrives
-      void loadCachedReadings().then((saved) => {
-        if (saved.length) setReadings((prev) => (prev.length ? prev : saved.map((x) => ({ id: x.id, number: x.number, title: x.title, subtitle: x.subtitle, categoryId: x.categoryId, content: x.content, look: (x.look ?? {}) as Reading["look"], owner: x.owner ?? "", church: x.church }))));
-      });
       // The readings do not depend on the church, so their request starts at once
       const readingsP = Promise.resolve(supabase.from("readings").select("id, number, title, subtitle, category_id, content, look, owner_id, church_id").order("updated_at", { ascending: false }));
       // Categories belong to the current church (or are your own without one), so know the church first

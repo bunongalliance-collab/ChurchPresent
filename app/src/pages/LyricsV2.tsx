@@ -228,12 +228,6 @@ export default function LyricsV2() {
 
   const refreshSongs = async (user: Session["user"] | null) => {
     if (supabase) {
-      // Show the copy saved on this device at once; the fresh list replaces it when it arrives
-      void loadCachedSongs().then((saved) => {
-        if (!saved.length) return;
-        setSongs((prev) => (prev.length ? prev : saved.map((r) => withCached({ id: r.id, title: r.title, number: r.number, owner: r.owner, church: r.church, look: (r.look ?? {}) as Partial<SongLook>, category: r.category ?? "", language: r.language ?? "" }))));
-        setLoaded(true);
-      });
       // Reading is public: everyone sees the shared songs, signed in or not. Lyrics are not loaded here.
       // Gives up after 12 seconds (a stalled phone connection) and falls back to the copy saved on this device
       const { data, error } = await withTimeout(
