@@ -4400,7 +4400,7 @@ html body .ct-app .sc.lf.ref .lf-stop { background: transparent; border: 0; box-
 .builder-grid > .lf-stop { display: contents; }
 .builder-grid > .lf-s4 { display: none; }
 @media (max-width: 767px) {
-  html body .builder-page .builder-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 12px; gap: 10px; padding: 4px 12px 12px; height: calc(100dvh - 72px); min-height: 420px; position: relative; }
+  html body .builder-page .builder-grid { display: flex; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding: 0 12px; gap: 10px; padding: 4px 12px 12px; height: calc(100dvh - 72px); min-height: 420px; position: relative; }
   html body .builder-page .builder-grid > .lf-stop { display: flex; flex: 0 0 100%; width: 100%; max-width: 100%; scroll-snap-stop: always; height: 100%; min-height: 0; scroll-snap-align: start; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease; }
   html body .builder-page .builder-grid > .lf-stop:not(.is-focused) { transform: scale(0.975); opacity: 0.78; }
   html body .builder-page .builder-grid > .lf-stop > .panel { flex: 1 1 0; width: 100%; min-height: 0; overflow-y: auto; }
@@ -4422,7 +4422,7 @@ html body .ct-app .sc.lf.ref .lf-stop { background: transparent; border: 0; box-
 .ss-grid > .lf-stop { display: contents; }
 .ss-grid > .lf-s3 { display: none; }
 @media (max-width: 767px) {
-  html body .ss .ss-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 12px; gap: 10px; padding: 4px 12px 12px; height: calc(100dvh - 72px); min-height: 420px; }
+  html body .ss .ss-grid { display: flex; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding: 0 12px; gap: 10px; padding: 4px 12px 12px; height: calc(100dvh - 72px); min-height: 420px; }
   html body .ss .ss-grid > .lf-stop { display: flex; flex: 0 0 100%; width: 100%; max-width: 100%; scroll-snap-stop: always; height: 100%; min-height: 0; scroll-snap-align: start; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease; }
   html body .ss .ss-grid > .lf-stop:not(.is-focused) { transform: scale(0.975); opacity: 0.78; }
   html body .ss .ss-grid > .lf-stop > .ss-outline, html body .ss .ss-grid > .lf-stop > .ss-screen { flex: 1 1 0; width: 100%; min-height: 0; max-height: none; height: 100%; overflow-y: auto; }

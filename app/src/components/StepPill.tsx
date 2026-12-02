@@ -1,6 +1,6 @@
 // The phone carousel's step switcher and its scroll state, shared by the Lyric and Readings pages.
 // The pill sits in the navbar's row on phones (the navbar hides it on wide screens); the cards swipe as one carousel.
-import { useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // Side padding of the carousel (index.css: ".lv2-grid" on phones, scroll-padding 12px)
 const CAROUSEL_PAD = 12;
@@ -16,11 +16,14 @@ export function useCarousel() {
     const grid = gridRef.current;
     const card = grid?.children[i] as HTMLElement | undefined;
     if (!grid || !card) return;
-    setStep(i);
     goTarget.current = i;
     window.clearTimeout(goTimer.current);
     goTimer.current = window.setTimeout(() => { goTarget.current = null; }, 900);
-    grid.scrollTo({ left: card.offsetLeft - CAROUSEL_PAD, behavior: "smooth" });
+    // People who ask for less motion get an instant move
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The slide starts at once; the page's update to the new step is low priority, so it does not hold up the move
+    grid.scrollTo({ left: card.offsetLeft - CAROUSEL_PAD, behavior: reduce ? "auto" : "smooth" });
+    startTransition(() => setStep(i));
   };
   const onGridScroll = () => {
     const grid = gridRef.current;
@@ -44,20 +47,23 @@ export function useCarousel() {
 export function StepPill({ labels, step, onGo }: { labels: string[]; step: number; onGo: (i: number) => void }) {
   const wrap = useRef<HTMLElement>(null);
   const [glide, setGlide] = useState({ left: 0, width: 0 });
+  // The highlight moves on the tap itself; the page follows a moment later (see useCarousel's goStep)
+  const [active, setActive] = useState(step);
+  useEffect(() => setActive(step), [step]);
   useLayoutEffect(() => {
     const measure = () => {
-      const b = wrap.current?.querySelectorAll("button")[step];
+      const b = wrap.current?.querySelectorAll("button")[active];
       if (b) setGlide({ left: b.offsetLeft, width: b.offsetWidth });
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [step]);
+  }, [active]);
   return (
     <nav className="lv2-steps" ref={wrap} aria-label="Steps">
       <span className="lv2-steps-glider" aria-hidden="true" style={{ width: glide.width, transform: `translateX(${glide.left}px)` }} />
       {labels.map((label, i) => (
-        <button key={label} type="button" className={i === step ? "active" : undefined} aria-current={i === step ? "step" : undefined} onClick={() => onGo(i)}>
+        <button key={label} type="button" className={i === active ? "active" : undefined} aria-current={i === active ? "step" : undefined} onClick={() => { setActive(i); onGo(i); }}>
           <span className="lv2-steps-n" aria-hidden="true">{i + 1}</span>{label}
         </button>
       ))}
