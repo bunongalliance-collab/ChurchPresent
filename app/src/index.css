@@ -3012,7 +3012,8 @@ html body .ct-app .hm h1:not(#hm-x) { margin: 0; font: 700 clamp(2rem, 4.6vw, 3r
 /* ===== Navbar (components/NavBar.tsx). Approved sample: bible-pwa/sample/navbar.html =====
    Row 1 (sticky): brand, church, Apps, bell, theme, account. Row 2: every page as a tab, wrapping instead of hiding.
    Phones: row 1 only (brand, bell, menu) and a menu sheet. */
-.tn-top { position: sticky; top: 0; z-index: 30; background: var(--panel); border-bottom: 1px solid var(--sunken); font-family: var(--font-ui); }
+/* The top bar sits below the status bar and notch when the page draws under them (installed app, viewport-fit=cover) */
+.tn-top { position: sticky; top: 0; z-index: 30; padding-top: env(safe-area-inset-top, 0px); background: var(--panel); border-bottom: 1px solid var(--sunken); font-family: var(--font-ui); }
 .tn-bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
 .tn-top a.tn-brand { font-weight: 700; color: var(--accent); text-decoration: none; white-space: nowrap; font-size: 1rem; padding: 6px 2px; }
 .tn-sep { width: 1px; height: 22px; background: var(--sunken); margin: 0 2px; }
@@ -4270,6 +4271,11 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
   /* The carousel fills the screen under the navbar. Each card's editor, list or text area takes the remaining height */
   html body .tn-top-centre a.tn-brand { flex: none; }
   html body .ct-app .lv2.lf.ref .lv2-grid { height: calc(100dvh - 72px); min-height: 420px; }
+  /* Phones, Lyric and Readings: the song or reading list shows in the first column under the picker (no need to open it).
+     The list scrolls inside the column. */
+  html body .ct-app .lv2.lf.ref .lf-s1 > .lv2-lib:not(.open) .lv2-lib-head { display: block; }
+  html body .ct-app .lv2.lf.ref .lf-s1 > .lv2-lib:not(.open) .lv2-songs { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  html body .ct-app .lv2.lf.ref .lf-s1 > .lv2-lib { display: flex; flex-direction: column; min-height: 0; }
   /* Phones: one card per column. The column's own box is the card; the section inside it and the format card are flat */
   html body .ct-app .lv2.lf.ref .lf-stop > .sc-col { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
   html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { background: var(--panel); border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; margin: 0 -14px -14px; padding: 8px 14px 14px; position: sticky; bottom: 0; z-index: 10; }
