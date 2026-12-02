@@ -58,6 +58,8 @@ const PATHS: Record<string, ReactNode> = {
   save: <path d="M7 4h10v16l-5-4-5 4z" />,
   note: <><path d="M5 4h10l4 4v12H5z" /><path d="M9 12h6M9 16h4" /></>,
   set: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
+  moon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
   search: <><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></>,
   down: <path d="m6 9 6 6 6-6" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
@@ -99,6 +101,8 @@ export default function Bible() {
   const toastTimer = useRef(0);
 
   const update = useCallback((fn: (p: State) => State) => setS((p) => fn(p)), []);
+  // Light or dark as shown now: the chosen one, or the device's setting when none is chosen
+  const darkNow = s.theme ? s.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   // Highlights, saved verses and notes are also kept on the person's account when they sign in (./sync.ts)
   const sync = useReaderSync(s, update);
 
@@ -378,6 +382,7 @@ export default function Bible() {
             <button className="ib" aria-label={t("Saved verses")} aria-haspopup="dialog" onClick={() => setPanel({ name: "saved" })}><Icon n="save" /></button>
             <button className="ib" aria-label={shared.unseen ? t("Shared verses, new") : t("Shared verses")} aria-haspopup="dialog" onClick={() => { shared.reload(); setPanel({ name: "shared" }); }}><Icon n="shared" />{shared.unseen && <span className="dot" aria-hidden="true" />}</button>
             <button className="ib" aria-label={t("Notes")} aria-haspopup="dialog" onClick={() => setPanel({ name: "notes" })}><Icon n="note" /></button>
+            <button className="ib" aria-label={t(darkNow ? "Light mode" : "Dark mode")} title={t(darkNow ? "Light mode" : "Dark mode")} aria-pressed={darkNow} onClick={() => update((p) => ({ ...p, theme: darkNow ? "light" : "dark" }))}><Icon n={darkNow ? "sun" : "moon"} /></button>
             <button className="ib" aria-label={t("Settings")} aria-haspopup="dialog" onClick={() => setPanel({ name: "settings" })}><Icon n="set" /></button>
           </nav>
         </div>

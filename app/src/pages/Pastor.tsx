@@ -161,9 +161,9 @@ export default function Pastor() {
 
   let gate: ReactNode = null;
   if (church.ready && !church.session) gate = <p className="ps-note">Sign in to see the Pastor page.</p>;
-  else if (church.ready && !cid) gate = <p className="ps-note">The Pastor page belongs to a church. Join or start one on the <a href="#team">Team page</a>.</p>;
+  else if (church.ready && !cid) gate = <p className="ps-note">The Pastor page belongs to a church. Join or start one on the <a href="/#team">Team page</a>.</p>;
   else if (pastor.ready && pastor.missing) gate = <p className="ps-note">The Pastor tag is not set up yet. Run supabase/pastors.sql in the Supabase SQL editor.</p>;
-  else if (pastor.ready && !pastor.isPastor) gate = <p className="ps-note">This page is for pastors. An admin can mark you as Pastor on the <a href="#team">Team page</a>.</p>;
+  else if (pastor.ready && !pastor.isPastor) gate = <p className="ps-note">This page is for pastors. An admin can mark you as Pastor on the <a href="/#team">Team page</a>.</p>;
 
   const open = (prayers ?? []).filter((p) => p.status === "open" && !p.prayed_at);
   const done = (prayers ?? []).filter((p) => p.prayed_at && Date.now() - new Date(p.prayed_at).getTime() < WEEK2);
@@ -174,6 +174,7 @@ export default function Pastor() {
 
   const sunDate = sunday ? new Date(sunday.date + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "";
   const goView = (v: View) => { setView(v); window.scrollTo({ top: 0 }); };
+  // Phones: the tab bar closes after a tab is chosen, and a Menu button brings it back
 
   return (
     <>
@@ -268,7 +269,7 @@ export default function Pastor() {
                   <ul className="ps-cards">
                     {work.map((w) => (
                       <li key={`${w.kind}-${w.id}`}>
-                        <a className="ps-row ps-card" href={w.kind === "presentation" ? `#builder:${w.id}` : "#scripture"}>
+                        <a className="ps-row ps-card" href={w.kind === "presentation" ? `/#builder:${w.id}` : "/scripture/"}>
                           <b>{w.title}</b><span className="ps-tag">{w.private ? "Only me" : "Team"}</span>
                           <span>{w.kind === "study" ? "Scripture study" : "Presentation"}</span>
                         </a>
@@ -345,8 +346,8 @@ export default function Pastor() {
                   <p className="ps-who">{sunday ? sunDate : "No program yet"}</p>
                   <p className="ps-body ps-title">{sunday ? sunday.sermon || "Sermon not filled in yet" : "Start Sunday's program on the Program page."}</p>
                   <div className="ps-acts">
-                    <a className="ps-solid" href="#program">Open Program</a>
-                    {sunday && <a className="ps-btn" href="#service">Service Slides</a>}
+                    <a className="ps-solid" href="/#program">Open Program</a>
+                    {sunday && <a className="ps-btn" href="/#service">Service Slides</a>}
                   </div>
                 </div>
               </section>
