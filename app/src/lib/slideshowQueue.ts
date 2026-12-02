@@ -21,18 +21,33 @@ export function recordAdded(entry: AddedEntry) {
   } catch { /* storage blocked */ }
 }
 
-export function queueReading(item: unknown) {
+// Everything waiting for the Builder, in the order it was added. A song or a study is held by its id (the Builder
+// looks it up in its own lists once they load); a reading carries its whole item.
+export type QueuedEntry = { kind: "song" | "scripture"; id: string } | { kind: "reading"; item: unknown };
+
+export function readQueuedEntries(): QueuedEntry[] {
+  try { return JSON.parse(sessionStorage.getItem(PENDING_READINGS_KEY) || "[]") as QueuedEntry[]; } catch { return []; }
+}
+
+export function writeQueuedEntries(list: QueuedEntry[]) {
   try {
-    const list = JSON.parse(sessionStorage.getItem(PENDING_READINGS_KEY) || "[]") as unknown[];
-    sessionStorage.setItem(PENDING_READINGS_KEY, JSON.stringify([...list, item]));
+    if (list.length) sessionStorage.setItem(PENDING_READINGS_KEY, JSON.stringify(list));
+    else sessionStorage.removeItem(PENDING_READINGS_KEY);
   } catch { /* storage blocked */ }
 }
 
-// The waiting readings, removed from the list as they are taken
-export function takeQueuedReadings<T>(): T[] {
+export function queueBuilderEntry(entry: QueuedEntry) {
+  writeQueuedEntries([...readQueuedEntries(), entry]);
+}
+
+export function queueReading(item: unknown) {
+  queueBuilderEntry({ kind: "reading", item });
+}
+
+// Taken by the Builder: they are in its presentation now, so "Your slideshow" no longer needs them from this list
+export function forgetAdded(ids: string[]) {
   try {
-    const list = JSON.parse(sessionStorage.getItem(PENDING_READINGS_KEY) || "[]") as T[];
-    sessionStorage.removeItem(PENDING_READINGS_KEY);
-    return list;
-  } catch { return []; }
+    const drop = new Set(ids);
+    sessionStorage.setItem(KEY, JSON.stringify(readAdded().filter((x) => !drop.has(x.id))));
+  } catch { /* storage blocked */ }
 }

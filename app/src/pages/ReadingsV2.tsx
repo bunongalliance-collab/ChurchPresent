@@ -1,4 +1,3 @@
-import { askConfirm, askText } from "../lib/dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, supabase } from "../lib/supabase";
@@ -7,6 +6,7 @@ import { parseRows, readingCategoryRowSchema, readingRowSchema } from "../lib/sc
 import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
 import { canEdit, churchReady, currentChurchId, saveChurchId, useChurch } from "../lib/church";
 import SlideshowStrip from "../components/SlideshowStrip";
+import { StepPill, useCarousel } from "../components/StepPill";
 import { queueReading, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
@@ -95,10 +95,7 @@ export default function ReadingsV2() {
   const [, setStatus] = useState("");
   const [, setStatusIsError] = useState(false);
   const [, setAddedNow] = useState<string[]>([]);
-  const [newCat, setNewCat] = useState("");
   const [sel, setSel] = useState({ start: 0, end: 0 });
-  const [pickColor, setPickColor] = useState("#ff5050");
-  const [pickHighlight, setPickHighlight] = useState("#fff176");
   const seedingFor = useRef<string | null>(null);
   // The current church decides which categories show and who may edit; switching church reloads them
   const church = useChurch();
@@ -270,64 +267,6 @@ export default function ReadingsV2() {
   }
 
 
-  // ----- Categories: add, rename, reorder, delete (readings in a deleted category move to Other) -----
-  function writeCategories(next: Category[]) {
-    setCategories(next);
-    if (!(supabase && user)) store(LOCAL_CATEGORIES, next); // signed in: rows are written by the caller
-  }
-  async function addCategory() {
-    const name = newCat.trim();
-    if (!name) return;
-    if (supabase && user) {
-      const id = newId();
-      const r = await saveRow({ table: "reading_categories", op: "insert", id, data: { owner_id: user.id, church_id: currentChurchId(), name, sort_order: categories.length } });
-      if (r.status === "error") { say("Could not add category: " + r.message, true); return; }
-      setCategories((cur) => [...cur, { id, name, sort: categories.length }]);
-      if (r.status === "queued") say(QUEUED_NOTE);
-    } else {
-      writeCategories([...categories, { id: uid(), name, sort: categories.length }]);
-    }
-    setNewCat("");
-  }
-  async function renameCategory(c: Category) {
-    const name = (await askText("Rename category", c.name))?.trim();
-    if (!name || name === c.name) return;
-    if (supabase && user) {
-      const r = await saveRow({ table: "reading_categories", op: "update", id: c.id, data: { name } });
-      if (r.status === "error") { say("Could not rename: " + r.message, true); return; }
-      if (r.status === "queued") say(QUEUED_NOTE);
-    }
-    writeCategories(categories.map((x) => (x.id === c.id ? { ...x, name } : x)));
-  }
-  async function moveCategory(c: Category, dir: -1 | 1) {
-    const i = categories.findIndex((x) => x.id === c.id);
-    const j = i + dir;
-    if (j < 0 || j >= categories.length) return;
-    const next = categories.slice();
-    [next[i], next[j]] = [next[j], next[i]];
-    const withSort = next.map((x, k) => ({ ...x, sort: k }));
-    if (supabase && user) {
-      const results = await Promise.all([withSort[i], withSort[j]].map((x) => saveRow({ table: "reading_categories", op: "update", id: x.id, data: { sort_order: x.sort } })));
-      const failed = results.find((r) => r.status === "error");
-      if (failed && failed.status === "error") { say("Could not move: " + failed.message, true); return; }
-      if (results.some((r) => r.status === "queued")) say(QUEUED_NOTE);
-    }
-    writeCategories(withSort);
-  }
-  async function deleteCategory(c: Category) {
-    if (!(await askConfirm(`Delete the category "${c.name}"? Its readings move to Other.`))) return;
-    if (supabase && user) {
-      const r = await saveRow({ table: "reading_categories", op: "delete", id: c.id });
-      if (r.status === "error") { say("Could not delete: " + r.message, true); return; }
-      if (r.status === "queued") say(QUEUED_NOTE);
-    } else {
-      store(LOCAL_READINGS, load<Reading[]>(LOCAL_READINGS, []).map((r) => (r.categoryId === c.id ? { ...r, categoryId: null } : r)));
-    }
-    if (categoryId === c.id) setCategoryId("");
-    if (filterCat === c.id) setFilterCat("");
-    writeCategories(categories.filter((x) => x.id !== c.id));
-    await refresh(user);
-  }
 
   // ----- Formatting on the selected text (same behaviour as the Scripture text box) -----
   const active = () => {
@@ -433,25 +372,34 @@ export default function ReadingsV2() {
   );
   const pickerEmpty = !readings.length ? "No saved readings yet. Type a reading and save it to start the list." : !visible.length ? "No readings in this category." : "";
 
+  // Phones: the three steps and the slideshow swipe as a carousel (see components/StepPill.tsx and index.css, "Lyric carousel")
+  const { gridRef, step, goStep, onGridScroll } = useCarousel();
+  const stepPill = <StepPill labels={["Reading", "Words", "Slides", "Show"]} step={step} onGo={goStep} />;
+  const slideshowExtra = addedList.slice().reverse().map((a) => ({ id: a.id, label: a.title, kind: "reading" as const }));
+
   return (
     <>
-      <NavBar />
+      <NavBar center={stepPill} />
     <div className="lv2 lf ref rl">
       <header className="lv2-top">
         <div>
           <h1 className="sr-only">Readings</h1>
         </div>
-        <SlideshowStrip inline extra={addedList.slice().reverse().map((a) => ({ id: a.id, label: a.title, kind: "reading" as const }))}>
-          <div className="lv2-top-actions lv2-top-actions-desk">
-            <button className="secondary" onClick={download} disabled={!slides.length}>Download PowerPoint</button>
-            <button className="primary" onClick={present} disabled={!slides.length}>Present</button>
-          </div>
-        </SlideshowStrip>
+        {/* Wide screens: the slideshow strip sits on the title row. Phones show it as the fourth carousel column instead */}
+        <div className="lv2-top-desk">
+          <SlideshowStrip inline extra={slideshowExtra}>
+            <div className="lv2-top-actions lv2-top-actions-desk">
+              <button className="secondary" onClick={download} disabled={!slides.length}>Download PowerPoint</button>
+              <button className="primary" onClick={present} disabled={!slides.length}>Present</button>
+            </div>
+          </SlideshowStrip>
+        </div>
       </header>
 
 
-      <div className="lv2-grid">
+      <div className="lv2-grid" ref={gridRef} onScroll={onGridScroll}>
         {/* Find a reading */}
+        <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
         <aside className={`lv2-card lv2-lib${libOpen ? " open" : ""}`} aria-label="Reading library">
           <div className="lv2-step-head"><span className="lv2-step-n">1</span><h2>Choose a reading</h2></div>
           {/* Phone: one row showing the current reading; the list opens from it */}
@@ -485,8 +433,10 @@ export default function ReadingsV2() {
             )}
           </ul>
         </aside>
+        </div>
 
         {/* Edit the reading */}
+        <div className={`lf-stop lf-s2${step === 1 ? " is-focused" : ""}`}>
         <section className="lv2-card lv2-editor" aria-label="Reading editor">
           <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
             <button className="primary small step-save" onClick={onSave}>Save Reading</button>
@@ -520,33 +470,8 @@ export default function ReadingsV2() {
           </div>
 
 
-          {addedList.length > 0 && (
-            <div className="lv2-added">
-              <span className="lv2-added-label">Added this session ({addedList.length})</span>
-              <ul>{addedList.map((a) => <li key={a.id}>{a.title}</li>)}</ul>
-            </div>
-          )}
-
             {slides.some((x) => x.tooWide.length > 0) && <p className="sc-warn" role="alert">A word is too wide for the slide at this size. Reduce the font size.</p>}
 
-          <details className="lv2-appearance lv2-cats">
-            <summary>Manage categories</summary>
-            <div className="lv2-cat-list">
-              {categories.map((c, i) => (
-                <div key={c.id} className="lv2-cat-row">
-                  <span>{c.name}</span>
-                  <button className="secondary small" onClick={() => moveCategory(c, -1)} disabled={i === 0} aria-label={`Move ${c.name} up`}>↑</button>
-                  <button className="secondary small" onClick={() => moveCategory(c, 1)} disabled={i === categories.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
-                  <button className="secondary small" onClick={() => renameCategory(c)}>Rename</button>
-                  <button className="secondary small danger" onClick={() => deleteCategory(c)}>Delete</button>
-                </div>
-              ))}
-              <div className="lv2-cat-row">
-                <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="New category" aria-label="New category name" />
-                <button className="secondary small" onClick={addCategory} disabled={!newCat.trim()}>Add category</button>
-              </div>
-            </div>
-          </details>
                 <div className="sc-format-dock cmp">
                 <div className="sc-field">
                   <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
@@ -554,14 +479,9 @@ export default function ReadingsV2() {
                     <button className={`tool${active().b ? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!active().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
                     <button className={`tool${active().i ? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!active().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
                     <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
-                    <label className="tool-color" title="Text colour for the selected text">Text <input type="color" value={pickColor} onChange={(e) => { setPickColor(e.target.value); applyColor(e.target.value, "text"); }} aria-label="Pick text colour" /></label>
-                    <button className="tool" onClick={() => applyColor(pickColor, "text")} aria-label="Colour the selected text">Colour</button>
-                    <label className="tool-color" title="Highlight colour for the selected text">Highlight <input type="color" value={pickHighlight} onChange={(e) => { setPickHighlight(e.target.value); applyColor(e.target.value, "highlight"); }} aria-label="Pick highlight colour" /></label>
-                    <button className="tool" onClick={() => applyColor(pickHighlight, "highlight")} aria-label="Highlight the selected text">Mark</button>
                     <button className={`tool${active().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!active().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
                     <button className={`tool${active().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!active().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
                     <button className="tool" onClick={clearFormat} aria-label="Clear formatting of the selected text">Clear</button>
-                    <label className="tool-color" title="Verse number colour (not used on reading slides yet)">Verse no. <input type="color" value={look.fg} disabled aria-label="Verse number colour (not available for readings yet)" /></label>
                     <span className="fmt-align" role="group" aria-label="Text alignment">
                       {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
                         <button key={v} type="button" className="tool" disabled aria-label={`${title} (not available for readings yet)`} title={`${title} (not available for readings yet)`}>{label}</button>
@@ -570,20 +490,20 @@ export default function ReadingsV2() {
                     <button className="tool" onClick={() => setContent(stripMarkers(content))} title="Remove all formatting from this reading">Reset</button>
                   </div>
                   </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Colours</span><div className="rv2-row">
-                  <div className="fmt-swatch-row">
+                  <div className="rv2-line"><span className="lv2-field-label">Text colour</span><div className="rv2-row">
                   <div className="fmt-swatches" aria-label="Ready-made text colours">
-                    {TEXT_COLOR_OPTIONS.map((c) => (
+                    {TEXT_COLOR_OPTIONS.slice(0, 10).map((c) => (
                       <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColor(c, "text")}>A</button>
                     ))}
                   </div>
+</div></div>
+                  <div className="rv2-line"><span className="lv2-field-label">Highlight</span><div className="rv2-row">
                   <div className="fmt-swatches" aria-label="Ready-made highlight colours">
-                    {HIGHLIGHT_OPTIONS.map((c) => (
+                    {HIGHLIGHT_OPTIONS.slice(0, 10).map((c) => (
                       <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColor(c, "highlight")}>A</button>
                     ))}
                   </div>
-                  </div>
-                  </div></div>
+</div></div>
                   <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
                   <div className="fmt-size rl-qsize">
                     <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => setLook({ ...look, customSize: Math.max(20, (look.customSize || 60) - 2) })}>A−</button>
@@ -595,7 +515,7 @@ export default function ReadingsV2() {
                   </div></div>
                   <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
                   <div className="fmt-presets" role="group" aria-label="Recommended colours">
-                    {READING_THEMES.map((p) => (
+                    {READING_THEMES.slice(0, 10).map((p) => (
                       <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
                         style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
                     ))}
@@ -604,8 +524,10 @@ export default function ReadingsV2() {
                 </div>
                 </div>
         </section>
+        </div>
 
         {/* Check the slides */}
+        <div className={`lf-stop lf-s3${step === 2 ? " is-focused" : ""}`}>
         <aside className={`lv2-card lv2-preview${slides.length ? "" : " empty"}`} aria-label="Slide preview">
           <div className="lv2-preview-head"><div className="lv2-step-head lv2-preview-row"><span className="lv2-step-n">3</span><h2>Preview the slides</h2>
             {/* Wider screens: Add to Presentation on the heading's row (phones keep it at the bottom of the preview) */}
@@ -649,6 +571,19 @@ export default function ReadingsV2() {
 
           <button className={`primary lv2-add lv2-add-bottom${justAdded ? " flash" : ""}`} onClick={addToPresentation} disabled={!slides.length}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
         </aside>
+        </div>
+
+        {/* Phones: the slideshow is the fourth column of the carousel */}
+        <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
+          <div className="lv2-slideshow-col">
+            <SlideshowStrip extra={slideshowExtra}>
+              <div className="lv2-top-actions">
+                <button className="secondary" onClick={download} disabled={!slides.length}>Download PowerPoint</button>
+                <button className="primary" onClick={present} disabled={!slides.length}>Present</button>
+              </div>
+            </SlideshowStrip>
+          </div>
+        </div>
       </div>
     </div>
     </>

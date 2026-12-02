@@ -7,13 +7,14 @@ import { GONE_NOTE, lostAccess, shownInChurch, useRecheck } from "../lib/access"
 import NavBar from "../components/NavBar";
 import { buildDeck, deckSize, flowLines, FONTS, type Slide } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck } from "./Projector";
-import { takeQueuedReadings } from "../lib/slideshowQueue";
+import { forgetAdded, readQueuedEntries, writeQueuedEntries, type QueuedEntry } from "../lib/slideshowQueue";
 import { buildOutput } from "./Scripture";
 import type { SlideFmt, Seg } from "./Projector";
 import { carryFormattingSlides, markVerses, parseRich, VERSE_SPLIT } from "../lib/richtext";
 import { toast } from "../lib/toast";
 import { HIDDEN_SCRIPTURES_KEY, HIDDEN_SONGS_KEY, pickRecent, readHiddenIds, readHiddenScriptureIds, RECENT_LIMIT, useAddedSongIds } from "../lib/recentSongs";
 import { programLinks } from "../lib/orderLines";
+import { StepPill, useCarousel } from "../components/StepPill";
 
 // Formatted segments for the projector and preview, from the slide text
 const toSegs = (rows: string[]): Seg[][] => rows.map((r) => parseRich(r).map((seg) => ({
@@ -147,16 +148,8 @@ export default function Builder() {
   const draft = useMemo(() => loadDraft(), []);
   const [settings, setSettings] = useState<Settings>(draft?.settings ?? DEFAULT_SETTINGS);
   const [items, setItems] = useState<Item[]>(draft?.items ?? []);
-  // A reading added from the Readings page waits in sessionStorage until the Builder opens
+  // The presentation name typed on the Scripture page
   useEffect(() => {
-    try {
-      // Every reading added on the Readings page since the Builder was last open (and the older single slot)
-      const waiting = takeQueuedReadings<ReadingItem>();
-      const raw = sessionStorage.getItem("pendingBuilderItem");
-      if (raw) { sessionStorage.removeItem("pendingBuilderItem"); waiting.unshift(JSON.parse(raw) as ReadingItem); }
-      if (waiting.length) setItems((cur) => [...cur, ...waiting.filter((w) => !cur.some((c) => c.id === w.id))]);
-    } catch { /* storage blocked or bad data */ }
-    // The presentation name typed on the Scripture page
     try {
       const name = sessionStorage.getItem("pendingBuilderTitle");
       if (name) { sessionStorage.removeItem("pendingBuilderTitle"); setTitle(name); }
@@ -183,6 +176,33 @@ export default function Builder() {
   }, [settings, items, title, currentId, currentOwner]);
   const [library, setLibrary] = useState<LibrarySong[]>([]);
   const [recent, setRecent] = useState<RecentStudy[]>([]);
+  // Everything added on the Lyric, Readings and Scripture pages goes into the presentation order here, in the order it was added.
+  // Songs and studies are found in the lists above; one that is not loaded yet waits in the queue.
+  useEffect(() => {
+    const queue = readQueuedEntries();
+    if (!queue.length) return;
+    const keep: QueuedEntry[] = [];
+    const taken: string[] = [];
+    for (const e of queue) {
+      if (e.kind === "reading") {
+        const item = e.item as ReadingItem;
+        setItems((cur) => (cur.some((c) => c.id === item.id) ? cur : [...cur, item]));
+        taken.push(item.id);
+      } else if (e.kind === "song") {
+        const song = library.find((x) => x.id === e.id);
+        if (!song) { keep.push(e); continue; }
+        if (!items.some((i) => "songId" in i && i.songId === e.id)) addSong(song, true);
+        taken.push(e.id);
+      } else {
+        const study = recent.find((x) => x.id === e.id);
+        if (!study) { keep.push(e); continue; }
+        if (!items.some((i) => "studyId" in i && i.studyId === e.id)) addScripture(study, true);
+        taken.push(e.id);
+      }
+    }
+    writeQueuedEntries(keep);
+    forgetAdded(taken);
+  }, [library, recent]);
   const [, setStatus] = useState("Pick songs from the library to start a presentation.");
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -555,9 +575,12 @@ export default function Builder() {
     </>
   );
 
+  const { gridRef, step, goStep, onGridScroll } = useCarousel();
+  const stepPill = <StepPill labels={["Choose", "Order", "Preview", "Show"]} step={step} onGo={goStep} />;
+
   return (
     <>
-    <NavBar />
+    <NavBar center={stepPill} />
     <div className="builder-page lt">
       <header>
         <h1 className="sr-only">Presentation Builder</h1>
@@ -578,167 +601,189 @@ export default function Builder() {
         </div>
       </div>
 
-      <div className="builder-grid">
-        {/* A. Content selection */}
-        <section className="panel">
-          <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">1</span>Recent songs</h2>
-          <p className="empty">Save songs on the Lyrics page, then add them here.</p>
-          {!recentSongs.length && <p className="empty">No saved songs yet.</p>}
-          <ul className="recent-list">
-            {recentSongs.map((r) => (
-              <li key={r.id} className="recent-item recent-song">
-                <span className="recent-title"><strong>{r.number ? `${r.number}. ` : ""}{r.title || "(untitled)"}</strong><small>Song</small></span>
-                <button className={addBtn(`song:${r.id}`)} onClick={() => { if (addSong(r)) confirmAdded(`song:${r.id}`); }} aria-label={`Add ${r.title || "song"}`}>{addLabel(`song:${r.id}`)}</button>
-                <button className="secondary small recent-x" onClick={() => setHiddenSongs((cur) => [...cur, r.id])} aria-label={`Remove ${r.title || "song"} from recent`} title="Remove from this list">×</button>
-              </li>
-            ))}
-          </ul>
-          {hiddenSongs.length > 0 && <button className="link small" onClick={() => setHiddenSongs([])}>Show {hiddenSongs.length} removed song{hiddenSongs.length === 1 ? "" : "s"}</button>}
+      <div className="builder-grid" ref={gridRef} onScroll={onGridScroll}>
+        <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
+          {/* A. Content selection */}
+          <section className="panel">
+            <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">1</span>Recent songs</h2>
+            <p className="empty">Save songs on the Lyrics page, then add them here.</p>
+            {!recentSongs.length && <p className="empty">No saved songs yet.</p>}
+            <ul className="recent-list">
+              {recentSongs.map((r) => (
+                <li key={r.id} className="recent-item recent-song">
+                  <span className="recent-title"><strong>{r.number ? `${r.number}. ` : ""}{r.title || "(untitled)"}</strong><small>Song</small></span>
+                  <button className={addBtn(`song:${r.id}`)} onClick={() => { if (addSong(r)) confirmAdded(`song:${r.id}`); }} aria-label={`Add ${r.title || "song"}`}>{addLabel(`song:${r.id}`)}</button>
+                  <button className="secondary small recent-x" onClick={() => setHiddenSongs((cur) => [...cur, r.id])} aria-label={`Remove ${r.title || "song"} from recent`} title="Remove from this list">×</button>
+                </li>
+              ))}
+            </ul>
+            {hiddenSongs.length > 0 && <button className="link small" onClick={() => setHiddenSongs([])}>Show {hiddenSongs.length} removed song{hiddenSongs.length === 1 ? "" : "s"}</button>}
 
-          <h2 className="recent-h">Recent readings</h2>
-          {!recentReadings.length && <p className="empty">Add a reading on the Readings page, then add it here.</p>}
-          <ul className="recent-list">
-            {recentReadings.map((r) => (
-              <li key={r.id} className="recent-item recent-reading">
-                <span className="recent-title"><strong>{r.title || "(untitled)"}</strong><small>Reading{r.categoryName ? ` · ${r.categoryName}` : ""}</small></span>
-                <button className={addBtn(`reading:${r.id}`)} onClick={() => { if (addRecentReading(r)) confirmAdded(`reading:${r.id}`); }} aria-label={`Add ${r.title || "reading"}`}>{addLabel(`reading:${r.id}`)}</button>
-              </li>
-            ))}
-          </ul>
+            <h2 className="recent-h">Recent readings</h2>
+            {!recentReadings.length && <p className="empty">Add a reading on the Readings page, then add it here.</p>}
+            <ul className="recent-list">
+              {recentReadings.map((r) => (
+                <li key={r.id} className="recent-item recent-reading">
+                  <span className="recent-title"><strong>{r.title || "(untitled)"}</strong><small>Reading{r.categoryName ? ` · ${r.categoryName}` : ""}</small></span>
+                  <button className={addBtn(`reading:${r.id}`)} onClick={() => { if (addRecentReading(r)) confirmAdded(`reading:${r.id}`); }} aria-label={`Add ${r.title || "reading"}`}>{addLabel(`reading:${r.id}`)}</button>
+                </li>
+              ))}
+            </ul>
 
-          <h2 className="recent-h">Recent scriptures</h2>
-          {!userId && <p className="empty">Sign in on the Lyrics page to see your saved scriptures.</p>}
-          {userId && !recentScriptures.length && <p className="empty">No saved scripture studies yet.</p>}
-          <ul className="recent-list">
-            {recentScriptures.map((r) => (
-              <li key={r.id} className="recent-item recent-scripture">
-                <span className="recent-title"><strong>{r.title || "(untitled)"}</strong><small>Scripture · {new Date(r.updated).toLocaleDateString()}</small></span>
-                <button className={addBtn(`study:${r.id}`)} onClick={() => { if (addScripture(r)) confirmAdded(`study:${r.id}`); }} aria-label={`Add ${r.title || "study"}`}>{addLabel(`study:${r.id}`)}</button>
-                <button className="secondary small recent-x" onClick={() => setHiddenScriptures((cur) => [...cur, r.id])} aria-label={`Remove ${r.title || "study"} from recent`} title="Remove from this list">×</button>
-              </li>
-            ))}
-          </ul>
-          {hiddenScriptures.length > 0 && <button className="link small" onClick={() => setHiddenScriptures([])}>Show {hiddenScriptures.length} removed stud{hiddenScriptures.length === 1 ? "y" : "ies"}</button>}
-        </section>
-
-        {/* B. Presentation sequence */}
-        <section className="panel">
-          <div className="order-head">
-            <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">2</span>Presentation order</h2>
-            <div className="row">
-              <button className="secondary small" onClick={() => addCustomAt(0)}>+ At start</button>
-              <button className="secondary small" onClick={() => addCustomAt(null)}>+ At end</button>
-              <button className="secondary small" onClick={() => void addProgramItems()} title="Add the songs, readings and scriptures chosen on the Program page, in service order">Add from the Program</button>
-            </div>
-          </div>
-          {!itemsWithFlags.length && <p className="empty">Nothing added yet.</p>}
-          <ol className="sequence" onDragLeave={() => setDropAt(null)}>
-            {itemsWithFlags.map((it, i) => (
-              <li
-                key={it.id}
-                draggable
-                onDragStart={(e) => { setDragId(it.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.id); }}
-                onDragEnd={() => { setDragId(""); setDropAt(null); }}
-                onDragOver={(e) => { if (!dragId) return; e.preventDefault(); setDropAt(i); }}
-                onDrop={(e) => { e.preventDefault(); if (dragId) moveTo(dragId, i); setDragId(""); setDropAt(null); }}
-                className={`seq-item ${it.kind}${selectedItem === it.id ? " selected" : ""}${dragId === it.id ? " dragging" : ""}${dropAt === i && dragId && dragId !== it.id ? " drop-before" : ""}`}
-              >
-                <div className="seq-head" onClick={() => setSelectedItem(it.id)}>
-                  <span className="seq-grip" aria-hidden="true">⠿</span>
-                  <span className="seq-num" aria-label={`Position ${i + 1}`}>{i + 1}</span>
-                  <span className={`kind-badge ${it.kind}`}>{it.kind === "song" ? "Song" : it.kind === "scripture" ? "Scripture" : it.kind === "reading" ? "Reading" : "Custom"}</span>
-                  <strong>{it.kind === "song" ? `${it.number ? it.number + ". " : ""}${it.title}` : it.title}</strong>
-                  {it.kind === "song" && it.libraryChanged && <span className="badge">Library changed</span>}
-                </div>
-                <div className="seq-actions">
-                  <button className="secondary small" onClick={() => move(it.id, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-                  <button className="secondary small" onClick={() => move(it.id, 1)} disabled={i === itemsWithFlags.length - 1} aria-label="Move down">↓</button>
-                  <button className="secondary small" onClick={() => addCustomAt(i)} aria-label="Insert custom slide above">+ above</button>
-                  <button className="secondary small" onClick={() => duplicateItem(it.id)}>Duplicate</button>
-                  {it.kind === "song" && <button className="secondary small" onClick={() => editSongLook(it.songId)}>Edit formatting</button>}
-                  {it.kind === "song" && it.libraryChanged && <button className="secondary small" onClick={() => refreshSong(it.id)}>Refresh</button>}
-                  <button className="secondary small" onClick={() => removeItem(it.id)}>Remove</button>
-                </div>
-                {it.kind === "song" && <div className="seq-sub">{it.slides.length} slide{it.slides.length === 1 ? "" : "s"}</div>}
-              </li>
-            ))}
-            {dragId && (
-              <li
-                className={`seq-drop-end${dropAt === itemsWithFlags.length ? " active" : ""}`}
-                onDragOver={(e) => { e.preventDefault(); setDropAt(itemsWithFlags.length); }}
-                onDrop={(e) => { e.preventDefault(); moveTo(dragId, itemsWithFlags.length); setDragId(""); setDropAt(null); }}
-              >
-                Drop here to move to the end
-              </li>
-            )}
-          </ol>
-        </section>
-
-        {/* C. Slide preview and editing */}
-        <section className="panel preview">
-          <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">3</span>Preview</h2>
-          <p className="empty pv-from">
-            {selectedEntry ? `Showing: ${selectedEntry.kind === "song" ? (selectedEntry.number ? selectedEntry.number + ". " : "") + selectedEntry.title : selectedEntry.title}` : "Showing: whole presentation"}
-          </p>
-          {shownSlides.length ? (
-            <>
-              {(() => { const cur = shownSlides[Math.min(previewIndex, shownSlides.length - 1)]; return (
-                <div className="pv-big" style={{ background: cur.bg ?? settings.bg, color: cur.fg ?? settings.fg, fontFamily: `${cur.font ?? settings.font}, sans-serif` }}>
-                  {pvInner(cur, Math.min(previewIndex, shownSlides.length - 1))}
-                </div>
-              ); })()}
-              <div className="pv-cards">
-                {shownSlides.map((sl, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className={`pv-card${Math.min(previewIndex, shownSlides.length - 1) === i ? " current" : ""}`}
-                    style={{ background: sl.bg ?? settings.bg, color: sl.fg ?? settings.fg, fontFamily: `${sl.font ?? settings.font}, sans-serif` }}
-                    onClick={() => setPreviewIndex(i)}
-                    aria-label={`Slide ${i + 1}`}
-                  >
-                    <span className="pv-pos" aria-hidden="true">{i + 1}</span>
-                    {pvInner(sl, i)}
-                  </button>
-                ))}
-              </div>
+            <h2 className="recent-h">Recent scriptures</h2>
+            {!userId && <p className="empty">Sign in on the Lyrics page to see your saved scriptures.</p>}
+            {userId && !recentScriptures.length && <p className="empty">No saved scripture studies yet.</p>}
+            <ul className="recent-list">
+              {recentScriptures.map((r) => (
+                <li key={r.id} className="recent-item recent-scripture">
+                  <span className="recent-title"><strong>{r.title || "(untitled)"}</strong><small>Scripture · {new Date(r.updated).toLocaleDateString()}</small></span>
+                  <button className={addBtn(`study:${r.id}`)} onClick={() => { if (addScripture(r)) confirmAdded(`study:${r.id}`); }} aria-label={`Add ${r.title || "study"}`}>{addLabel(`study:${r.id}`)}</button>
+                  <button className="secondary small recent-x" onClick={() => setHiddenScriptures((cur) => [...cur, r.id])} aria-label={`Remove ${r.title || "study"} from recent`} title="Remove from this list">×</button>
+                </li>
+              ))}
+            </ul>
+            {hiddenScriptures.length > 0 && <button className="link small" onClick={() => setHiddenScriptures([])}>Show {hiddenScriptures.length} removed stud{hiddenScriptures.length === 1 ? "y" : "ies"}</button>}
+          </section>
+        </div>
+        <div className={`lf-stop lf-s2${step === 1 ? " is-focused" : ""}`}>
+          {/* B. Presentation sequence */}
+          <section className="panel">
+            <div className="order-head">
+              <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">2</span>Presentation order</h2>
               <div className="row">
-                <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))} disabled={previewIndex === 0}>← Prev</button>
-                <span>{Math.min(previewIndex, shownSlides.length - 1) + 1} / {shownSlides.length}</span>
-                <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.min(shownSlides.length - 1, i + 1))} disabled={previewIndex >= shownSlides.length - 1}>Next →</button>
+                <button className="secondary small" onClick={() => addCustomAt(0)}>+ At start</button>
+                <button className="secondary small" onClick={() => addCustomAt(null)}>+ At end</button>
+                <button className="secondary small" onClick={() => void addProgramItems()} title="Add the songs, readings and scriptures chosen on the Program page, in service order">Add from the Program</button>
               </div>
-            </>
-          ) : <p className="empty">No slides yet.</p>}
+            </div>
+            {!itemsWithFlags.length && <p className="empty">Nothing added yet.</p>}
+            <ol className="sequence" onDragLeave={() => setDropAt(null)}>
+              {itemsWithFlags.map((it, i) => (
+                <li
+                  key={it.id}
+                  draggable
+                  onDragStart={(e) => { setDragId(it.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.id); }}
+                  onDragEnd={() => { setDragId(""); setDropAt(null); }}
+                  onDragOver={(e) => { if (!dragId) return; e.preventDefault(); setDropAt(i); }}
+                  onDrop={(e) => { e.preventDefault(); if (dragId) moveTo(dragId, i); setDragId(""); setDropAt(null); }}
+                  className={`seq-item ${it.kind}${selectedItem === it.id ? " selected" : ""}${dragId === it.id ? " dragging" : ""}${dropAt === i && dragId && dragId !== it.id ? " drop-before" : ""}`}
+                >
+                  <div className="seq-head" onClick={() => setSelectedItem(it.id)}>
+                    <span className="seq-grip" aria-hidden="true">⠿</span>
+                    <span className="seq-num" aria-label={`Position ${i + 1}`}>{i + 1}</span>
+                    <span className={`kind-badge ${it.kind}`}>{it.kind === "song" ? "Song" : it.kind === "scripture" ? "Scripture" : it.kind === "reading" ? "Reading" : "Custom"}</span>
+                    <strong>{it.kind === "song" ? `${it.number ? it.number + ". " : ""}${it.title}` : it.title}</strong>
+                    {it.kind === "song" && it.libraryChanged && <span className="badge">Library changed</span>}
+                  </div>
+                  <div className="seq-actions">
+                    <button className="secondary small" onClick={() => move(it.id, -1)} disabled={i === 0} aria-label="Move up">↑</button>
+                    <button className="secondary small" onClick={() => move(it.id, 1)} disabled={i === itemsWithFlags.length - 1} aria-label="Move down">↓</button>
+                    <button className="secondary small" onClick={() => addCustomAt(i)} aria-label="Insert custom slide above">+ above</button>
+                    <button className="secondary small" onClick={() => duplicateItem(it.id)}>Duplicate</button>
+                    {it.kind === "song" && <button className="secondary small" onClick={() => editSongLook(it.songId)}>Edit formatting</button>}
+                    {it.kind === "song" && it.libraryChanged && <button className="secondary small" onClick={() => refreshSong(it.id)}>Refresh</button>}
+                    <button className="secondary small" onClick={() => removeItem(it.id)}>Remove</button>
+                  </div>
+                  {it.kind === "song" && <div className="seq-sub">{it.slides.length} slide{it.slides.length === 1 ? "" : "s"}</div>}
+                </li>
+              ))}
+              {dragId && (
+                <li
+                  className={`seq-drop-end${dropAt === itemsWithFlags.length ? " active" : ""}`}
+                  onDragOver={(e) => { e.preventDefault(); setDropAt(itemsWithFlags.length); }}
+                  onDrop={(e) => { e.preventDefault(); moveTo(dragId, itemsWithFlags.length); setDragId(""); setDropAt(null); }}
+                >
+                  Drop here to move to the end
+                </li>
+              )}
+            </ol>
+          </section>
+        </div>
+        <div className={`lf-stop lf-s3${step === 2 ? " is-focused" : ""}`}>
+          {/* C. Slide preview and editing */}
+          <section className="panel preview">
+            <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">3</span>Preview</h2>
+            <p className="empty pv-from">
+              {selectedEntry ? `Showing: ${selectedEntry.kind === "song" ? (selectedEntry.number ? selectedEntry.number + ". " : "") + selectedEntry.title : selectedEntry.title}` : "Showing: whole presentation"}
+            </p>
+            {shownSlides.length ? (
+              <>
+                {(() => { const cur = shownSlides[Math.min(previewIndex, shownSlides.length - 1)]; return (
+                  <div className="pv-big" style={{ background: cur.bg ?? settings.bg, color: cur.fg ?? settings.fg, fontFamily: `${cur.font ?? settings.font}, sans-serif` }}>
+                    {pvInner(cur, Math.min(previewIndex, shownSlides.length - 1))}
+                  </div>
+                ); })()}
+                <div className="pv-cards">
+                  {shownSlides.map((sl, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`pv-card${Math.min(previewIndex, shownSlides.length - 1) === i ? " current" : ""}`}
+                      style={{ background: sl.bg ?? settings.bg, color: sl.fg ?? settings.fg, fontFamily: `${sl.font ?? settings.font}, sans-serif` }}
+                      onClick={() => setPreviewIndex(i)}
+                      aria-label={`Slide ${i + 1}`}
+                    >
+                      <span className="pv-pos" aria-hidden="true">{i + 1}</span>
+                      {pvInner(sl, i)}
+                    </button>
+                  ))}
+                </div>
+                <div className="row">
+                  <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))} disabled={previewIndex === 0}>← Prev</button>
+                  <span>{Math.min(previewIndex, shownSlides.length - 1) + 1} / {shownSlides.length}</span>
+                  <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.min(shownSlides.length - 1, i + 1))} disabled={previewIndex >= shownSlides.length - 1}>Next →</button>
+                </div>
+              </>
+            ) : <p className="empty">No slides yet.</p>}
 
-          {currentItem?.kind === "custom" && (
+            {currentItem?.kind === "custom" && (
+              <div className="editor">
+                <h3>Edit custom slide</h3>
+                <input value={currentItem.title} onChange={(e) => updateCustom(currentItem.id, { title: e.target.value })} aria-label="Custom slide title" />
+                <textarea value={currentItem.text} onChange={(e) => updateCustom(currentItem.id, { text: e.target.value })} aria-label="Custom slide text" />
+                <p className="empty">Each line is one row on the slide. Changes here do not affect any song.</p>
+              </div>
+            )}
+
             <div className="editor">
-              <h3>Edit custom slide</h3>
-              <input value={currentItem.title} onChange={(e) => updateCustom(currentItem.id, { title: e.target.value })} aria-label="Custom slide title" />
-              <textarea value={currentItem.text} onChange={(e) => updateCustom(currentItem.id, { text: e.target.value })} aria-label="Custom slide text" />
-              <p className="empty">Each line is one row on the slide. Changes here do not affect any song.</p>
-            </div>
-          )}
-
-          <div className="editor">
-            <h3>Look</h3>
-            <div className="grid2">
-              <div>
-                <label htmlFor="b-font">Font</label>
-                <select id="b-font" value={settings.font} onChange={(e) => setSettings({ ...settings, font: e.target.value })}>
-                  {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                </select>
+              <h3>Look</h3>
+              <div className="grid2">
+                <div>
+                  <label htmlFor="b-font">Font</label>
+                  <select id="b-font" value={settings.font} onChange={(e) => setSettings({ ...settings, font: e.target.value })}>
+                    {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="b-per">Lines per slide</label>
+                  <select id="b-per" value={settings.perSlide} onChange={(e) => setSettings({ ...settings, perSlide: parseInt(e.target.value, 10) })}>
+                    {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </div>
               </div>
-              <div>
-                <label htmlFor="b-per">Lines per slide</label>
-                <select id="b-per" value={settings.perSlide} onChange={(e) => setSettings({ ...settings, perSlide: parseInt(e.target.value, 10) })}>
-                  {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-              </div>
+              <label className="check"><input type="checkbox" checked={settings.showLabels} onChange={(e) => setSettings({ ...settings, showLabels: e.target.checked })} /> Show section labels</label>
+              <p className="empty">Song slides are regenerated when you add a song. Changing the look here applies to songs added after this.</p>
             </div>
-            <label className="check"><input type="checkbox" checked={settings.showLabels} onChange={(e) => setSettings({ ...settings, showLabels: e.target.checked })} /> Show section labels</label>
-            <p className="empty">Song slides are regenerated when you add a song. Changing the look here applies to songs added after this.</p>
+          </section>
+        </div>
+        <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
+          <div className="lv2-slideshow-col">
+          <div className="builder-top bd-top-copy">
+            <input className="title-in" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Presentation title" />
+            <select value={currentId} onChange={(e) => { const p = savedList.find((x) => x.id === e.target.value); if (p) openPresentation(p); else newPresentation(); }} aria-label="Saved presentations">
+              <option value="">{listedSaved.length ? "Open a saved presentation" : "No saved presentations"}</option>
+              {listedSaved.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+            </select>
+            <div className="row">
+              <button onClick={savePresentation}>Save</button>
+              <button className="secondary" onClick={newPresentation}>New presentation</button>
+              <button className="secondary" onClick={duplicatePresentation}>Duplicate</button>
+              <button className="secondary" onClick={deletePresentation} disabled={!mayDelete} title={mayDelete ? undefined : "Only the person who made it, or a church admin, can delete it"}>Delete</button>
+              <button className="primary" onClick={present} disabled={!items.length}>Present</button>
+            </div>
           </div>
-        </section>
+          </div>
+        </div>
       </div>
     </div>
     </>

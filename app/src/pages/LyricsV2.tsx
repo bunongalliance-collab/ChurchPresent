@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { StepPill, useCarousel } from "../components/StepPill";
 import PptxGenJS from "pptxgenjs";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
-import { recordAdded } from "../lib/slideshowQueue";
+import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
 import {
-  browserMeasure, buildDeck, COLOR_PRESETS, expandShortcuts, fitLyricSize, FONTS, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, RECOMMENDED_PT, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, takeMetaLines, type Slide,
+  browserMeasure, buildDeck, COLOR_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, takeMetaLines, type Slide,
 } from "../lib/slides";
 import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "./Lyrics";
 import { cacheLyrics, cacheSongList, loadCachedLyrics, loadCachedSongs } from "../lib/offlineCache";
@@ -413,6 +414,7 @@ export default function LyricsV2() {
     // in this browser and on the account, so it shows on every device
     void recordAddedSong(saved.id);
     // And for "Your slideshow" on every page this session
+    queueBuilderEntry({ kind: "song", id: saved.id });
     recordAdded({ id: saved.id, kind: "song", label: `${saved.number ? `${saved.number}. ` : ""}${saved.title || "(untitled)"}` });
     // Visible confirmation: a toast and a short "Added" label on the button
     setJustAdded(true);
@@ -578,8 +580,6 @@ export default function LyricsV2() {
   const [previewIdx, setPreviewIdx] = useState(0);
   const shownIdx = Math.min(previewIdx, Math.max(0, slides.length - 1));
   const current = slides[shownIdx];
-  const sizeMode: "auto" | "manual" = customSize ? "manual" : "auto";
-  const appearanceSummary = `${font} · ${perSlide} lines · ${customSize ? `${customSize} pt` : "Automatic font size"}`;
 
   // One row of the song list
   const songRow = (s: SavedSong, group: string) => (
@@ -606,18 +606,25 @@ export default function LyricsV2() {
   const sizeNow = customSize ? parseInt(customSize, 10) : LYRIC_PT;
   const setSizeClamped = (n: number) => setCustomSize(String(Math.min(200, Math.max(20, Math.round(n)))));
 
+  // The step switcher sits in the navbar's row on phones (desktop shows the three columns; the pill is hidden there)
+  const { gridRef, step, goStep, onGridScroll } = useCarousel();
+  const stepPill = <StepPill labels={["Song", "Words", "Slides", "Show"]} step={step} onGo={goStep} />;
+
   return (
     <>
-      <NavBar />
+      <NavBar center={stepPill} />
       <div className="lv2 lf ref">
         <header className="lv2-top">
           <h1 className="lv2-sr-title">Create Slide Show</h1>
-          <SlideshowStrip inline extra={slideshowExtra}>
-            <div className="lv2-top-actions lv2-top-actions-desk">
-              <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>
-              <button className="primary" onClick={openProjector} disabled={!slides.length}>Present</button>
-            </div>
-          </SlideshowStrip>
+          {/* Wide screens: the slideshow strip sits on the title row. Phones show it as the fourth carousel column instead */}
+          <div className="lv2-top-desk">
+            <SlideshowStrip inline extra={slideshowExtra}>
+              <div className="lv2-top-actions lv2-top-actions-desk">
+                <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>
+                <button className="primary" onClick={openProjector} disabled={!slides.length}>Present</button>
+              </div>
+            </SlideshowStrip>
+          </div>
         </header>
 
         {returnToBuilder && (
@@ -630,9 +637,9 @@ export default function LyricsV2() {
           </div>
         )}
 
-        <div className="lv2-grid">
+        <div className="lv2-grid" ref={gridRef} onScroll={onGridScroll}>
           {/* Step 1: find a song */}
-          <div className="lf-stop lf-s1">
+          <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
             <aside className={`lv2-card lv2-lib${libOpen ? " open" : ""}`} aria-label="Song library">
               <div className="lv2-step-head"><span className="lv2-step-n">1</span><h2>Choose a song</h2></div>
               {/* Phone: one row showing the current song; the list opens from it */}
@@ -687,7 +694,7 @@ export default function LyricsV2() {
           </div>
 
           {/* Step 2: edit the song */}
-          <div className="lf-stop lf-s2">
+          <div className={`lf-stop lf-s2${step === 1 ? " is-focused" : ""}`}>
             <section className="lv2-card lv2-editor" aria-label="Song editor">
               <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
                 <button className="primary small step-save" onClick={onSave}>Save Song</button>
@@ -769,70 +776,8 @@ export default function LyricsV2() {
                 </div>
               )}
 
-              {addedNow.length > 0 && (
-                <div className="lv2-added">
-                  <span className="lv2-added-label">Added this session ({addedNow.length})</span>
-                  <ul>
-                    {addedNow.map((a) => <li key={a.id}>{a.number ? `${a.number}. ` : ""}{a.title}</li>)}
-                  </ul>
-                  <button className="secondary small" onClick={() => { window.location.hash = "#builder"; }}>Open Presentation Builder</button>
-                </div>
-              )}
-                <details className="lv2-appearance cmp lf-ap">
-                  <summary className="lf-ap-btn">Slide Appearance <span className="lv2-summary">{appearanceSummary}</span></summary>
-                  <div className="lv2-cats lf-ap-panel">
-                  <div className="sc-field">
-                  <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
-                    <div className="fmt-toolbar">
-                      <label className="tool-color">Font <select id="font" value={font} onChange={(e) => setFont(e.target.value)}>
-                        {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                      </select></label>
-                      <label className="tool-color">Lines <select id="perSlide" aria-label="Maximum lines per slide" value={perSlide} onChange={(e) => setPerSlide(parseInt(e.target.value, 10))}>
-                        {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
-                      </select></label>
-                    </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Colours</span><div className="rv2-row">
-                    <div className="fmt-toolbar">
-                      <label className="tool-color">Background <input type="color" value={colorBg} onChange={(e) => setColorBg(e.target.value)} aria-label="Background colour" /></label>
-                      <label className="tool-color">Text <input type="color" value={colorText} onChange={(e) => setColorText(e.target.value)} aria-label="Text colour" /></label>
-                    </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
-                    <div className="fmt-toolbar" role="radiogroup" aria-label="Font size mode">
-                      <label className="tool"><input type="radio" name="sizeModeV2" checked={sizeMode === "auto"} onChange={() => setCustomSize("")} /> Auto</label>
-                      <label className="tool"><input type="radio" name="sizeModeV2" checked={sizeMode === "manual"} onChange={() => setCustomSize(customSize || "60")} /> Manual</label>
-                    </div>
-                    <div className="fmt-size rl-qsize">
-                      <button type="button" className="rl-qb" aria-label="Smaller text" disabled={sizeMode === "auto"} onClick={() => setCustomSize(String(Math.max(20, (customSize ? parseInt(customSize, 10) : 60) - 2)))}>A−</button>
-                      <input id="fontSize" type="range" min={20} max={200} step={1} disabled={sizeMode === "auto"} value={customSize ? parseInt(customSize, 10) : 60} onChange={(e) => setCustomSize(e.target.value)} aria-label="Font size in points" />
-                      <button type="button" className="rl-qb" aria-label="Larger text" disabled={sizeMode === "auto"} onClick={() => setCustomSize(String(Math.min(200, (customSize ? parseInt(customSize, 10) : 60) + 2)))}>A+</button>
-                      <output>{customSize ? `${customSize} pt` : "Auto"}</output>
-                      <button className="tool" type="button" onClick={() => setCustomSize("")} disabled={sizeMode === "auto"}>Auto</button>
-                    </div>
-                    <div className="fmt-toolbar">
-                      <button type="button" className="tool" onClick={() => setCustomSize(String(RECOMMENDED_PT))}>Recommended {RECOMMENDED_PT} pt</button>
-                      <button type="button" className="tool" title="Use the biggest size at which every verse of this song fits on one slide"
-                        onClick={() => { const n = fitLyricSize({ lyrics, removeRepeats, font, measure }); setCustomSize(n >= LYRIC_PT ? "" : String(n)); }}>Fit verses on one slide</button>
-                    </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
-                    <div className="fmt-presets" role="group" aria-label="Recommended colours">
-                      {LYRIC_THEMES.map((p) => (
-                        <button key={p.name} type="button" className={`sc-preset${colorBg === p.bg && colorText === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name} aria-pressed={colorBg === p.bg && colorText === p.fg}
-                          style={{ background: p.bg, color: p.fg }} onClick={() => { setColorBg(p.bg); setColorText(p.fg); }}>Aa</button>
-                      ))}
-                    </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Show</span><div className="rv2-row">
-                    <label className="lv2-check"><input type="checkbox" checked={showTitle} onChange={(e) => setShowTitle(e.target.checked)} /> Title slide</label>
-                    <label className="lv2-check"><input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} /> Section labels</label>
-                    <label className="lv2-check"><input type="checkbox" checked={removeRepeats} onChange={(e) => setRemoveRepeats(e.target.checked)} /> Remove repeats</label>
-                  </div></div>
-                  </div>
-                  </div>
-                </details>
               <div className="lf-quick" role="group" aria-label="Quick theme colours and font size">
+                <div className="lf-qswatches">
                 <span className="lf-ql">Theme</span>
                 {LYRIC_THEMES.map((t) => {
                   const on = colorBg.toLowerCase() === t.bg.toLowerCase() && colorText.toLowerCase() === t.fg.toLowerCase();
@@ -841,6 +786,7 @@ export default function LyricsV2() {
                       style={{ background: t.bg, color: t.fg }} onClick={() => { setColorBg(t.bg); setColorText(t.fg); }}>Aa</button>
                   );
                 })}
+                </div>
                 <span className="lf-qsize">
                   <span className="lf-ql">Size</span>
                   <button type="button" className="lf-qb" aria-label="Smaller text" onClick={() => setSizeClamped(sizeNow - 2)}>A−</button>
@@ -853,7 +799,7 @@ export default function LyricsV2() {
           </div>
 
           {/* Step 3: check the slides */}
-          <div className="lf-stop lf-s3">
+          <div className={`lf-stop lf-s3${step === 2 ? " is-focused" : ""}`}>
             <aside className={`lv2-card lv2-preview${current ? "" : " empty"}`} aria-label="Slide preview">
               {/* Wider screens: Add to Presentation on the heading's row (phones keep it in the pinned preview) */}
               <div className="lv2-step-head lv2-preview-row">
@@ -906,6 +852,18 @@ export default function LyricsV2() {
 
               <button className={`primary lv2-add lv2-add-bottom${justAdded ? " flash" : ""}`} onClick={onAddToPresentation}>{justAdded ? "✓ Added" : selectedInPresentation ? "✓ In presentation" : "+ Add to Presentation"}</button>
             </aside>
+          </div>
+
+          {/* Phones: the slideshow is the fourth column of the carousel (wide screens show it on the title row) */}
+          <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
+            <div className="lv2-slideshow-col">
+              <SlideshowStrip extra={slideshowExtra}>
+                <div className="lv2-top-actions">
+                  <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>
+                  <button className="primary" onClick={openProjector} disabled={!slides.length}>Present</button>
+                </div>
+              </SlideshowStrip>
+            </div>
           </div>
         </div>
 

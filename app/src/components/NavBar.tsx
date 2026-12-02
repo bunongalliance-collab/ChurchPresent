@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import { currentTheme, setTheme, type Theme } from "../lib/theme";
@@ -32,7 +32,7 @@ const APPS = [
   { href: "/nau-brah-ndu-ngoi/", label: "Nau Brah Ndu Ngơi" },
 ];
 
-export default function NavBar() {
+export default function NavBar({ center }: { center?: ReactNode } = {}) {
   const hash = (window.location.hash || "#").split(":")[0];
   const [session, setSession] = useState<Session | null>(null);
   const [menuOpen, setMenuOpen] = useState(false); // phone menu (hamburger)
@@ -105,7 +105,7 @@ export default function NavBar() {
   // Phones: one row (brand, bell, menu) and a menu sheet with everything else. Approved sample: bible-pwa/sample/navbar.html
   return (
     <>
-      <div className="tn-top">
+      <div className={`tn-top${center ? " tn-top-centre" : ""}`}>
         <div className="tn-bar">
           <a className="tn-brand" href="#" title="NauBrah home">NauBrah</a>
           {cur && (
@@ -128,6 +128,13 @@ export default function NavBar() {
                   </div>
                 )}
               </div>
+            </>
+          )}
+          {/* A page can put its own control in the middle of this row (the Lyric steps on phones) */}
+          {center && (
+            <>
+              <span className="tn-grow tn-center-grow" />
+              <div className="tn-center">{center}</div>
             </>
           )}
           <span className="tn-grow" />
@@ -197,6 +204,10 @@ export default function NavBar() {
             {pages.map((p) => <a key={p.href} href={p.href} aria-current={isCurrent(p.href) ? "page" : undefined}>{p.label}{counts(p.href)}</a>)}
             {APPS.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noopener">{a.label} <span aria-hidden="true">↗</span></a>)}
           </nav>
+          {/* On a page with its own control in the bar (the Lyric steps), the bell moves here so it still opens on phones */}
+          {center && session && (
+            <div className="tn-sheet-bell"><span>Notifications</span><NotificationBell /></div>
+          )}
           <div className="tn-sheet-foot">
             <button type="button" onClick={toggleTheme}>{theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}</button>
             {session
