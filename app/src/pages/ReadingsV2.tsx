@@ -370,9 +370,11 @@ export default function ReadingsV2() {
   const rowName = (r: Reading) => `${r.number ? r.number + ". " : ""}${r.title || (r.content.split("\n").find((l) => l.trim()) || "(untitled)").slice(0, 40)}`;
   const row = (r: Reading, group: string) => (
     <li key={`${group}-${r.id}`}>
-      <button type="button" className="lv2-song" aria-current={r.id === selectedId ? "true" : undefined} onClick={() => { if (r.id !== selectedId) { if (!mayLeave()) return; fillForm(r); } setLibOpen(false); }}>
+      <button type="button" className="lv2-song" aria-current={r.id === selectedId ? "true" : undefined} onClick={() => { if (r.id !== selectedId) { if (!mayLeave()) return; fillForm(r); } else if (window.matchMedia("(max-width: 767px)").matches) goStep(1); setLibOpen(false); }}>
         <span className="lv2-song-name">{rowName(r)}</span>
         <span className="lv2-song-meta">{r.categoryId ? catName(r.categoryId) : "Other"}</span>
+        {/* Phones only: the open reading says where its words are */}
+        <span className="lv2-song-next" aria-hidden="true">Words ›</span>
       </button>
     </li>
   );

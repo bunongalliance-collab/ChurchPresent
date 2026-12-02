@@ -4252,6 +4252,10 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
   html body .tn-top .lv2-steps button.active .lv2-steps-n { background: var(--accent); color: var(--on-accent); }
   /* Phones: the open song in the list shows where its words are (the next step) */
   html body .ct-app .lv2-song .lv2-song-next { display: none; }
+  html body .ct-app .sc .sc-next { display: none; }
+  @media (max-width: 767px) {
+    html body .ct-app .sc-item.selected .sc-pick .sc-next { display: inline; margin-left: auto; color: var(--accent); font: 700 0.78rem/1.2 var(--font-ui); white-space: nowrap; }
+  }
   @media (max-width: 767px) {
     html body .ct-app .lv2-song[aria-current="true"] .lv2-song-next { display: block; margin-top: 4px; color: var(--accent); font: 700 0.78rem/1.2 var(--font-ui); text-align: right; }
   }

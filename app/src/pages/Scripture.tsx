@@ -988,12 +988,14 @@ export default function Scripture() {
                     onDragEnd={() => { setDragId(null); setDropAt(null); }}
                     title="Drag to reorder"
                   >
-                    <button className="sc-pick" onClick={() => setSelectedId(s.id)}>
+                    <button className="sc-pick" onClick={() => { if (selectedId === s.id && window.matchMedia("(max-width: 767px)").matches) goStep(1); setSelectedId(s.id); }}>
                       <span className="sc-num">{i + 1}</span>
                       <span className="sc-pick-text">
                         <strong>{s.title || (s.kind === "passage" ? "Passage (not fetched)" : "Untitled")}</strong>
                         <small>{s.kind === "passage" ? "Passage" : s.kind === "questions" ? "Questions" : "Custom"}{newIds.includes(s.id) && <span className="sc-new-tag"> · New</span>}</small>
                       </span>
+                      {/* Phones only: the open slide says where its words are */}
+                      <span className="sc-next" aria-hidden="true">Words ›</span>
                     </button>
                     <span className="sc-arrows">
                       <button type="button" className="sc-arrow" onClick={() => move(s.id, -1)} disabled={i === 0} aria-label={`Move slide ${i + 1} up`} title="Move up">▲</button>
