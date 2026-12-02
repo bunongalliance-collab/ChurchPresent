@@ -54,7 +54,8 @@ export default function NavBar() {
   }, [cur, hash]);
   // The Pastor tab: first, and only for members marked Pastor on the Team page (lib/pastor.ts)
   const pastor = usePastor();
-  const pages = pastor.isPastor ? [{ href: "#pastor", label: "Pastor" }, ...PAGES] : PAGES;
+  // The Pastor page is its own installable app (/pastor/), so installing it gives the Pastor icon and name
+  const pages = pastor.isPastor ? [{ href: "/pastor/", label: "Pastor" }, ...PAGES] : PAGES;
   // One menu open at a time: the church switcher, Apps, the account menu or the sign-in form
   const [pop, setPop] = useState<"" | "church" | "apps" | "acct" | "signin">("");
   useEffect(() => {
