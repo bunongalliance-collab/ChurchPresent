@@ -4172,3 +4172,28 @@ html body .ps-app .tn-top button.tn-menubtn:not(#tn-x) { display: none !importan
 html body .ps-app .tn-account { display: block !important; }
 
 
+
+/* Pastor page: notice when the saved copy is on screen */
+html body .ct-app .ps .ps-offline { margin: 0 0 12px; padding: 10px 14px; font-size: 0.9rem; color: var(--ps-muted); }
+
+/* Pastor app on phones and tablets */
+/* Room under the content for the floating bottom bar, so the last card is never hidden behind it */
+@media (max-width: 899px) {
+  html body .ct-app .ps:has(> .ps-dock) { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+}
+/* Narrow phones (under 380px): tighter menu and side margins */
+@media (max-width: 379px) {
+  html body .ct-app .ps:has(> .ps-dock) { padding-left: 12px; padding-right: 12px; }
+  html body .ct-app .ps > .ps-dock { gap: 0; padding: 6px; }
+  html body .ct-app .ps > .ps-dock button { padding: 0 8px; min-width: 0; }
+  html body .ct-app .ps > .ps-dock button[aria-current="page"] { padding: 0 12px; }
+}
+/* Tablets: cards at a comfortable width, centred */
+@media (min-width: 600px) and (max-width: 899px) {
+  html body .ct-app .ps:has(> .ps-dock) { max-width: 720px; margin: 0 auto; }
+}
+/* App feel: no rubber-band pull on the page, no grey tap flash, no zoom when a field is focused, press feedback */
+html body .ct-app.ps-app { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+html body .ct-app.ps-app :is(input, textarea, select) { font-size: 16px; }
+html body .ct-app.ps-app :is(button, a) { touch-action: manipulation; }
+html body .ct-app.ps-app .ps :is(button, a):active { transform: scale(0.98); transition: transform 0.08s; }

@@ -8,6 +8,7 @@ import { parseItems } from "../lib/servicePresentation";
 import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
 import { loadSermonPlans, saveSermonPlan, upcomingSundays, type SermonPlan } from "../lib/sermonPlan";
+import { cacheGet, cacheSet } from "../lib/pastorCache";
 
 // Pastor page (#pastor), for members marked Pastor on the Team page (supabase/pastors.sql). One calm feed of glass cards
 // with a floating bottom menu: Pray (Sunday card, a search, the Pastors-only filter, then open requests no pastor has
@@ -79,8 +80,18 @@ export default function Pastor() {
   const [draft, setDraft] = useState({ title: "", passage: "", series: "", notes: "" });
   const [planMsg, setPlanMsg] = useState("");
   const [planSaving, setPlanSaving] = useState(false);
+  // True when the last refresh failed and the saved copy is on screen
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => { document.title = "Pastor · Church Tools"; }, []);
+
+  // Show the saved copy at once; the fresh copy from the server replaces it when it arrives
+  useEffect(() => {
+    if (!cid || !me) return;
+    setPrayers(cacheGet<PrayerRequest[]>(`prayers|${cid}|${me}`) ?? null);
+    setSunday(cacheGet<Sunday | null>(`sunday|${cid}`) ?? null);
+    setWork(cacheGet<Work[]>(`work|${me}`) ?? null);
+  }, [cid, me]);
 
   useEffect(() => {
     if (!supabase || !cid || !me || !pastor.isPastor) return;
@@ -88,26 +99,34 @@ export default function Pastor() {
     let live = true;
     void loadPrayerRequests(cid).then((r) => {
       if (!live) return;
+      if (r.error) { setOffline(true); setPrayers((l) => l ?? []); return; }
+      setOffline(false);
       setPrayers(r.data);
+      cacheSet(`prayers|${cid}|${me}`, r.data);
       // Without prayer-feedback.sql the rows have no prayed_at at all
       setSetup(!r.data.length || r.data.some((p) => p.prayed_at !== undefined));
     });
     void sb.from("programs").select("service_date, data").eq("church_id", cid).gte("service_date", isoDay(new Date()))
-      .order("service_date").limit(1).then(({ data }) => {
+      .order("service_date").limit(1).then(({ data, error }) => {
+        if (!live || error) return;
         const p = (data ?? [])[0] as { service_date: string; data: unknown } | undefined;
-        if (live) setSunday(p ? { date: p.service_date, sermon: sermonOf(p.data) } : null);
+        const next: Sunday | null = p ? { date: p.service_date, sermon: sermonOf(p.data) } : null;
+        setSunday(next);
+        cacheSet(`sunday|${cid}`, next);
       });
     void Promise.all([
       sb.from("scripture_studies").select("id, study_title, updated_at, private").eq("owner_id", me).order("updated_at", { ascending: false }).limit(5),
       sb.from("presentations").select("id, title, updated_at, private").eq("owner_id", me).order("updated_at", { ascending: false }).limit(5),
     ]).then(([s, pr]) => {
+      if (!live || (s.error && pr.error)) return;
       const list: Work[] = [
         ...((s.data ?? []) as { id: string; study_title: string; updated_at: string; private?: boolean }[])
           .map((r) => ({ id: r.id, kind: "study" as const, title: r.study_title || "Untitled study", updated: r.updated_at, private: !!r.private })),
         ...((pr.data ?? []) as { id: string; title: string; updated_at: string; private?: boolean }[])
           .map((r) => ({ id: r.id, kind: "presentation" as const, title: r.title || "Untitled presentation", updated: r.updated_at, private: !!r.private })),
       ].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 5);
-      if (live) setWork(list);
+      setWork(list);
+      cacheSet(`work|${me}`, list);
     });
     return () => { live = false; };
   }, [cid, me, pastor.isPastor]);
@@ -116,9 +135,11 @@ export default function Pastor() {
   useEffect(() => {
     if (view !== "plan" || !cid || !pastor.isPastor) return;
     let live = true;
+    setPlans(cacheGet<SermonPlan[]>(`plans|${cid}`) ?? null);
     void loadSermonPlans(cid, upcoming).then((r) => {
       if (!live) return;
-      setPlans(r.rows);
+      if (!r.error) cacheSet(`plans|${cid}`, r.rows);
+      setPlans(r.error ? (cacheGet<SermonPlan[]>(`plans|${cid}`) ?? r.rows) : r.rows);
       setPlanErr(r.error);
       const pl = r.rows.find((x) => x.service_date === planDate);
       setDraft({ title: pl?.title ?? "", passage: pl?.passage ?? "", series: pl?.series ?? "", notes: pl?.notes ?? "" });
@@ -139,7 +160,9 @@ export default function Pastor() {
     const err = await saveSermonPlan(cid, plan, me);
     setPlanSaving(false);
     if (err) { setPlanMsg(err); toast(`Could not save the plan: ${err}`, true); return; }
-    setPlans((l) => [...(l ?? []).filter((x) => x.service_date !== planDate), plan]);
+    const nextPlans = [...(plans ?? []).filter((x) => x.service_date !== planDate), plan];
+    setPlans(nextPlans);
+    cacheSet(`plans|${cid}`, nextPlans);
     setPlanMsg("Saved");
     toast("Sermon plan saved");
   }
@@ -149,14 +172,18 @@ export default function Pastor() {
     const err = await markPrayed(p.id, withNote);
     setBusy("");
     if (err) { toast(err, true); return; }
-    setPrayers((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, prayed_at: new Date().toISOString(), prayed_by: me, pastor_note: withNote.trim() } : x)));
+    const nextPrayers = (prayers ?? []).map((x) => (x.id === p.id ? { ...x, prayed_at: new Date().toISOString(), prayed_by: me, pastor_note: withNote.trim() } : x));
+    setPrayers(nextPrayers);
+    cacheSet(`prayers|${cid}|${me}`, nextPrayers);
     setNoteFor(""); setNote("");
     toast(withNote.trim() ? "Prayed, and your note was sent" : "Marked as prayed");
   }
   async function undo(p: PrayerRequest) {
     const err = await unmarkPrayed(p.id);
     if (err) { toast(err, true); return; }
-    setPrayers((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, prayed_at: null, prayed_by: null, pastor_note: "" } : x)));
+    const nextPrayers = (prayers ?? []).map((x) => (x.id === p.id ? { ...x, prayed_at: null, prayed_by: null, pastor_note: "" } : x));
+    setPrayers(nextPrayers);
+    cacheSet(`prayers|${cid}|${me}`, nextPrayers);
   }
 
   let gate: ReactNode = null;
@@ -186,6 +213,7 @@ export default function Pastor() {
               <p className="ps-date">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
               <h1>{hello()}</h1>
             </header>
+            {offline && <p className="ps-offline ps-card" role="status">Couldn’t refresh. Showing the last saved copy.</p>}
             {!setup && <p className="ps-note ps-card">To mark requests as prayed, run supabase/prayer-feedback.sql in the Supabase SQL editor.</p>}
 
             {view === "pray" && (
