@@ -4082,3 +4082,83 @@ html body .ct-app .ps { max-width: none; padding-left: 18px; padding-right: 18px
 /* Pastor page: one corner radius everywhere (square-rounded). Avatars and the round icon stay circles. */
 html body .ct-app .ps { --ps-radius: 10px; }
 html body .ct-app .ps :is(.ps-card, .ps-sun, .ps-note, .ps-empty, .ps-next, .ps-plan-row, .ps-plan-edit, .ps-plan-st, .ps-dock, .ps-dock button, .ps-badge, .ps-n, .ps-stat, .ps-pill-in, .ps-pray, .ps-btn, .ps-solid, .ps-filter, .ps-dot, input.ps-field, textarea.ps-field, .ps-field, .ps-chip) { border-radius: var(--ps-radius) !important; }
+
+/* Presentation Builder: each slide thumbnail shows its position, like the numbered steps on the Lyric page */
+.pv-pos { position: absolute; top: 6px; right: 6px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); font-size: 0.75rem; font-weight: 700; line-height: 1; pointer-events: none; }
+
+/* Light mode: cards stand out from the page. A slightly darker canvas, firmer hairlines and a soft shadow under each card. */
+:root[data-theme="light"] {
+  --bg: #EDF2F7; --sunken: #E4EBF2; --sunken-hover: #D8E1EB;
+  --line: #D3DCE7; --line-strong: #B5C2D1; --ctrl: #B5C2D1;
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -12px rgb(15 23 42 / 0.18);
+}
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .sc-col,
+:root[data-theme="light"] .lv2-card,
+:root[data-theme="light"] .pl-row,
+:root[data-theme="light"] .notes-editor,
+:root[data-theme="light"] .notes-pick,
+:root[data-theme="light"] .ly-col {
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--card-shadow);
+}
+
+/* Scripture: no accent bar above the column numbers. Only the numbered circle stays. */
+html body .ct-app .sc.rl .sc-col::before { content: none; display: none; }
+
+/* Presentation Builder: the three columns carry numbers 1, 2, 3, like the Lyric and Scripture steps */
+.builder-page h2.bd-col-title { display: flex; align-items: center; gap: 8px; }
+.builder-page h2.bd-col-title .lv2-step-n { width: 24px; height: 24px; font-size: 0.8rem; flex: none; }
+
+/* Scripture: less space above each column's number and title */
+html body .ct-app .sc.rl .sc-col { padding-top: 10px !important; }
+html body .ct-app .sc.rl .sc-col .lv2-step-head { padding-top: 4px !important; padding-bottom: 4px !important; }
+
+/* Presentation Builder: slide thumbnails are square-rounded (6px), not pills */
+html body .ct-app .pv-card, html body .ct-app .builder-page .pv-card { border-radius: 6px !important; }
+
+/* Scripture: column numbers the same size as the Presentation Builder's (24px circle, 0.8rem digit) */
+html body .ct-app .sc.rl .sc-col .lv2-step-head .lv2-step-n { width: 24px; height: 24px; font-size: 0.8rem; }
+
+/* Scripture columns: one padding on every side and one gap between a column's items, so nothing feels squeezed */
+html body .ct-app .sc.rl .sc-col { padding: 16px !important; display: flex; flex-direction: column; gap: 12px; }
+html body .ct-app .sc.rl .sc-col > * { margin: 0 !important; }
+html body .ct-app .sc.rl .sc-col > .lv2-step-head { padding: 6px 0 !important; }
+
+/* Scripture on desktop: the three columns share the width more evenly (the middle one was far wider than the left) */
+@media (min-width: 1101px) {
+  html body .ct-app .sc.rl .lv2-grid:has(> .sc-col) { grid-template-columns: minmax(260px, 1fr) minmax(0, 1.2fr) minmax(300px, 1fr); }
+}
+
+/* Scripture: no stray borders. The Bible version row is a plain labelled row; START HERE is a small label inside its panel. */
+html body .ct-app .sc.rl .sc-col details.sc-version > summary { border: 0 !important; background: none !important; border-radius: 0 !important; padding: 2px 0 !important; box-shadow: none !important; }
+html body .ct-app .sc.rl .sc-start { background: var(--sunken) !important; border: 0 !important; border-radius: 10px !important; padding: 12px !important; box-shadow: none !important; }
+html body .ct-app .sc.rl .sc-start-tag { position: static !important; display: block; width: max-content; margin: 0 0 10px; padding: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; color: var(--muted); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Scripture columns: fields and panels are soft filled surfaces, no hard outlines (same look in all three columns) */
+html body .ct-app .sc.rl .sc-col .lv2-step-head.sc-preview-head { border: 0 !important; border-bottom: 0 !important; }
+html body .ct-app .sc.rl .sc-col :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
+  border: 0 !important; background: var(--sunken) !important; border-radius: 8px !important; box-shadow: none !important; color: var(--text);
+}
+html body .ct-app .sc.rl .sc-col :is(input, select, textarea):focus { outline: none !important; box-shadow: 0 0 0 2px var(--accent-soft) !important; }
+html body .ct-app .sc.rl .sc-col button.primary { border: 0 !important; border-radius: 8px !important; box-shadow: none !important; }
+html body .ct-app .sc.rl .sc-col button.secondary:not(.sc-preset) { border: 0 !important; border-radius: 8px !important; background: var(--sunken) !important; color: var(--text) !important; box-shadow: none !important; }
+html body .ct-app .sc.rl .sc-col details > summary { border: 0 !important; background: none !important; box-shadow: none !important; padding: 4px 0 !important; color: var(--text-2); font-weight: 600; }
+html body .ct-app .sc.rl .sc-col .sc-settings { border: 0 !important; background: var(--sunken) !important; border-radius: 10px !important; box-shadow: none !important; padding: 12px !important; display: grid; gap: 10px; }
+
+/* Scripture: Presentation settings, one clean column inside the preview card. Four labelled sections, controls in two columns, nothing overflows. */
+html body .ct-app .sc.rl .sc-col .sc-settings { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; overflow: visible !important; width: 100%; min-width: 0; padding: 16px !important; margin: 8px 0 0 !important; background: var(--sunken) !important; border: 0 !important; border-radius: 12px !important; box-shadow: none !important; }
+html body .ct-app .sc.rl .sc-col .sc-group { display: grid !important; gap: 8px !important; min-width: 0; padding: 0 !important; margin: 0 !important; }
+html body .ct-app .sc.rl .sc-col .sc-group h3 { margin: 0 !important; font-size: 0.72rem !important; font-weight: 600 !important; letter-spacing: 0.08em !important; text-transform: uppercase; color: var(--muted) !important; }
+html body .ct-app .sc.rl .sc-col .sc-group .grid2 { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 10px !important; margin: 0 !important; }
+html body .ct-app .sc.rl .sc-col .sc-group .grid2 > div { display: grid !important; gap: 4px !important; min-width: 0; margin: 0 !important; }
+html body .ct-app .sc.rl .sc-col .sc-group label { margin: 0 !important; font-size: 0.78rem !important; color: var(--text-2) !important; }
+html body .ct-app .sc.rl .sc-col .sc-group select, html body .ct-app .sc.rl .sc-col .sc-group input[type="number"], html body .ct-app .sc.rl .sc-col .sc-group input[type="text"] { width: 100% !important; min-width: 0 !important; height: 34px !important; padding: 0 10px !important; font-size: 0.85rem !important; }
+html body .ct-app .sc.rl .sc-col .sc-group .colors { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin: 0 !important; }
+html body .ct-app .sc.rl .sc-col .sc-group .colors input[type="color"] { width: 30px !important; height: 30px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background: none !important; cursor: pointer; }
+html body .ct-app .sc.rl .sc-col .sc-group .check { display: flex !important; align-items: center !important; gap: 8px !important; margin: 0 !important; color: var(--text) !important; white-space: normal !important; font-size: 0.85rem !important; }
+
+/* Scripture on desktop: the same column widths as the Readings page (260px, wide middle, 410px) */
+@media (min-width: 1101px) {
+  html body .ct-app .sc.rl .lv2-grid:has(> .sc-col) { grid-template-columns: 260px minmax(0, 1fr) 410px; }
+}

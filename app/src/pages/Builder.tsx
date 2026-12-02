@@ -581,7 +581,7 @@ export default function Builder() {
       <div className="builder-grid">
         {/* A. Content selection */}
         <section className="panel">
-          <h2>Recent songs</h2>
+          <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">1</span>Recent songs</h2>
           <p className="empty">Save songs on the Lyrics page, then add them here.</p>
           {!recentSongs.length && <p className="empty">No saved songs yet.</p>}
           <ul className="recent-list">
@@ -624,7 +624,7 @@ export default function Builder() {
         {/* B. Presentation sequence */}
         <section className="panel">
           <div className="order-head">
-            <h2>Presentation order</h2>
+            <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">2</span>Presentation order</h2>
             <div className="row">
               <button className="secondary small" onClick={() => addCustomAt(0)}>+ At start</button>
               <button className="secondary small" onClick={() => addCustomAt(null)}>+ At end</button>
@@ -676,7 +676,7 @@ export default function Builder() {
 
         {/* C. Slide preview and editing */}
         <section className="panel preview">
-          <h2>Preview</h2>
+          <h2 className="bd-col-title"><span className="lv2-step-n" aria-hidden="true">3</span>Preview</h2>
           <p className="empty pv-from">
             {selectedEntry ? `Showing: ${selectedEntry.kind === "song" ? (selectedEntry.number ? selectedEntry.number + ". " : "") + selectedEntry.title : selectedEntry.title}` : "Showing: whole presentation"}
           </p>
@@ -697,6 +697,7 @@ export default function Builder() {
                     onClick={() => setPreviewIndex(i)}
                     aria-label={`Slide ${i + 1}`}
                   >
+                    <span className="pv-pos" aria-hidden="true">{i + 1}</span>
                     {pvInner(sl, i)}
                   </button>
                 ))}
