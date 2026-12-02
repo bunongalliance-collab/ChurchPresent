@@ -504,6 +504,17 @@ export default function Scripture() {
   }, []);
 
   useRecheck(() => void loadSaved(true), !!session);
+
+  // Opened from the Pastor page's My work: the address carries the study id (#scripture:<id>). Opened once it is in the list.
+  const pendingId = useRef(window.location.hash.match(/^#scripture:(.+)$/)?.[1] ?? "");
+  useEffect(() => {
+    const want = pendingId.current;
+    if (!want || !saved.some((x) => x.id === want)) return;
+    pendingId.current = "";
+    openStudy(want);
+    // openStudy only reads the list that was just loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved]);
   useEffect(() => {
     if (!fresh || !lostAccess(currentId, currentOwner, fresh.uid, fresh.ids)) return;
     resetStudy();

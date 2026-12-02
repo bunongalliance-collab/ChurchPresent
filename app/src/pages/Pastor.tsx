@@ -3,38 +3,26 @@ import NavBar from "../components/NavBar";
 import { useChurch } from "../lib/church";
 import { type Lines } from "../lib/orderLines";
 import { usePastor } from "../lib/pastor";
-import { loadPrayerRequests, markPrayed, MAX_NOTE, unmarkPrayed, type PrayerRequest } from "../lib/prayer";
+import { loadPrayerRequests, type PrayerRequest } from "../lib/prayer";
 import { parseItems } from "../lib/servicePresentation";
 import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
-import { loadSermonPlans, saveSermonPlan, upcomingSundays, type SermonPlan } from "../lib/sermonPlan";
+import VisSwitch from "../components/VisSwitch";
+import { addTitleToProgram, loadSermonPlans, saveSermonPlan, upcomingSundays, type SermonPlan } from "../lib/sermonPlan";
 import { cacheGet, cacheSet } from "../lib/pastorCache";
 
 // Pastor page (#pastor), for members marked Pastor on the Team page (supabase/pastors.sql). One calm feed of glass cards
-// with a floating bottom menu: Pray (Sunday card, a search, the Pastors-only filter, then open requests no pastor has
-// prayed for, with "I prayed" and an optional note the sender sees in Nau Mpro; supabase/prayer-feedback.sql), Prayed
-// (last two weeks, Undo), My work and Sunday. Approved sample: gemini-code-1796178839079.html (oceanic teal-navy and
-// mist-teal). Colours come from the --ps-* tokens in index.css.
+// with a floating bottom menu: This Sunday (the sermon, and the prayer requests open on the Prayer page), My work, Plan.
+// Prayer is handled on the Prayer page (#prayer), where pastors mark requests prayed. Approved sample: gemini-code-1796178839079.html
+// (oceanic teal-navy and mist-teal). Colours come from the --ps-* tokens in index.css.
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const ago = (iso: string) => {
-  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 60) return min <= 1 ? "just now" : `${min} min ago`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `${h} h ago`;
-  const d = Math.round(h / 24);
-  return d === 1 ? "yesterday" : d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-};
 const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
-const WEEK2 = 14 * 86400e3;
-const LONG = 150;
 
 interface Sunday { date: string; sermon: string }
-type View = "pray" | "prayed" | "work" | "sunday" | "plan";
+type View = "work" | "sunday" | "plan";
 // The bottom menu (Pastor page only). Only the active tab shows its label.
 const DOCK: { v: View; label: string; icon: ReactNode }[] = [
-  { v: "pray", label: "Pray", icon: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /> },
-  { v: "prayed", label: "Prayed", icon: <path d="M5 12.5l4.5 4.5L19 7.5" /> },
   { v: "work", label: "My work", icon: <path d="M6 4h9l4 4v12H6zM15 4v4h4M9 13h7M9 17h5" /> },
   { v: "plan", label: "Plan", icon: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /> },
   { v: "sunday", label: "Sunday", icon: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></> },
@@ -53,11 +41,6 @@ function sermonOf(data: unknown): string {
   return (d.rows ?? []).find((r) => /message|sermon|preach/i.test(r.item))?.detail.trim() ?? "";
 }
 
-const initials = (name: string) => {
-  const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
-  return parts.length ? parts.map((s) => s[0].toUpperCase()).join("") : "?";
-};
-
 export default function Pastor() {
   const church = useChurch();
   const cur = church.current;
@@ -68,11 +51,8 @@ export default function Pastor() {
   const [setup, setSetup] = useState(true);
   const [sunday, setSunday] = useState<Sunday | null>(null);
   const [work, setWork] = useState<Work[] | null>(null);
-  const [noteFor, setNoteFor] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState("");
-  const [view, setView] = useState<View>("pray");
-  const [expanded, setExpanded] = useState("");
+  const [busyWork, setBusyWork] = useState("");
+  const [view, setView] = useState<View>("sunday");
   const [upcoming] = useState(() => upcomingSundays(6));
   const [planDate, setPlanDate] = useState(() => upcomingSundays(6)[0]);
   const [plans, setPlans] = useState<SermonPlan[] | null>(null);
@@ -106,11 +86,16 @@ export default function Pastor() {
       // Without prayer-feedback.sql the rows have no prayed_at at all
       setSetup(!r.data.length || r.data.some((p) => p.prayed_at !== undefined));
     });
+    // The next Sunday's program. Its sermon is the typed line, or else the title from the Sermon Plan (the same entry)
     void sb.from("programs").select("service_date, data").eq("church_id", cid).gte("service_date", isoDay(new Date()))
-      .order("service_date").limit(1).then(({ data, error }) => {
+      .order("service_date").limit(1).then(async ({ data, error }) => {
         if (!live || error) return;
         const p = (data ?? [])[0] as { service_date: string; data: unknown } | undefined;
-        const next: Sunday | null = p ? { date: p.service_date, sermon: sermonOf(p.data) } : null;
+        if (!p) { setSunday(null); cacheSet(`sunday|${cid}`, null); return; }
+        const typed = sermonOf(p.data);
+        const planned = typed ? "" : (await loadSermonPlans(cid, [p.service_date])).rows[0]?.title ?? "";
+        if (!live) return;
+        const next: Sunday = { date: p.service_date, sermon: typed || planned };
         setSunday(next);
         cacheSet(`sunday|${cid}`, next);
       });
@@ -165,25 +150,27 @@ export default function Pastor() {
     cacheSet(`plans|${cid}`, nextPlans);
     setPlanMsg("Saved");
     toast("Sermon plan saved");
+    // The same title goes under the Message item of that Sunday's program, when the program has none yet
+    void addTitleToProgram(cid, planDate, plan.title);
+    setSunday((s) => (s && s.date === planDate && !s.sermon.trim() ? { ...s, sermon: plan.title } : s));
   }
 
-  async function prayed(p: PrayerRequest, withNote = "") {
-    setBusy(p.id);
-    const err = await markPrayed(p.id, withNote);
-    setBusy("");
-    if (err) { toast(err, true); return; }
-    const nextPrayers = (prayers ?? []).map((x) => (x.id === p.id ? { ...x, prayed_at: new Date().toISOString(), prayed_by: me, pastor_note: withNote.trim() } : x));
-    setPrayers(nextPrayers);
-    cacheSet(`prayers|${cid}|${me}`, nextPrayers);
-    setNoteFor(""); setNote("");
-    toast(withNote.trim() ? "Prayed, and your note was sent" : "Marked as prayed");
-  }
-  async function undo(p: PrayerRequest) {
-    const err = await unmarkPrayed(p.id);
-    if (err) { toast(err, true); return; }
-    const nextPrayers = (prayers ?? []).map((x) => (x.id === p.id ? { ...x, prayed_at: null, prayed_by: null, pastor_note: "" } : x));
-    setPrayers(nextPrayers);
-    cacheSet(`prayers|${cid}|${me}`, nextPrayers);
+  // Team or Only me for one of my studies or presentations (the same column the Scripture and Presentations pages set)
+  async function setWorkPrivate(w: Work, on: boolean) {
+    if (!supabase) return;
+    setBusyWork(w.id);
+    const table = w.kind === "study" ? "scripture_studies" : "presentations";
+    const { data: hit, error } = await supabase.from(table).update({ private: on }).eq("id", w.id).select("id");
+    setBusyWork("");
+    if (error) {
+      toast(/private/.test(error.message) && /column/i.test(error.message) ? "Only me isn't switched on yet. Ask the person who looks after the app." : "That didn't work. Check the connection and try again.", true);
+      return;
+    }
+    if (!hit?.length) { toast("That didn't work. Check the connection and try again.", true); return; }
+    const next = (work ?? []).map((x) => (x.id === w.id && x.kind === w.kind ? { ...x, private: on } : x));
+    setWork(next);
+    cacheSet(`work|${me}`, next);
+    toast(on ? "Only you can see this now." : "Shared with the team.");
   }
 
   let gate: ReactNode = null;
@@ -192,12 +179,8 @@ export default function Pastor() {
   else if (pastor.ready && pastor.missing) gate = <p className="ps-note">The Pastor tag is not set up yet. Run supabase/pastors.sql in the Supabase SQL editor.</p>;
   else if (pastor.ready && !pastor.isPastor) gate = <p className="ps-note">This page is for pastors. An admin can mark you as Pastor on the <a href="/#team">Team page</a>.</p>;
 
+  // Open requests no pastor has prayed for yet: counted on this page, listed on the Prayer page
   const open = (prayers ?? []).filter((p) => p.status === "open" && !p.prayed_at);
-  const done = (prayers ?? []).filter((p) => p.prayed_at && Date.now() - new Date(p.prayed_at).getTime() < WEEK2);
-  const who = (p: PrayerRequest) => p.name || "Anonymous";
-
-  const shownOpen = open;
-  const shownDone = done;
 
   const sunDate = sunday ? new Date(sunday.date + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) : "";
   const goView = (v: View) => { setView(v); window.scrollTo({ top: 0 }); };
@@ -216,91 +199,18 @@ export default function Pastor() {
             {offline && <p className="ps-offline ps-card" role="status">Couldn’t refresh. Showing the last saved copy.</p>}
             {!setup && <p className="ps-note ps-card">To mark requests as prayed, run supabase/prayer-feedback.sql in the Supabase SQL editor.</p>}
 
-            {view === "pray" && (
-              <section className="ps-view" aria-labelledby="ps-today">
-                <button type="button" className="ps-card ps-sun" onClick={() => goView("sunday")}>
-                  <span className="ps-chead">
-                    <span className="ps-mono" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /></svg></span>
-                    <span className="ps-ttl"><b>{sunday ? sunDate : "This Sunday"}</b><span className="ps-sub">{sunday ? "Service" : "No program yet"}</span></span>
-                    <span className="ps-stat">{sunday && sunday.sermon ? "Sermon ready" : "Sermon needed"}</span>
-                  </span>
-                  <span className="ps-copy">
-                    <span className="ps-kick ps-kick-gold">{sunday && sunday.sermon ? "Sermon:" : "Sermon needed:"}</span>
-                    {sunday ? (sunday.sermon || "Add the sermon title and passage in the program.") : "Start Sunday's program on the Program page."}
-                    <span className="ps-inline">Open →</span>
-                  </span>
-                </button>
-
-                <h2 id="ps-today">Pray today{open.length > 0 && <span className="ps-n">{open.length}</span>}</h2>
-                {prayers === null ? <p className="ps-empty ps-card">Loading…</p> : shownOpen.length ? (
-                  <ul className="ps-cards">
-                    {shownOpen.map((p) => {
-                      const long = p.body.length > LONG;
-                      const isOpen = expanded === p.id;
-                      return (
-                        <li className="ps-card" key={p.id}>
-                          <div className="ps-chead">
-                            <span className="ps-mono" aria-hidden="true">{initials(who(p))}</span>
-                            <span className="ps-ttl"><b>{who(p)}</b><span className="ps-sub">{ago(p.created_at)} · {p.pastors_only ? "Private" : "Congregation"}</span></span>
-                            {p.pastors_only && <span className="ps-stat"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>Pastors</span>}
-                          </div>
-                          <p className={`ps-copy${long && !isOpen ? " ps-clamp" : ""}`}>
-                            <span className="ps-kick ps-kick-mint">Prayer request:</span>{p.body}
-                            {long && <> <button type="button" className="ps-inline ps-linkbtn" onClick={() => setExpanded(isOpen ? "" : p.id)}>{isOpen ? "Show less" : "Read more"}</button></>}
-                          </p>
-                          <form className="ps-foot" onSubmit={(e) => { e.preventDefault(); void prayed(p, noteFor === p.id ? note : ""); }}>
-                            <label className="ps-pill-in">
-                              <span className="ps-av" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span>
-                              <input className="ps-field ps-input" value={noteFor === p.id ? note : ""} maxLength={MAX_NOTE} disabled={!setup}
-                                placeholder="Send an encouragement…" aria-label={`Note to ${who(p)}`}
-                                onFocus={() => { if (noteFor !== p.id) { setNoteFor(p.id); setNote(""); } }}
-                                onChange={(e) => { setNoteFor(p.id); setNote(e.target.value); }}
-                                onKeyDown={(e) => { if (e.key === "Escape") { setNoteFor(""); setNote(""); } }} />
-                            </label>
-                            <button type="submit" className="ps-pray" disabled={busy === p.id || !setup}>
-                              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
-                              I prayed
-                            </button>
-                          </form>
-                          {noteFor === p.id && note.trim() && <p className="ps-hint">{p.source === "app" ? `${p.name || "The sender"} sees this in Nau Mpro.` : "Added by the team, so only the team sees this note."}</p>}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : open.length ? <p className="ps-empty ps-card">No requests match this search or filter.</p>
-                  : <p className="ps-empty ps-card">{(prayers ?? []).length ? "Everyone has been prayed for. Thank you." : "No prayer requests yet."}</p>}
-              </section>
-            )}
-
-            {view === "prayed" && (
-              <section className="ps-view" aria-labelledby="ps-prayed-h">
-                <h2 id="ps-prayed-h">Prayed in the last two weeks</h2>
-                {shownDone.length ? (
-                  <ul className="ps-cards">
-                    {shownDone.map((p) => (
-                      <li className="ps-row ps-card" key={p.id}>
-                        <b>{who(p)}</b>
-                        <button className="ps-linkbtn" onClick={() => void undo(p)}>Undo</button>
-                        <span>{p.body}</span>
-                        {p.pastor_note && <q>{p.pastor_note}</q>}
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className="ps-empty ps-card">{done.length ? "No requests match this search." : "Nothing yet. Requests you pray for show here."}</p>}
-              </section>
-            )}
-
             {view === "work" && (
               <section className="ps-view" aria-labelledby="ps-work-h">
                 <h2 id="ps-work-h">My work</h2>
                 {work === null ? <p className="ps-empty ps-card">Loading…</p> : work.length ? (
                   <ul className="ps-cards">
                     {work.map((w) => (
-                      <li key={`${w.kind}-${w.id}`}>
-                        <a className="ps-row ps-card" href={w.kind === "presentation" ? `/#builder:${w.id}` : "/scripture/"}>
-                          <b>{w.title}</b><span className="ps-tag">{w.private ? "Only me" : "Team"}</span>
+                      <li key={`${w.kind}-${w.id}`} className="ps-row ps-card">
+                        <a className="ps-work-link" href={w.kind === "presentation" ? `/#builder:${w.id}` : `/#scripture:${w.id}`}>
+                          <b>{w.title}</b>
                           <span>{w.kind === "study" ? "Scripture study" : "Presentation"}</span>
                         </a>
+                        <VisSwitch isPrivate={w.private} canChange busy={busyWork === w.id} what={w.title} onChange={(on) => void setWorkPrivate(w, on)} />
                       </li>
                     ))}
                   </ul>
@@ -378,18 +288,23 @@ export default function Pastor() {
                     {sunday && <a className="ps-btn" href="/#service">Service Slides</a>}
                   </div>
                 </div>
+                <div className="ps-card">
+                  <p className="ps-who">Prayer requests</p>
+                  <p className="ps-body">{open.length ? `${open.length} ${open.length === 1 ? "request" : "requests"} to pray for.` : "Everyone has been prayed for."}</p>
+                  <div className="ps-acts">
+                    <a className="ps-solid" href="/#prayer">Open Prayer</a>
+                  </div>
+                </div>
               </section>
             )}
 
             <nav className="ps-dock" aria-label="Pastor">
               {DOCK.map((d) => {
                 const active = view === d.v;
-                const count = d.v === "pray" && open.length > 0 ? ` (${open.length})` : "";
                 return (
-                  <button key={d.v} type="button" aria-current={active ? "page" : undefined} onClick={() => goView(d.v)} aria-label={`${d.label}${count}`}>
+                  <button key={d.v} type="button" aria-current={active ? "page" : undefined} onClick={() => goView(d.v)} aria-label={d.label}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">{d.icon}</svg>
-                    <span className="ps-lbl" aria-hidden="true">{d.label}{active ? count : ""}</span>
-                    {d.v === "pray" && !active && open.length > 0 && <span className="ps-badge">{open.length}</span>}
+                    <span className="ps-lbl" aria-hidden="true">{d.label}</span>
                   </button>
                 );
               })}

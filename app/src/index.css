@@ -3586,6 +3586,9 @@ html body .ct-app .ps .ps-solid { background: var(--ps-accent); color: var(--ps-
 .ps-row q { grid-column: 1 / -1; color: var(--ps-accent); font-size: 0.95rem; }
 a.ps-row:hover b { color: var(--ps-accent); }
 .ps-tag { font-size: 0.82rem; color: var(--ps-muted); white-space: nowrap; }
+.ps-work-link { display: grid; gap: 2px; min-width: 0; color: var(--ps-text); text-decoration: none; }
+.ps-work-link span { color: var(--ps-muted); font-size: 0.92rem; }
+.ps-row > .vis, .ps-row > .vis-label { grid-column: 2; justify-self: end; }
 html body .ct-app .ps .ps-row button.ps-linkbtn { justify-self: end; }
 
 /* Floating bottom dock: only the active tab shows its gold label */
@@ -3650,6 +3653,8 @@ html body .ct-app .py { max-width: 1280px; margin: 0 auto; padding: 16px 16px 48
 .py-badge.done { background: var(--sunken); color: var(--muted); }
 .py-body { margin: 0; font-size: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .py-prayed { margin: 4px 0 0; font-size: 0.88rem; color: var(--on-soft); }
+.py-pray-note { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.py-pray-note input { flex: 1 1 200px; font: 16px/1.45 var(--font-ui); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--ctrl); background: var(--bg); color: var(--text); }
 .py-prayed q { font-style: italic; }
 .py-src { margin: -2px 0 0; color: var(--muted); font-size: 0.84rem; }
 .py-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--sunken); }

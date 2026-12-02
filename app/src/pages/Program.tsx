@@ -12,6 +12,7 @@ import type { SetStateAction } from "react";
 import { publishService } from "../lib/publishedService";
 import { toast } from "../lib/toast";
 import { useSharedProgram } from "../lib/programs";
+import { loadSermonPlans, withSermonTitle } from "../lib/sermonPlan";
 import ProgramBar from "../components/ProgramBar";
 
 // Service program: the editor for the two-page half-fold brochure (the Word sample's layout).
@@ -257,6 +258,25 @@ export default function Program() {
     });
   }, [songOptions, readingOptions, passageOptions]);
   const pdfDraft: Draft = useMemo(() => (d.lines ? { ...d, rows: toRows(d.lines, passages) } : d), [d, passages]);
+
+  // The sermon title from the Sermon Plan (Pastor page) goes under the Message item, once: when that item has no
+  // sub-item yet. A line someone typed is never overwritten.
+  const [planTitle, setPlanTitle] = useState<{ date: string; title: string } | null>(null);
+  useEffect(() => {
+    if (!churchId || !d.date) return;
+    let live = true;
+    void loadSermonPlans(churchId, [d.date]).then(({ rows }) => { if (live) setPlanTitle({ date: d.date, title: rows[0]?.title ?? "" }); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [churchId, d.date]);
+  useEffect(() => {
+    if (!planTitle || planTitle.date !== d.date || !planTitle.title.trim()) return;
+    setD((cur) => {
+      if (cur.date !== planTitle.date) return cur;
+      const next = withSermonTitle(cur.lines ?? rowsToLines(cur.rows), planTitle.title);
+      return next ? { ...cur, lines: next } : cur;
+    });
+  }, [planTitle, d.date]);
 
   // Print: builds the brochure PDF and opens it in a new tab, ready to print. The tab opens straight from the
   // click (so it is not blocked as a pop-up) and shows the PDF once it is made.
