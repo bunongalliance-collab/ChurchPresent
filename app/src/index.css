@@ -2710,6 +2710,9 @@ html body .ct-app :is(.lv2, .pg, .sc, .ss, .builder-page, .pl-page, .notes-page,
 html body .ct-app :is(.lv2-top, .sc-top, .pl-top, .ss-top, .rc-top) { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
 /* Slide thumbnails (Lyric, Readings, Scripture): each row is as tall as its slide, so long songs never overlap */
 html body .ct-app :is(.lv2-thumbs, .sc-cards) { grid-auto-rows: max-content; align-content: start; }
+/* Scripture preview column: the main preview keeps its 16:9 size, and the smaller previews below fill the rest and scroll. Without this a larger font made the list taller and squeezed the main preview. */
+html body .ct-app .sc .sc-preview > .sc-big { flex: none; }
+html body .ct-app .sc .sc-preview > .sc-cards { flex: 1 1 0; min-height: 0; max-height: none; }
 /* Lyric, Readings and Scripture use the full window width (other pages keep 1280px) */
 html body .ct-app :is(.lv2, .sc) { max-width: none; }
 
