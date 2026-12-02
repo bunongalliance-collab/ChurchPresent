@@ -111,11 +111,17 @@ export default function ReadingsV2() {
   // ----- Loading (Supabase when configured, otherwise this browser) -----
   const refresh = async (u: Session["user"] | null) => {
     if (supabase) {
+      // Show the copy saved on this device at once; the fresh list replaces it when it arrives
+      void loadCachedReadings().then((saved) => {
+        if (saved.length) setReadings((prev) => (prev.length ? prev : saved.map((x) => ({ id: x.id, number: x.number, title: x.title, subtitle: x.subtitle, categoryId: x.categoryId, content: x.content, look: (x.look ?? {}) as Reading["look"], owner: x.owner ?? "", church: x.church }))));
+      });
+      // The readings do not depend on the church, so their request starts at once
+      const readingsP = Promise.resolve(supabase.from("readings").select("id, number, title, subtitle, category_id, content, look, owner_id, church_id").order("updated_at", { ascending: false }));
       // Categories belong to the current church (or are your own without one), so know the church first
       if (u) await churchReady();
       const catChurch = u ? currentChurchId() : null;
       const [r, c] = await Promise.all([
-        supabase.from("readings").select("id, number, title, subtitle, category_id, content, look, owner_id, church_id").order("updated_at", { ascending: false }),
+        readingsP,
         u ? (catChurch ? supabase.from("reading_categories").select("id, name, sort_order").eq("church_id", catChurch) : supabase.from("reading_categories").select("id, name, sort_order").is("church_id", null)).order("sort_order") : Promise.resolve({ data: [], error: null }),
       ]);
       if (r.error) {
@@ -158,7 +164,7 @@ export default function ReadingsV2() {
 
   useEffect(() => {
     if (!supabase) { refresh(null); return; }
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); refresh(data.session?.user ?? null); });
+    // The auth listener reports the current session as soon as it starts, so the first load happens there (not twice)
     const unsubAuth = onAuthChange((s) => { setSession(s); refresh(s?.user ?? null); });
     return unsubAuth;
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -228,6 +228,12 @@ export default function LyricsV2() {
 
   const refreshSongs = async (user: Session["user"] | null) => {
     if (supabase) {
+      // Show the copy saved on this device at once; the fresh list replaces it when it arrives
+      void loadCachedSongs().then((saved) => {
+        if (!saved.length) return;
+        setSongs((prev) => (prev.length ? prev : saved.map((r) => withCached({ id: r.id, title: r.title, number: r.number, owner: r.owner, church: r.church, look: (r.look ?? {}) as Partial<SongLook>, category: r.category ?? "", language: r.language ?? "" }))));
+        setLoaded(true);
+      });
       // Reading is public: everyone sees the shared songs, signed in or not. Lyrics are not loaded here.
       // Gives up after 12 seconds (a stalled phone connection) and falls back to the copy saved on this device
       const { data, error } = await withTimeout(
@@ -261,14 +267,12 @@ export default function LyricsV2() {
   };
 
   useEffect(() => {
-    // Reading songs is public, so the list loads at once, without waiting for the sign-in check
-    refreshSongs(null);
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session)).catch(() => {});
-    // Signing in or out reloads the list (a token refresh does not)
+    if (!supabase) { refreshSongs(null); return; }
+    // The listener reports the current session as soon as it starts: that first event loads the list (once).
+    // Signing in or out reloads it too (a token refresh does not)
     return onAuthChange((s, event) => {
       setSession(s);
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") refreshSongs(s?.user ?? null);
+      if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "SIGNED_OUT") refreshSongs(s?.user ?? null);
     });
   }, []);
     const user = session?.user ?? null;
