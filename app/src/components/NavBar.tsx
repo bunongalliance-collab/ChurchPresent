@@ -153,8 +153,7 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
               ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
               : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>}
           </button>
-          {supabase && (
-            <div className="tn-popwrap tn-account">
+          <div className="tn-popwrap tn-account">
               {session ? (
                 <button type="button" className="tn-avatar" aria-haspopup="menu" aria-expanded={pop === "acct"} aria-label={`Account: ${session.user.email ?? ""}`} onClick={() => setPop(pop === "acct" ? "" : "acct")}>
                   {(session.user.email ?? "?")[0].toUpperCase()}
@@ -170,8 +169,7 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
                 </div>
               )}
               {pop === "signin" && !session && <div className="tn-pop tn-right tn-signinpop">{signInForm}</div>}
-            </div>
-          )}
+          </div>
           <button type="button" className="tn-icon tn-menubtn" aria-expanded={menuOpen} aria-controls="tn-sheet" aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => setMenuOpen((v) => !v)}>
             {menuOpen
               ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -212,7 +210,7 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
             <button type="button" onClick={toggleTheme}>{theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}</button>
             {session
               ? <button type="button" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
-              : supabase && <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
+              : <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
           </div>
           {!session && pop === "signin" && signInForm}
         </div>

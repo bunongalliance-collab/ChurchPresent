@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { NOT_CONNECTED, supabase } from "../lib/supabase";
 
 // Email + password sign-in (and Create account). Used in the navbar (pop-up and phone menu) and on the Team page.
 export default function SignInForm({ onDone, className = "" }: { onDone?: () => void; className?: string }) {
@@ -20,6 +20,8 @@ export default function SignInForm({ onDone, className = "" }: { onDone?: () => 
     if (kind === "up" && !data.session) { setMsg("Account created. Check your email to confirm, then sign in."); return; }
     setPass(""); setMsg(""); onDone?.();
   }
+
+  if (!supabase) return <p className={`tn-msg ${className}`} role="alert">{NOT_CONNECTED}</p>;
 
   return (
     <form className={`tn-signin ${className}`} onSubmit={(e) => { e.preventDefault(); void auth("in"); }}>

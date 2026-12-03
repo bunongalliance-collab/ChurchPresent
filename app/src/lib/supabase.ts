@@ -7,6 +7,9 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const supabase: SupabaseClient | null = url && anonKey ? createClient(url, anonKey) : null;
 
+// Shown wherever sign-in would be used when this copy of the app has no database connection
+export const NOT_CONNECTED = "Sign-in isn't set up on this copy of the app. Ask the person who runs the app to add the database keys.";
+
 // A second client that never signs in, for calls anyone may make (the Nau Mpro App's prayer requests). It doesn't wait
 // for the signed-in session to load or refresh, which on phones can hold up every call for several seconds.
 export const publicDb: SupabaseClient | null = url && anonKey

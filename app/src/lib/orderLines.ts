@@ -11,12 +11,74 @@ export const linkOf = (ln: Line): { kind: LinkKind; id: string } | null =>
   ln.songId ? { kind: "song", id: ln.songId } : ln.readingId ? { kind: "reading", id: ln.readingId } : ln.studyId ? { kind: "scripture", id: ln.studyId } : null;
 export type Lines = Record<number, Line[]>;
 
+// The item names in the order the bulletin runs them. The app reads some of these names (Scripture Reading, Sok Nh'hor),
+// so those keep their names.
 export const ITEMS = [
-  "Prelude", "Welcome & Call to Worship", "Opening Song", "Opening Prayer", "Songs of Praise", "Children Choir",
-  "Youth Choir", "Prayer for the Offering", "Offering", "Announcements", "Sok Nh'hor", "Scripture Reading", "Reading",
-  "Message", "Response & Prayer", "Closing Song", "Closing Prayer",
+  "Prayer Requests", "Opening Prayer", "Program Leader", "Welcome", "Opening Song", "Songs of Praise", "Scripture Reading",
+  "Children Choir", "Youth Choir", "Offering", "Sok Nh'hor", "Prayer for the Offering", "Reading",
+  "Prayer before the Message", "Message", "Closing Song", "Closing Prayer", "Response & Prayer", "Announcements",
+];
+// Saved orders from the five-stage version: Mid-service becomes Program; Sharing the Word and Closing join Message;
+// Fellowship becomes Announcements. Used when a saved order is opened.
+export const STAGE_MIGRATE = [0, 1, 2, 2, 3];
+export function normalizeLines(lines: Lines | undefined): Lines | undefined {
+  // Orders saved before this change always have a stage "4" (Fellowship); the four-section orders never do
+  if (!lines || !("4" in (lines as object))) return lines;
+  const old = lines as unknown as Record<string, Line[]>;
+  return { 0: old["0"] ?? [], 1: old["1"] ?? [], 2: [...(old["2"] ?? []), ...(old["3"] ?? [])], 3: old["4"] ?? [] };
+}
+// The Bunong term for each item and stage, as the church's bulletin uses it. Shown beside the English in the builder only:
+// it is not saved in the order and not printed.
+export const ITEM_BUNONG: Record<string, string> = {
+  "Prayer Requests": "Mbơh sơm tâm tang",
+  "Program Leader": "Nơm leo Prôgram (person who leads the program)",
+  "Welcome": "Leo nau mbơh sơm",
+  "Opening Song": "Mprơ yơk mbah mrô",
+  "Opening Prayer": "Mbơh sơm lăp rbăn",
+  "Songs of Praise": "Mprơ yơk mbah mrô",
+  "Children Choir": "Phung kon se mprơ",
+  "Youth Choir": "Phung kâp mprơ",
+  "Prayer for the Offering": "Mbơh sơm nhhơr",
+  "Offering": "Sŏk Nhhơr",
+  "Announcements": "Nau Mboh",
+  "Sok Nh'hor": "Sŏk Nhhơr",
+  "Scripture Reading": "Nau Răk",
+  "Prayer before the Message": "Mbơh sơm tỉng nau nti",
+  "Message": "Nti Nau Brah Ndu Ngơi",
+  "Closing Song": "Mprơ Haleluya",
+  "Closing Prayer": "Mbơh sơm nhanh",
+};
+export const STAGE_BUNONG = [
+  "Mbơh sơm tâm tang (prayer requests)",
+  "Nơm leo Prôgram (person who leads the program)",
+  "Nti Nau Brah Ndu Ngơi (person who preaches)",
+  "Nau Mboh (announcements)",
 ];
 export const emptyLines = (): Lines => Object.fromEntries(STAGES.map((_, s) => [s, [] as Line[]]));
+
+// The default order of worship for a new Sunday: the four sections and their items, with no names, songs or passages yet
+export const DEFAULT_ORDER: [number, string[]][] = [
+  [0, ["Prayer Requests", "Opening Prayer"]],
+  [1, ["Program Leader", "Welcome", "Opening Song", "Reading", "Children Choir", "Youth Choir", "Offering", "Prayer for the Offering"]],
+  [2, ["Scripture Reading", "Prayer before the Message", "Message", "Closing Song", "Closing Prayer"]],
+  [3, ["Announcements"]],
+];
+// The items of the earlier default order. A saved order that still has only these, with nothing typed under them,
+// is moved to the current default when it is opened.
+const OLD_DEFAULT_NAMES = new Set([
+  "Prelude", "Welcome & Call to Worship", "Opening Song", "Opening Prayer", "Songs of Praise", "Children Choir", "Youth Choir",
+  "Scripture Reading", "Reading", "Message", "Response & Prayer", "Prayer for the Offering", "Offering & Announcements",
+  "Sok Nh'hor", "Closing Song", "Closing Prayer",
+]);
+export function isUntouchedOldDefault(lines: Lines): boolean {
+  const all = Object.values(lines).flat();
+  return all.length > 0 && all.every((l) => l.level === 0 && OLD_DEFAULT_NAMES.has(l.text));
+}
+export function defaultLines(): Lines {
+  const out = emptyLines();
+  for (const [s, items] of DEFAULT_ORDER) out[s] = items.map((text) => ({ id: Math.random().toString(36).slice(2, 9), level: 0, text }));
+  return out;
+}
 
 // Drag helpers. An item moves with its sub-items and their people; a sub-item moves with its people.
 // The line that owns line i: its item for a sub-item, its sub-item for a person (itself for an item).

@@ -6,7 +6,7 @@ import NavBar from "../components/NavBar";
 import logo from "../assets/church-logo.png?url";
 import { STAGES, buildProgramPdf, todayScripture } from "../lib/programPdf";
 import OrderTable from "../components/OrderTable";
-import { PROGRAM_DRAFT_KEY, linkOf, rowsToLines, toRows, type Lines } from "../lib/orderLines";
+import { PROGRAM_DRAFT_KEY, STAGE_MIGRATE, defaultLines, isUntouchedOldDefault, linkOf, normalizeLines, rowsToLines, toRows, type Lines } from "../lib/orderLines";
 import { loadReadingOptions, recentStudyIds, useSongOptions, type ReadingOption } from "../lib/recentSongs";
 import type { SetStateAction } from "react";
 import { publishService } from "../lib/publishedService";
@@ -22,12 +22,13 @@ import ProgramBar from "../components/ProgramBar";
 
 type Kind = "song" | "scripture" | "reading" | "prayer" | "custom" | "people";
 export interface Row { id: string; item: string; kind: Kind; detail: string; led: string; text: string; names: string[]; stage: number; ref?: string; lines?: { text: string; level: number }[] }
+// The section (stage) each default item belongs to: 0 Opening, 1 Program, 2 Message, 3 Announcements
 const STAGE_OF: Record<string, number> = {
-  "Prelude": 0, "Welcome & Call to Worship": 0, "Opening Song": 0, "Opening Prayer": 0,
-  "Songs of Praise": 1, "Children Choir": 1, "Youth Choir": 1, "Prayer for the Offering": 1, "Offering & Announcements": 1,
-  "Scripture Reading": 2, "Reading": 2, "Message": 2, "Response & Prayer": 2,
-  "Closing Song": 3, "Closing Prayer": 3,
-  "Sok Nh'hor": 4,
+  "Prelude": 0, "Opening Prayer": 0,
+  "Welcome & Call to Worship": 1, "Opening Song": 1, "Songs of Praise": 1, "Children Choir": 1, "Youth Choir": 1,
+  "Reading": 1, "Prayer for the Offering": 1, "Sok Nh'hor": 1,
+  "Scripture Reading": 2, "Message": 2, "Response & Prayer": 2, "Closing Song": 2, "Closing Prayer": 2,
+  "Offering & Announcements": 3,
 };
 interface Step { title: string; text: string }
 interface PrayerGroup { title: string; items: string[] }
@@ -120,12 +121,18 @@ export function loadDraft(): Draft {
 export function normalizeDraft(data: unknown): Draft {
   const saved = (data && typeof data === "object" ? data : {}) as Partial<Draft>;
   const d: Draft = { ...DEFAULT, ...saved };
-  d.rows = d.rows.map((r) => ({ ...r, text: r.text ?? "", names: r.names ?? [], stage: r.stage ?? STAGE_OF[r.item] ?? 0 }));
+  // Drafts saved before the four sections: their rows carry the old stage numbers (no order of worship yet)
+  const oldRows = !!saved.rows && !saved.lines;
+  d.rows = d.rows.map((r) => ({ ...r, text: r.text ?? "", names: r.names ?? [], stage: oldRows && r.stage !== undefined ? STAGE_MIGRATE[r.stage] ?? 0 : r.stage ?? STAGE_OF[r.item] ?? 0 }));
+  if (saved.lines) d.lines = normalizeLines(saved.lines);
+  else if (!saved.rows) d.lines = defaultLines();   // a new program starts from the default order of worship
+  // An order still on the earlier default list, with nothing typed in, moves to the current default
+  if (d.lines && isUntouchedOldDefault(d.lines)) d.lines = defaultLines();
   const old = saved as Partial<Draft> & { prayers?: string[]; prayerTitle?: string };
   if (!saved.prayerGroups && old.prayers) d.prayerGroups = [{ title: old.prayerTitle ?? "", items: old.prayers }];
   if (!d.rows.some((r) => r.item === "Sok Nh'hor")) {
     const at = d.rows.findIndex((r) => r.item === "Offering & Announcements");
-    const row: Row = { id: uid(), item: "Sok Nh'hor", kind: "people", detail: "", led: "", text: "", names: [], stage: 0 };
+    const row: Row = { id: uid(), item: "Sok Nh'hor", kind: "people", detail: "", led: "", text: "", names: [], stage: 1 };
     d.rows = at >= 0 ? [...d.rows.slice(0, at + 1), row, ...d.rows.slice(at + 1)] : [...d.rows, row];
   }
   // Saved drafts from earlier versions: add the choir items after Songs of Praise if they are missing
@@ -187,7 +194,7 @@ export default function Program() {
   const shared = useSharedProgram(d, replaceDraft, normalizeDraft);
   // A blank program: the church's own text kept (welcome, contact, prayer lists), the service itself emptied
   const blankFor = useCallback((date: string): Draft => normalizeDraft({
-    ...d, date, rows: DEFAULT.rows.map((r) => ({ ...r, id: uid() })), lines: undefined,
+    ...d, date, rows: DEFAULT.rows.map((r) => ({ ...r, id: uid() })), lines: defaultLines(),
     scriptureRef: "", scriptureText: "", scriptureCite: "", announcements: [""], leader: "",
   }), [d]);
 
@@ -422,6 +429,7 @@ export default function Program() {
         <div className="pg-ordersec-head">
           <h2 id="pg-order-h">Order of worship</h2>
           <p>Songs, passages and readings come from your saved lists, and names from Saved people. The brochure below shows it as it prints.</p>
+          <button type="button" className="pg-reset" onClick={() => { if (window.confirm("Replace this order of worship with the default sections? Names, songs and passages typed here will be removed.")) setOrderLines(defaultLines()); }}>Reset to default order</button>
         </div>
         <OrderTable
           lines={orderLines}
