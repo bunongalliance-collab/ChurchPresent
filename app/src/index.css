@@ -4478,3 +4478,41 @@ html body .ct-app .sc-format-dock.cmp .lv2-inline-label, html body .ct-app .sc.r
   html body .sc.rl .sc-format-dock.cmp, html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; height: auto; min-height: 0; margin: 0; max-height: 45vh; overflow: auto; z-index: 30; border-radius: 16px; box-shadow: 0 -4px 16px rgb(0 0 0 / 0.14); }
   html body .sc.rl .sc-edit { padding-bottom: 46vh; }
 }
+
+/* Slideshow bar: the same full-width bar, position and button look on Lyric, Readings and Scripture (desktop) */
+@media (min-width: 768px) {
+  html body .ct-app .lv2.lf.ref .lv2-top-desk { width: 100%; }
+  html body .ct-app .lv2.lf.ref .lv2-show.lv2-show-inline { flex: 1 1 100%; width: 100%; }
+  html body .ct-app .lv2.lf.ref .lv2-show.lv2-show-inline .lv2-top-actions-desk { margin-left: auto; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline button,
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline select {
+    border-radius: 6px !important; min-height: 0; padding: 4px 12px !important; font-size: 0.78rem !important;
+    background: var(--panel) !important; border: 1px solid var(--ctrl) !important; color: var(--text) !important;
+    box-shadow: none !important; margin: 0 !important;
+  }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline select { padding: 4px 10px !important; max-width: 200px; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .sc-star { padding: 4px 8px !important; min-width: 0; line-height: 1; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .sc-actions { display: flex; align-items: center; gap: 8px; flex: none; margin: 0; }
+  html body .ct-app .lv2.lf.ref .lv2-show.lv2-show-inline .primary,
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .primary {
+    background: var(--accent) !important; border-color: var(--accent) !important; color: var(--on-accent) !important;
+  }
+}
+
+/* Same header height and spacing on Lyric, Readings and Scripture (desktop) */
+@media (min-width: 768px) {
+  html body .ct-app .lv2.lf.ref .lv2-top { row-gap: 0; margin-bottom: 0; }
+  html body .ct-app .sc.rl .sc-top { row-gap: 0 !important; margin-bottom: 0 !important; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .sc-star,
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline select { height: 23px !important; min-height: 0 !important; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .sc-star { padding: 0 8px !important; }
+}
+
+/* Same width, side margins, header gaps and bar height on Lyric, Readings and Scripture (desktop) */
+@media (min-width: 768px) {
+  html body .ct-app .lv2.lf.ref { padding-left: 16px !important; padding-right: 16px !important; }
+  html body .ct-app .lv2.lf.ref .lv2-top,
+  html body .ct-app .sc.rl .sc-top { gap: 0 !important; row-gap: 0 !important; column-gap: 0 !important; }
+  html body .ct-app .lv2.lf.ref .lv2-show.lv2-show-inline,
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline { height: 38px !important; box-sizing: border-box; }
+}

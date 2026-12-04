@@ -1,8 +1,7 @@
-import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { QUEUED_NOTE, newId, saveRow, NOTHING_CHANGED } from "../lib/outbox";
-import { canDeleteWork, saveChurchId, useChurch } from "../lib/church";
+import { saveChurchId, useChurch } from "../lib/church";
 import { GONE_NOTE, lostAccess, shownInChurch, useRecheck } from "../lib/access";
 import { toast } from "../lib/toast";
 import PptxGenJS from "pptxgenjs";
@@ -583,26 +582,12 @@ export default function Scripture() {
   const [scRecent, setScRecent] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(SC_RECENT_KEY) || "[]"); } catch { return []; }
   });
-  const [studyQuery, setStudyQuery] = useState("");
-  const moreRef = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (e: PointerEvent) => {
-      const d = moreRef.current;
-      if (d?.open && !d.contains(e.target as Node)) d.open = false;
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, []);
   useEffect(() => { try { localStorage.setItem(SC_FAV_KEY, JSON.stringify(scFavorites)); } catch { /* blocked */ } }, [scFavorites]);
   useEffect(() => { try { localStorage.setItem(SC_RECENT_KEY, JSON.stringify(scRecent)); } catch { /* blocked */ } }, [scRecent]);
 
   // The lists show the chosen church's studies
   const church = useChurch();
   const listed = saved.filter((st) => shownInChurch(st.church, church.current?.id));
-  const sq = studyQuery.trim().toLowerCase();
-  const studyMatches = sq
-    ? listed.filter((st) => `${st.title} ${st.reference} ${st.data.slides.map((x) => x.title).join(" ")}`.toLowerCase().includes(sq))
-    : [];
   const studyFavs = listed.filter((st) => scFavorites.includes(st.id));
   const studyRecent = scRecent.map((id) => listed.find((st) => st.id === id)).filter((st): st is SavedStudy => !!st);
 
@@ -694,23 +679,6 @@ export default function Scripture() {
   function resetStudy() {
     setCurrentId(""); setTitle("Scripture study"); setSlides([]); setSelectedId(""); setPreviewIndex(0);
     say("New study. Add a slide to start.");
-  }
-
-  function duplicateStudy() {
-    setCurrentId("");
-    setTitle(`${title} (copy)`);
-    say("Copy ready. Press Save to keep it as a new study.");
-  }
-
-  async function deleteStudy() {
-    if (!currentId) { newStudy(); return; }
-    if (!supabase || !user) { say("Sign in to delete saved studies.", true); return; }
-    if (!(await askConfirm(`Delete "${title}"? This cannot be undone.`))) return;
-    const r = await saveRow({ table: "scripture_studies", op: "delete", id: currentId });
-    if (r.status === "error") { say("Could not delete: " + r.message, true); return; }
-    if (r.status === "sent") await loadSaved();
-    resetStudy();
-    say(r.status === "queued" ? QUEUED_NOTE : "Study deleted.");
   }
 
   // ---------- Slide list ----------
@@ -923,35 +891,24 @@ export default function Scripture() {
             </section>
           )}
           <div className="lv2-top-desk">
-          <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))} />
-          <div className="sc-actions">
-            <input className="sc-search" type="search" value={studyQuery} onChange={(e) => setStudyQuery(e.target.value)} placeholder="Search studies" aria-label="Search saved studies" />
+          <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))}>
+                      <div className="sc-actions">
             <button className={`sc-star${currentId && scFavorites.includes(currentId) ? " on" : ""}`} onClick={toggleStudyFavorite} disabled={!currentId} aria-label="Favourite this study" aria-pressed={!!currentId && scFavorites.includes(currentId)} title="Favourite">★</button>
             <select value={currentId} onChange={(e) => (e.target.value ? openStudy(e.target.value) : newStudy())} aria-label="Open a saved study">
               <option value="">{listed.length ? "Saved studies…" : user ? "No saved studies" : "Sign in to see studies"}</option>
-              {sq ? (
-                <optgroup label={`Results (${studyMatches.length})`}>
-                  {studyMatches.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}
-                </optgroup>
-              ) : (
-                <>
+                              <>
                   {studyFavs.length > 0 && <optgroup label="Favourites">{studyFavs.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
                   {studyRecent.length > 0 && <optgroup label="Recently used">{studyRecent.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
                   <optgroup label="All studies">{listed.map((st) => <option key={st.id} value={st.id}>{st.title}{st.private ? " · Only me" : ""}</option>)}</optgroup>
                 </>
-              )}
             </select>
             <button className="secondary" onClick={newStudy}>New study</button>
-            <details className="sc-more" ref={moreRef}>
-              <summary>More</summary>
-              <div className="sc-menu">
-                <button className="secondary" onClick={duplicateStudy} disabled={!currentId}>Duplicate</button>
-                <button className="secondary danger" onClick={deleteStudy} disabled={!currentId || (!!openSaved && !canDeleteWork(openSaved))} title={openSaved && !canDeleteWork(openSaved) ? "Only the person who made it, or a church admin, can delete it" : undefined}>Delete</button>
-              </div>
-            </details>
-            <button className="primary" onClick={present} disabled={!output.slides.length}>Present</button>
-            <button className="secondary" onClick={downloadPptx} disabled={!output.slides.length}>Download .pptx</button>
           </div>
+              <div className="lv2-top-actions lv2-top-actions-desk">
+              <button className="secondary" onClick={downloadPptx} disabled={!output.slides.length}>Download PowerPoint</button>
+              <button className="primary" onClick={present} disabled={!output.slides.length}>Present</button>
+            </div>
+          </SlideshowStrip>
           </div>
           {openSaved?.private && <p className="vis-note sc-vis-note">Only you can see this study. Your team sees it once you switch to Team.</p>}
         </header>
@@ -1277,30 +1234,16 @@ export default function Scripture() {
             <div className="lv2-slideshow-col">
             <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))} />
             <div className="sc-actions">
-              <input className="sc-search" type="search" value={studyQuery} onChange={(e) => setStudyQuery(e.target.value)} placeholder="Search studies" aria-label="Search saved studies" />
               <button className={`sc-star${currentId && scFavorites.includes(currentId) ? " on" : ""}`} onClick={toggleStudyFavorite} disabled={!currentId} aria-label="Favourite this study" aria-pressed={!!currentId && scFavorites.includes(currentId)} title="Favourite">★</button>
               <select value={currentId} onChange={(e) => (e.target.value ? openStudy(e.target.value) : newStudy())} aria-label="Open a saved study">
                 <option value="">{listed.length ? "Saved studies…" : user ? "No saved studies" : "Sign in to see studies"}</option>
-                {sq ? (
-                  <optgroup label={`Results (${studyMatches.length})`}>
-                    {studyMatches.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}
-                  </optgroup>
-                ) : (
-                  <>
+                                  <>
                     {studyFavs.length > 0 && <optgroup label="Favourites">{studyFavs.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
                     {studyRecent.length > 0 && <optgroup label="Recently used">{studyRecent.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
                     <optgroup label="All studies">{listed.map((st) => <option key={st.id} value={st.id}>{st.title}{st.private ? " · Only me" : ""}</option>)}</optgroup>
                   </>
-                )}
               </select>
               <button className="secondary" onClick={newStudy}>New study</button>
-              <details className="sc-more">
-                <summary>More</summary>
-                <div className="sc-menu">
-                  <button className="secondary" onClick={duplicateStudy} disabled={!currentId}>Duplicate</button>
-                  <button className="secondary danger" onClick={deleteStudy} disabled={!currentId || (!!openSaved && !canDeleteWork(openSaved))} title={openSaved && !canDeleteWork(openSaved) ? "Only the person who made it, or a church admin, can delete it" : undefined}>Delete</button>
-                </div>
-              </details>
               <button className="primary" onClick={present} disabled={!output.slides.length}>Present</button>
               <button className="secondary" onClick={downloadPptx} disabled={!output.slides.length}>Download .pptx</button>
             </div>
