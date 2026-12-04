@@ -8,6 +8,10 @@ import './index.css'
 import App from './App.tsx'
 import { startInstallTracking } from "./reader/install";
 import { startVisitLogging } from './lib/visits'
+import { startAuthSync } from './lib/authSync'
+
+// Same sign-in as the other apps on this site: restore the saved session and sign out here when it is cleared elsewhere
+startAuthSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1144,8 +1144,8 @@ export default function Scripture() {
                       <output>{selected.fmt?.size ? `${selected.fmt.size} pt` : `Auto (${output.size} pt)`}</output>
                       <button className="tool" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: undefined } })} disabled={!selected.fmt?.size}>Auto</button>
                     </div>
-                    </div></div>
-                    <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
+                    
+                    <span className="lv2-field-label lv2-inline-label">Theme</span>
                     <div className="fmt-presets" role="group" aria-label="Recommended colours for this slide">
                       {SCRIPTURE_THEMES.slice(0, 10).map((p) => (
                         <button key={p.name} type="button" className={`sc-preset${selected.fmt?.bg === p.bg && selected.fmt?.color === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}

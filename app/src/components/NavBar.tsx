@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
+import { displayNameOf } from "../lib/displayName";
 import { currentTheme, setTheme, type Theme } from "../lib/theme";
 import { readForSlides, watchForSlides } from "../lib/forSlides";
 import { usePastor } from "../lib/pastor";
@@ -155,15 +156,15 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
           </button>
           <div className="tn-popwrap tn-account">
               {session ? (
-                <button type="button" className="tn-avatar" aria-haspopup="menu" aria-expanded={pop === "acct"} aria-label={`Account: ${session.user.email ?? ""}`} onClick={() => setPop(pop === "acct" ? "" : "acct")}>
-                  {(session.user.email ?? "?")[0].toUpperCase()}
+                <button type="button" className="tn-avatar" aria-haspopup="menu" aria-expanded={pop === "acct"} aria-label={`Account: ${displayNameOf(session.user)}`} onClick={() => setPop(pop === "acct" ? "" : "acct")}>
+                  {(displayNameOf(session.user) || "?")[0].toUpperCase()}
                 </button>
               ) : (
                 <button type="button" className="tn-signinbtn" aria-expanded={pop === "signin"} onClick={() => setPop(pop === "signin" ? "" : "signin")}>Sign in</button>
               )}
               {pop === "acct" && session && (
                 <div className="tn-pop tn-right" role="menu">
-                  <div className="tn-me"><b>{session.user.email}</b>{cur && <span>{cur.role === "admin" ? "Admin" : "Editor"} · {cur.name}</span>}</div>
+                  <div className="tn-me"><b>{displayNameOf(session.user)}</b>{displayNameOf(session.user) !== session.user.email && <span>{session.user.email}</span>}{cur &&<span>{cur.role === "admin" ? "Admin" : "Editor"} · {cur.name}</span>}</div>
                   <a href="#team" role="menuitem" onClick={() => setPop("")}>Team</a>
                   <button type="button" role="menuitem" onClick={() => { setPop(""); void supabase?.auth.signOut(); }}>Sign out</button>
                 </div>

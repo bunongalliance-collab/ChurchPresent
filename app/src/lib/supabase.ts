@@ -5,13 +5,21 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const supabase: SupabaseClient | null = url && anonKey ? createClient(url, anonKey) : null;
+// The one signed-in client for every app on this site. It keeps the default storage key (no custom storageKey), so
+// the Church Tools, Nau Mpro and Nau Brah Ndu Ngơi pages on the same origin read and write one session in localStorage.
+// For a shared custom domain later (jung.com), localStorage does not cross domains: the storage would need to move to
+// cookies on the parent domain (a custom storage adapter passed here), and every app would switch together.
+export const supabase: SupabaseClient | null = url && anonKey
+  ? createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true } })
+  : null;
 
 // Shown wherever sign-in would be used when this copy of the app has no database connection
 export const NOT_CONNECTED = "Sign-in isn't set up on this copy of the app. Ask the person who runs the app to add the database keys.";
 
 // A second client that never signs in, for calls anyone may make (the Nau Mpro App's prayer requests). It doesn't wait
 // for the signed-in session to load or refresh, which on phones can hold up every call for several seconds.
+// Its own storage key is deliberate: supabase-js locks on the storage key, so sharing it with the signed-in client
+// would make these calls wait behind a token refresh. It never writes to storage (persistSession is false).
 export const publicDb: SupabaseClient | null = url && anonKey
   ? createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "sb-public" } })
   : null;

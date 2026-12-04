@@ -516,8 +516,8 @@ export default function ReadingsV2() {
                     <output>{look.customSize ? `${look.customSize} pt` : "Auto"}</output>
                     <button className="tool" onClick={() => setLook({ ...look, customSize: 0 })} disabled={!look.customSize}>Auto</button>
                   </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
+                  
+                    <span className="lv2-field-label lv2-inline-label">Theme</span>
                   <div className="fmt-presets" role="group" aria-label="Recommended colours">
                     {READING_THEMES.slice(0, 10).map((p) => (
                       <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
