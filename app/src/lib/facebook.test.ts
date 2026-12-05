@@ -56,6 +56,16 @@ describe("Facebook server (api/_facebook-core.js)", () => {
     expect(f.calls.filter((c) => c.url.includes("/rest/v1/")).every((c) => c.url.includes("user_id=eq.u1"))).toBe(true);
   });
 
+  it("works with a new-style secret key (sb_secret_…): sent on apikey only", async () => {
+    const f = fake();
+    const seen: Record<string, string>[] = [];
+    const spy = (async (u: RequestInfo | URL, init?: RequestInit) => { if (String(u).includes("/rest/v1/")) seen.push(init?.headers as Record<string, string>); return f.fetchImpl(u, init); }) as typeof fetch;
+    const r = await handleFacebook({ headers, body: { action: "pages" }, env: { ...env, SUPABASE_SERVICE_ROLE_KEY: "sb_secret_abc" }, fetchImpl: spy });
+    expect(r.status).toBe(200);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const h of seen) { expect(h.apikey).toBe("sb_secret_abc"); expect(h.Authorization).toBeUndefined(); }
+  });
+
   it("connect: refuses a token made for another Facebook app", async () => {
     const f = fake({ graph: { "GET /debug_token": { data: { is_valid: true, app_id: "999", scopes: [] } } } });
     const r = await handleFacebook({ headers, body: { action: "connect", token: "t" }, env, fetchImpl: f.fetchImpl });
@@ -134,6 +144,7 @@ describe("lib/facebook", () => {
   it("verseMessage: the verse in quotes, then the reference", () => {
     expect(verseMessage("“Đức Chúa Trời yêu thương”", "Giăng 3:16")).toBe("“Đức Chúa Trời yêu thương”\n— Giăng 3:16");
     expect(verseMessage("Text", "Ref", "Sunday")).toBe("Sunday\n\n“Text”\n— Ref");
+    expect(verseMessage("Text", "")).toBe("“Text”");
   });
   it("isAuthReturn: Facebook's answer in the address, not a page route", () => {
     expect(isAuthReturn("#access_token=abc&refresh_token=x")).toBe(true);

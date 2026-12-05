@@ -4542,3 +4542,7 @@ button.fbp-open .fbp-mark { color: var(--fb); }
 /* The navbar's own button rules are stronger; keep the Facebook blue in the sign-in pop-up and phone menu */
 html body .tn-signin button.tn-fb:not(#tn-x):not(#tn-y) { background: var(--fb); border: 1px solid var(--fb); color: var(--on-fb); }
 html body .tn-signin button.tn-fb:not(#tn-x):not(#tn-y):hover:not(:disabled) { background: var(--fb-hover); border-color: var(--fb-hover); }
+/* Page-level button rules (Scripture page) are stronger: keep the share button its own size and the links plain */
+html body button.fbp-open:not(#tn-x):not(#tn-y) { width: auto; align-self: flex-start; padding: 6px 12px; }
+html body .fbp button.fbp-link:not(#tn-x):not(#tn-y) { width: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); font-size: inherit; text-decoration: underline; }
+html body .fbp button.fbp-link:not(#tn-x):not(#tn-y):hover { color: var(--accent-hover); background: none; }

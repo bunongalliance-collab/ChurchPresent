@@ -43,10 +43,13 @@ export async function handleFacebook({ headers, body, env, fetchImpl = fetch }) 
   if (!appId || !secret) return fail(500, "not_set_up", "Posting to Facebook isn't switched on yet. Ask the person who runs the app to add the Facebook app keys.");
 
   // ---------- Supabase (REST, with the service role key) ----------
+  // A new-style secret key (sb_secret_…) isn't a JWT: Supabase wants it on the apikey header only. The older
+  // service_role key (a JWT) also goes on Authorization.
+  const serverAuth = serviceKey.startsWith("sb_") ? { apikey: serviceKey } : { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
   const sb = async (path, init = {}) => {
     const r = await fetchImpl(`${supabaseUrl}/rest/v1/${path}`, {
       ...init,
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json", ...(init.headers || {}) },
+      headers: { ...serverAuth, "Content-Type": "application/json", ...(init.headers || {}) },
     });
     if (!r.ok) throw new Error(`supabase ${r.status}: ${await r.text()}`);
     const text = await r.text();

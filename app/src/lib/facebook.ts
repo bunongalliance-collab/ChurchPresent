@@ -173,5 +173,6 @@ export async function openFacebookShareBox(text: string, link: string): Promise<
 // The words of a post: the verse in quotes, then the reference
 export function verseMessage(verse: string, reference: string, note = ""): string {
   const v = verse.trim().replace(/^[“”"]+|[“”"]+$/g, "");
-  return `${note.trim() ? `${note.trim()}\n\n` : ""}“${v}”\n— ${reference}`;
+  const ref = reference.trim();
+  return `${note.trim() ? `${note.trim()}\n\n` : ""}“${v}”${ref ? `\n— ${ref}` : ""}`;
 }
