@@ -20,6 +20,8 @@ import { fmtAt, markerToVisible, NO_FMT, tokenLenAt, visibleToMarker } from "../
 import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible";
 import { addForSlides, claimForSlides, passCode, readForSlides, releaseForSlides, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { savedBook } from "../bible/data";
+import FacebookPost, { FbMark } from "../components/FacebookPost";
+import { verseMessage } from "../lib/facebook";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
 
 // Theme colours for the Scripture page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
@@ -418,6 +420,8 @@ export default function Scripture() {
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
   const user = session?.user ?? null;
+  // Share to Facebook: the passage slide being posted, and the post once it's made
+  const [fbShare, setFbShare] = useState<{ id: string; done?: { page: string; url: string } } | null>(null);
   const selected = slides.find((s) => s.id === selectedId) ?? null;
 
   // Versions to choose from: the Bibles in our own database first, then the YouVersion list (editable)
@@ -1060,6 +1064,9 @@ export default function Scripture() {
                   <div className="sc-field">
                     <label className="sc-label" htmlFor="sc-text">Text (one verse or line per row)</label>
                     <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
+                    {selected.kind === "passage" && selected.text.trim() && (
+                      <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
+                    )}
                   </div>
                   <div className="sc-format-dock cmp">
                   <div className="sc-field">
@@ -1251,6 +1258,26 @@ export default function Scripture() {
           </div>
         </div>
       </div>
+      {fbShare && (() => {
+        const sl = slides.find((x) => x.id === fbShare.id);
+        if (!sl) return null;
+        const words = stripMarkers(sl.text).split("\n").map((l) => l.trim()).filter(Boolean).join(" ");
+        const close = () => setFbShare(null);
+        return (
+          <div className="fbp-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+            <div className="fbp-dialog" role="dialog" aria-modal="true" aria-labelledby="fbp-title">
+              <h2 id="fbp-title">Share to Facebook{sl.title ? ` · ${sl.title}` : ""}</h2>
+              {fbShare.done
+                ? <div className="fbp" role="status">
+                    <p><b>Posted to {fbShare.done.page}.</b> <a href={fbShare.done.url} target="_blank" rel="noopener noreferrer">See the post on Facebook</a></p>
+                    <div className="fbp-acts"><button type="button" className="primary" onClick={close} autoFocus>Done</button></div>
+                  </div>
+                : <FacebookPost uid={user?.id ?? null} message={verseMessage(words, sl.title || "")} link={`${location.origin}/nau-brah-ndu-ngoi/`} postLink={false}
+                    btn="secondary" pri="primary" onCancel={close} onPosted={(page, url) => setFbShare({ id: sl.id, done: { page, url } })} />}
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 }
