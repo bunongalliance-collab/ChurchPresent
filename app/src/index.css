@@ -18,6 +18,7 @@
   --recent-song: #1D5FA8; --recent-reading: #6A3FA0; --recent-scripture: #B65A00; color-scheme: light;
   /* "Only me" (private presentations and studies): orange, so it can't be mistaken for the green of buttons and "saved" */
   --private: #C2410C; --private-soft: #FDE7D6; --on-private: #8A2E07; --on-private-solid: #FFFFFF;
+  --fb: #1877F2; --fb-hover: #0F63D6; --on-fb: #FFFFFF;   /* Facebook's own blue, for Facebook buttons only */
   /* Pastor page: oceanic mist-teal (light). Approved sample: gemini-code-1796178839079.html */
   --ps-surface: #EEF3F6; --ps-glow: radial-gradient(120% 70% at 50% 0%, #FFFFFF 0%, #EDF3F7 65%, #E3ECF1 100%);
   --ps-card: rgba(255, 255, 255, 0.82); --ps-pill: #F1F6F9; --ps-hover: #E6EFF4; --ps-dock: rgba(255, 255, 255, 0.9);
@@ -34,6 +35,7 @@
   --gold: #E8BF5A;
   --recent-song: #7DB4EA; --recent-reading: #C3A6F0; --recent-scripture: #F5A640; color-scheme: dark;
   --private: #F59E5B; --private-soft: #3A2516; --on-private: #FBD3B0; --on-private-solid: #2A1406;
+  --fb: #1877F2; --fb-hover: #3B8CF5; --on-fb: #FFFFFF;
   --ps-surface: #041824; --ps-glow: radial-gradient(120% 70% at 50% 0%, #0C3B54 0%, #062131 55%, #03131D 100%);
   --ps-card: rgba(255, 255, 255, 0.055); --ps-pill: rgba(255, 255, 255, 0.09); --ps-hover: rgba(255, 255, 255, 0.12); --ps-dock: rgba(7, 33, 48, 0.88);
   --ps-text: #F4F8FA; --ps-muted: #A3BCC9; --ps-faint: #6C8A99; --ps-accent: #F5D042; --ps-on-accent: #0B2233;
@@ -4516,3 +4518,31 @@ html body .ct-app .sc-format-dock.cmp .lv2-inline-label, html body .ct-app .sc.r
   html body .ct-app .lv2.lf.ref .lv2-show.lv2-show-inline,
   html body .ct-app .sc.rl .lv2-show.lv2-show-inline { height: 38px !important; box-sizing: border-box; }
 }
+
+/* ---------- Facebook: sign in and post a verse to a Page (components/FacebookPost.tsx) ---------- */
+.fbp { display: grid; gap: 10px; }
+.fbp p { margin: 0; }
+.fbp-k { font-weight: 600; font-size: 0.9rem; color: var(--text-2); }
+.fbp select, .fbp textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--ctrl); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+.fbp textarea { resize: vertical; line-height: 1.45; }
+.fbp-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.fbp-hint { font-size: 0.85rem; color: var(--muted); }
+.fbp-msg { margin: 0; font-size: 0.9rem; color: var(--text-2); }
+.fbp-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.fbp-mark { flex: none; }
+button.fbp-fb:not(#tn-x) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--fb); border: 1px solid var(--fb); color: var(--on-fb); font-weight: 600; }
+button.fbp-fb:not(#tn-x):hover:not(:disabled) { background: var(--fb-hover); border-color: var(--fb-hover); }
+button.fbp-fb:disabled { opacity: 0.6; }
+.tn-signin button.tn-fb:not(#tn-x) { width: 100%; min-height: 40px; border-radius: 8px; font-family: var(--font-ui); }
+.fbp-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(var(--text-rgb) / 0.4); }
+.fbp-dialog { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px; border-radius: 12px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 20px 50px -12px rgb(0 0 0 / 0.35); }
+.fbp-dialog h2 { margin: 0 0 12px; font-size: 1.15rem; }
+button.fbp-open:not(#tn-x) { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+button.fbp-open .fbp-mark { color: var(--fb); }
+/* The navbar's own button rules are stronger; keep the Facebook blue in the sign-in pop-up and phone menu */
+html body .tn-signin button.tn-fb:not(#tn-x):not(#tn-y) { background: var(--fb); border: 1px solid var(--fb); color: var(--on-fb); }
+html body .tn-signin button.tn-fb:not(#tn-x):not(#tn-y):hover:not(:disabled) { background: var(--fb-hover); border-color: var(--fb-hover); }
+/* Page-level button rules (Scripture page) are stronger: keep the share button its own size and the links plain */
+html body button.fbp-open:not(#tn-x):not(#tn-y) { width: auto; align-self: flex-start; padding: 6px 12px; }
+html body .fbp button.fbp-link:not(#tn-x):not(#tn-y) { width: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); font-size: inherit; text-decoration: underline; }
+html body .fbp button.fbp-link:not(#tn-x):not(#tn-y):hover { color: var(--accent-hover); background: none; }

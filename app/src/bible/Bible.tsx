@@ -10,6 +10,8 @@ import { parseReference, tidy, versesInRange, type Found } from "./find";
 import { applyPos, currentPos, readBack, readPos, writeBack, writePos, type Pos } from "./position";
 import { useServiceScripture } from "./service";
 import { bookNameVi, rich, translate, useLang, type T } from "../lib/i18n";
+import FacebookPost, { FbMark } from "../components/FacebookPost";
+import { signInWithFacebook, verseMessage } from "../lib/facebook";
 import { NOTE_MAX, loadMyChurches, postShare, rememberName, rememberedName, removeShare, shareAudience, useReaderChurch, useShared, type ChurchChoice, type MyShare, type SharedData } from "./share";
 
 // ---------- Stored on this device ----------
@@ -72,12 +74,13 @@ const PATHS: Record<string, ReactNode> = {
   open: <><path d="M14 9V5H3v14h11v-4" /><path d="M9 12h12M17 8l4 4-4 4" /></>,
   share: <><path d="M12 2v5M10 4h4" /><path d="M5 12l7-5 7 5" /><path d="M6.5 11v9h11v-9" /><path d="M10.5 20v-4a1.5 1.5 0 0 1 3 0v4" /></>,   // a church: Post to church group
   shared: <><circle cx="12" cy="8" r="3" /><path d="M7 19c0-3 2.2-5 5-5s5 2 5 5" /><circle cx="5" cy="10" r="2" /><path d="M2 17c0-2 1.3-3.3 3.5-3.3" /><circle cx="19" cy="10" r="2" /><path d="M22 17c0-2-1.3-3.3-3.5-3.3" /></>,
+  fb: <path d="M15.5 3H13a3.5 3.5 0 0 0-3.5 3.5V21M6.5 10.5h8" />,   // Share to Facebook (an "f")
   send: <><path d="M12 15V4M8 8l4-4 4 4" /><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" /></>,
   slides: <><rect x="3" y="5" width="18" height="12" rx="1.5" /><path d="M8 21h8M12 17v4M7 9h10M7 13h6" /></>,
 };
 const Icon = ({ n }: { n: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">{PATHS[n]}</svg>;
 
-type PanelName = "books" | "chapters" | "verses" | "saved" | "notes" | "settings" | "slides" | "search" | "share" | "shared";
+type PanelName = "books" | "chapters" | "verses" | "saved" | "notes" | "settings" | "slides" | "search" | "share" | "shared" | "facebook";
 interface PanelState { name: PanelName; book?: string; chap?: number; edit?: string; pass?: Pass }
 
 export default function Bible() {
@@ -269,6 +272,12 @@ export default function Bible() {
     if (ps.length === 1) setPanel({ name: "share", pass: ps[0] });
     else say(t("To share, select verses next to each other"));
   };
+  // Share to Facebook: straight to the person's Facebook Page (or Facebook's share box), one passage at a time
+  const facebookPicked = () => {
+    const ps = passesOf(picked);
+    if (ps.length === 1) setPanel({ name: "facebook", pass: ps[0] });
+    else say(t("To share, select verses next to each other"));
+  };
   // Send the verses to anyone (messages, WhatsApp, social): the Scripture first, then a link back to this reader at that verse
   const sendPicked = async () => {
     const ps = passesOf(picked);
@@ -421,6 +430,7 @@ export default function Bible() {
             <button onClick={copy} aria-label={t("Copy")} title={t("Copy")}><Icon n="copy" /></button>
             <button onClick={sendPicked} aria-label={t("Send verse")} title={t("Send verse")}><Icon n="send" /></button>
             <button onClick={sharePicked} aria-label={t("Post to church group")} title={t("Post to church group")}><Icon n="share" /></button>
+            <button onClick={facebookPicked} aria-label={t("Share to Facebook")} title={t("Share to Facebook")}><Icon n="fb" /></button>
             <button className="mk-slides" onClick={() => addToSlides(passesOf(picked))} aria-label={t("Add to slides")} title={t("Add to slides")}><Icon n="slides" /></button>
         </div>
       )}
@@ -434,6 +444,7 @@ export default function Bible() {
             <button onClick={copy} aria-label={t("Copy")} title={t("Copy")}><Icon n="copy" /></button>
             <button onClick={sendPicked} aria-label={t("Send verse")} title={t("Send verse")}><Icon n="send" /></button>
             <button onClick={sharePicked} aria-label={t("Post to church group")} title={t("Post to church group")}><Icon n="share" /></button>
+            <button onClick={facebookPicked} aria-label={t("Share to Facebook")} title={t("Share to Facebook")}><Icon n="fb" /></button>
             <button className="mk-slides" onClick={() => addToSlides(passesOf(picked))} aria-label={t("Add to slides")} title={t("Add to slides")}><Icon n="slides" /></button>
           </>}
           {showGo && <button className="go" aria-pressed={desk ? panel?.name === "slides" : undefined}
@@ -517,6 +528,7 @@ function Panels(props: PanelProps) {
     case "search": return <SearchPanel {...props} close={close} />;
     case "share": return <SharePanel {...props} close={close} />;
     case "shared": return <SharedPanel {...props} close={close} />;
+    case "facebook": return <FacebookPanel {...props} close={close} />;
     case "slides": return <SlidesPanel {...props} close={close} />;
   }
 }
@@ -873,6 +885,28 @@ function SharePanel({ p, sync, churches, shared, passLabel, textOf, say, clearPi
   );
 }
 
+// Share to Facebook: posts the passage to the person's Facebook Page (components/FacebookPost.tsx)
+function FacebookPanel({ p, sync, passLabel, textOf, clearPicked, close }: PanelProps & { close: () => void }) {
+  const { t } = useLang();
+  const pass = p.pass!;
+  const [done, setDone] = useState<{ page: string; url: string } | null>(null);
+  const words = Array.from({ length: pass.v2 - pass.v1 + 1 }, (_, i) => textOf(vkey(pass.b, pass.c, pass.v1 + i)).trim()).filter(Boolean).join(" ");
+  const message = verseMessage(words, passLabel(pass));
+  const link = `${location.origin}/nau-brah-ndu-ngoi/v/${pass.b}.${pass.c}.${pass.v1}${pass.v2 > pass.v1 ? `-${pass.v2}` : ""}`;
+  return (
+    <Panel title={t("Share to Facebook")} sub={passLabel(pass)} top close={close}>
+      {done
+        ? <div className="fb-done" role="status">
+            <p><b>{t("Posted to {page}", { page: done.page })}</b></p>
+            <a href={done.url} target="_blank" rel="noopener noreferrer">{t("See the post on Facebook")}</a>
+            <div className="btns mid"><button className="btn pri" onClick={close}>{t("Done")}</button></div>
+          </div>
+        : <FacebookPost uid={sync.session?.user.id ?? null} message={message} link={link} btn="btn" pri="btn pri"
+            onPosted={(page, url) => { clearPicked(); setDone({ page, url }); }} onCancel={close} />}
+    </Panel>
+  );
+}
+
 function SharedPanel(props: PanelProps & { close: () => void }) {
   const { t } = useLang();
   return <Panel drawer title={t("Shared verses")} sub={props.churches.church?.name} close={props.close}><SharedList {...props} /></Panel>;
@@ -982,6 +1016,7 @@ function Backup({ sync, title: titleIn, intro: introIn }: { sync: PanelProps["sy
             <button type="submit" className="btn pri">{t("Sign in")}</button>
             <button type="button" className="btn" onClick={() => void signIn(true)}>{t("Create account")}</button>
           </div>
+          <button type="button" className="btn fbp-fb" onClick={() => { void signInWithFacebook().then((e) => { if (e) setMsg(t(e)); }); }}><FbMark />{t("Continue with Facebook")}</button>
           {msg && <p className="hint" role="alert">{msg}</p>}
         </form>
       )}

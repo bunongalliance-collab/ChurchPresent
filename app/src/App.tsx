@@ -1,3 +1,4 @@
+import { isAuthReturn } from "./lib/facebook";
 import { useEffect, useState } from "react";
 import LyricsV2 from "./pages/LyricsV2";
 import ReadingsV2 from "./pages/ReadingsV2";
@@ -34,7 +35,8 @@ export default function App() {
   }, []);
   // Some pages take extra data after a colon (#builder:<id>), so route on the part before it
   const page = hash.split(":")[0];
-  const body = renderPage(page);
+  // Back from Facebook sign-in: wait a moment while the sign-in is read and the page's own #route is put back
+  const body = isAuthReturn(hash) ? null : renderPage(page);
   return <div className="ct-app">{body}<Toasts /></div>;
 }
 

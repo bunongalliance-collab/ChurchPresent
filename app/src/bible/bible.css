@@ -4,6 +4,7 @@
   --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --muted: #6b665c; --line: #e6e1d6;
   --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8;
   --scrim: rgba(38, 36, 31, .32); --shadow: rgba(0, 0, 0, .12);
+  --fb: #1877F2; --fb-hover: #0F63D6; --on-fb: #ffffff;   /* Facebook's own blue, for Facebook buttons only */
   --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
   --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
   --text-size: 1.25rem; --leading: 1.75;
@@ -14,6 +15,7 @@
     --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --muted: #C2BBB4; --line: #48423E;
     --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
     --scrim: rgba(10, 9, 8, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
+  --fb: #1877F2; --fb-hover: #3B8CF5; --on-fb: #ffffff;
   }
 }
 :root[data-theme="dark"] {
@@ -258,3 +260,20 @@ main.has-nudge.two { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0p
 }
 @media (max-width: 400px) { .pill svg { display: none; } }
 @media (max-width: 340px) { .icons .ib { width: 31px; } main.has-nudge.two { padding-bottom: calc(190px + env(safe-area-inset-bottom, 0px)); } }
+
+/* ---------- Facebook: post a verse to a Page (components/FacebookPost.tsx) ---------- */
+.fbp { display: grid; gap: 10px; padding: 4px 0; }
+.fbp p { margin: 0; line-height: 1.5; }
+.fbp-k { font-weight: 600; font-size: 14px; color: var(--muted); }
+.fbp select, .fbp textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; font-size: 16px; }
+.fbp textarea { resize: vertical; font-family: var(--serif); line-height: 1.5; }
+.fbp-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.fbp-hint { font-size: 14px; color: var(--muted); }
+.fbp-msg { margin: 0; font-size: 14px; color: var(--muted); }
+.fbp-link { background: none; border: 0; padding: 0; color: var(--sage); font: inherit; cursor: pointer; text-decoration: underline; }
+.fbp-mark { flex: none; }
+.btn.fbp-fb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--fb); border-color: var(--fb); color: var(--on-fb); }
+.btn.fbp-fb:hover:not(:disabled) { background: var(--fb-hover); border-color: var(--fb-hover); }
+.btn.fbp-fb svg { margin-right: 0; vertical-align: 0; }
+.fb-done { display: grid; gap: 12px; text-align: center; padding: 12px 0; }
+.fb-done a { color: var(--sage); font-weight: 600; }

@@ -8,10 +8,13 @@ import './index.css'
 import App from './App.tsx'
 import { startInstallTracking } from "./reader/install";
 import { startVisitLogging } from './lib/visits'
+import { startFacebookReturn } from './lib/facebook'
 import { startAuthSync } from './lib/authSync'
 
 // Same sign-in as the other apps on this site: restore the saved session and sign out here when it is cleared elsewhere
 startAuthSync()
+// Back from Facebook sign-in: hand the Facebook token to the server and put the page's #route back
+startFacebookReturn()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
