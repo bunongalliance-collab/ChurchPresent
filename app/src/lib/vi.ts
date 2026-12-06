@@ -399,6 +399,7 @@ export const VI: Record<string, string> = {
   "The verse is copied. Paste it into your Facebook post.": "Câu Kinh Thánh đã được sao chép. Hãy dán vào bài đăng Facebook của bạn.",
   "Facebook opened. Type or paste the verse into your post.": "Facebook đã mở. Hãy gõ hoặc dán câu Kinh Thánh vào bài đăng.",
   "Use Facebook’s share box instead": "Dùng hộp chia sẻ của Facebook",
+  "The verse is copied and Facebook opens. Paste it into your post.": "Câu Kinh Thánh sẽ được sao chép và Facebook sẽ mở. Hãy dán vào bài đăng của bạn.",
   "Sign in with Facebook to post this verse to your church’s Facebook Page, straight from here.": "Đăng nhập bằng Facebook để đăng câu này lên Trang Facebook của hội thánh, ngay tại đây.",
   "Loading your Facebook Pages…": "Đang tải các Trang Facebook của bạn…",
   "Connect Facebook": "Kết nối Facebook",

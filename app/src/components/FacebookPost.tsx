@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useLang } from "../lib/i18n";
 import { NOT_CONNECTED, supabase } from "../lib/supabase";
-import { chooseFbPage, connectFacebook, disconnectFacebook, openFacebookShareBox, postToFbPage, signInWithFacebook, useFacebook } from "../lib/facebook";
+import { FB_PAGE_POSTING, chooseFbPage, connectFacebook, disconnectFacebook, openFacebookShareBox, postToFbPage, signInWithFacebook, useFacebook } from "../lib/facebook";
 
 // Post a verse straight to the person's Facebook Page. Used by the Bible reader (a panel) and the Scripture page (a
 // dialog). btn / pri: the host page's button classes. message: the words to post (editable here). link: added to the
@@ -26,6 +26,20 @@ export default function FacebookPost({ uid, message: start, link, postLink = tru
   };
   const fallback = <button type="button" className={btn} onClick={() => void shareBox()}>{t("Use Facebook’s share box instead")}</button>;
   const foot = msg && <p className="fbp-msg" role="status">{msg}</p>;
+
+  // Page posting is off (lib/facebook.ts): the verse is copied and Facebook's share box opens
+  if (!FB_PAGE_POSTING) return (
+    <div className="fbp">
+      <label className="fbp-k" htmlFor={`${id}-text`}>{t("Post")}</label>
+      <textarea id={`${id}-text`} value={message} rows={6} maxLength={5000} onChange={(e) => setMessage(e.target.value)} />
+      <p className="fbp-hint">{t("The verse is copied and Facebook opens. Paste it into your post.")}</p>
+      <div className="fbp-acts">
+        <button type="button" className={btn} onClick={onCancel}>{t("Cancel")}</button>
+        <button type="button" className={`${pri} fbp-fb`} disabled={!message.trim()} onClick={() => void shareBox()}><FbMark />{t("Share to Facebook")}</button>
+      </div>
+      {foot}
+    </div>
+  );
 
   if (!uid) return (
     <div className="fbp">
