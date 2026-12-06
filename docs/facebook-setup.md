@@ -6,6 +6,13 @@ opening Facebook.
 
 You set this up **once**. Nobody else has to do anything except sign in.
 
+> **Now (December 2026): sign-in only.** Meta won't put the Page permissions on a Facebook Login app, and a
+> Business app's login needs the church to pass Meta's business verification first. So the app uses a Facebook
+> Login app ("Church Tools") for sign-in, `FB_PAGE_POSTING` in `app/src/lib/facebook.ts` is `false`, sign-in asks
+> only for the public profile and email, and Share to Facebook copies the verse and opens Facebook's share box.
+> To bring Page posting back: verify the church as a business, use an app with the Page permissions, and set
+> `FB_PAGE_POSTING` to `true`. Privacy policy and data deletion page: `/privacy.html` (`app/public/privacy.html`).
+
 ## What each person needs
 
 - A Facebook account that is an **admin or editor of the church's Facebook Page** (Facebook calls this "Facebook

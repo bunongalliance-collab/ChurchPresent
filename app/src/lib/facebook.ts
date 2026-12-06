@@ -10,6 +10,12 @@ import { onAuthChange, supabase } from "./supabase";
 // permission to post as the Page
 export const FB_SCOPES = "pages_show_list,pages_read_engagement,pages_manage_posts,business_management";
 
+// Posting straight to a Page is off for now: the Facebook app in use (a Facebook Login app) can't hold the Page
+// permissions until the church passes Meta's business verification. Sign-in asks only for the public profile
+// (Supabase adds email), and Share to Facebook opens Facebook's share box. Set true to bring Page posting back.
+export const FB_PAGE_POSTING = false;
+const signInScopes = () => (FB_PAGE_POSTING ? FB_SCOPES : "public_profile");
+
 export interface FbPage { id: string; name: string; picture?: string | null }
 export interface FbState { connected: boolean; selected: string | null; pages: FbPage[] }
 type Answer<T> = { ok: true; data: T } | { ok: false; code: string; error: string };
@@ -30,11 +36,12 @@ const facebookLinked = (s: Session | null) => !!s?.user.identities?.some((i) => 
 // Sign in with Facebook (a new account, or the one already made with this Facebook), asking for the Page permissions
 export async function signInWithFacebook(): Promise<string | null> {
   if (!supabase) return "Sign-in isn't set up on this copy of the app.";
-  store(PENDING, "1"); store(RETURN, location.hash);
+  if (FB_PAGE_POSTING) store(PENDING, "1");
+  store(RETURN, location.hash);
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "facebook",
     // rerequest: ask again for any permission the person turned down last time
-    options: { scopes: FB_SCOPES, redirectTo: back(), queryParams: { auth_type: "rerequest" } },
+    options: { scopes: signInScopes(), redirectTo: back(), queryParams: { auth_type: "rerequest" } },
   });
   if (error) { store(PENDING, null); return error.message; }
   return null;
@@ -45,10 +52,11 @@ export async function connectFacebook(): Promise<string | null> {
   if (!supabase) return "Sign-in isn't set up on this copy of the app.";
   const { data } = await supabase.auth.getSession();
   if (!data.session || facebookLinked(data.session)) return signInWithFacebook();
-  store(PENDING, "1"); store(RETURN, location.hash);
+  if (FB_PAGE_POSTING) store(PENDING, "1");
+  store(RETURN, location.hash);
   const { error } = await supabase.auth.linkIdentity({
     provider: "facebook",
-    options: { scopes: FB_SCOPES, redirectTo: back(), queryParams: { auth_type: "rerequest" } },
+    options: { scopes: signInScopes(), redirectTo: back(), queryParams: { auth_type: "rerequest" } },
   });
   if (error) {
     store(PENDING, null);
@@ -138,7 +146,7 @@ export function useFacebook(uid: string | null) {
   const [missing, setMissing] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
-    if (!uid) { setState(null); return; }
+    if (!uid || !FB_PAGE_POSTING) { setState(null); return; }
     setLoading(true);
     if (connecting) await connecting;
     if (lastConnect) {
