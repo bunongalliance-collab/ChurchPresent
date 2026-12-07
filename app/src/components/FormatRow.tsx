@@ -80,6 +80,10 @@ export default function FormatRow(p: FormatCardProps) {
       )}
       {p.onText && (
         <div className="fr-group fr-dots" role="group" aria-label="Text colour">
+          <span className="fr-glyph" aria-hidden="true" title="Text colour">
+            <span className="fr-glyph-a">A</span>
+            <span className="fr-glyph-bar" style={{ background: p.text ?? "var(--text)" }} />
+          </span>
           {dots.map((c) => (
             <button key={c} type="button" className="fr-dot" aria-pressed={sameHex(c, p.text)} aria-label={`Text colour ${c}`} title={`Text ${c}`}
               style={{ background: c }} onMouseDown={keepSelection} onClick={() => p.onText!(c)} />
@@ -92,6 +96,12 @@ export default function FormatRow(p: FormatCardProps) {
       )}
       {p.onHighlight && (
         <div className="fr-group fr-dots" role="group" aria-label="Highlight colour">
+          <span className="fr-glyph" aria-hidden="true" title="Highlight">
+            <svg viewBox="0 0 22 18" width="18" height="16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round">
+              <path d="M5 13l4-8 4 4-5 5H5z" /><path d="M11 5l4 4" />
+            </svg>
+            <span className="fr-glyph-bar" style={{ background: p.highlight ?? "transparent", border: p.highlight ? "none" : "1px dashed var(--line-strong)" }} />
+          </span>
           {highlightDots.map((c) => (
             <button key={c} type="button" className="fr-dot fr-dot-hl" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} title={`Highlight ${c}`}
               style={{ background: c }} onMouseDown={keepSelection} onClick={() => p.onHighlight!(c)} />

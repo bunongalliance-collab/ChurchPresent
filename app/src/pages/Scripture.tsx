@@ -969,9 +969,6 @@ export default function Scripture() {
 
 
 
-        {/* Desktop: one full-width row for the selected slide's text (hidden on phones) */}
-        {fmt && <FormatRow {...fmt} />}
-
         <div className="sc-body lv2-grid" ref={gridRef} onScroll={onGridScroll}>
           <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
             <section className="sc-col sc-slides" aria-label="Slides">
@@ -1034,6 +1031,14 @@ export default function Scripture() {
             {/* Edit the selected slide */}
             <section className="sc-col sc-edit" aria-label="Edit slide">
               <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
+                {selected?.kind === "passage" && (
+                  <label className="sc-head-version">
+                    <span>Bible version</span>
+                    <select value={selected.bible || defaultBible} onChange={(e) => update(selected.id, { bible: e.target.value })} aria-label="Bible version">
+                      {versions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    </select>
+                  </label>
+                )}
                 <button className="primary small step-save" onClick={() => void onSave()} disabled={busy}>Save Study</button>
                 {openSaved && (
                   <span className="sc-head-vis">
@@ -1045,16 +1050,7 @@ export default function Scripture() {
               {!selected && <p className="sc-empty">Pick a slide on the right to edit it, or add a new one.</p>}
               {selected?.kind === "passage" && (
                 <>
-                  <details className="sc-version">
-                    <summary>Bible version <span className="sc-version-now">{versions.find((b) => b.id === (selected.bible || defaultBible))?.name ?? ""}</span></summary>
-                    <div className="sc-radios" role="radiogroup" aria-label="Bible version">
-                      {versions.map((b) => (
-                        <label key={b.id} className="sc-radio">
-                          <input type="radio" name="bible" value={b.id} checked={(selected.bible || defaultBible) === b.id} onChange={() => update(selected.id, { bible: b.id })} />
-                          {b.name}
-                        </label>
-                      ))}
-                    </div>
+                  <div className="sc-version">
                     <button className="link small" onClick={() => setShowBibles((v) => !v)}>{showBibles ? "Close versions" : "Manage versions"}</button>
                   {showBibles && (
                     <div className="sc-box">
@@ -1073,11 +1069,10 @@ export default function Scripture() {
                       <button className="secondary small" onClick={addBible}>Add version</button>
                     </div>
                   )}
-                  </details>
+                  </div>
 
                   <div className="sc-field">
-                    <span className="sc-label">Passage</span>
-                    <div className="passage-pick" onKeyDown={(e) => { if (e.key === "Enter" && !busy && (e.target as HTMLElement).matches("input, select")) { e.preventDefault(); fetchPassage(); } }}>
+                    <div className="passage-pick sc-passage-row" onKeyDown={(e) => { if (e.key === "Enter" && !busy && (e.target as HTMLElement).matches("input, select")) { e.preventDefault(); fetchPassage(); } }}>
                       <select value={selected.book ?? ""} onChange={(e) => update(selected.id, { book: e.target.value })} aria-label="Book">
                         <option value="">Book…</option>
                         {bookOptions.map(([name, code]) => <option key={code} value={code}>{name}</option>)}
@@ -1088,7 +1083,9 @@ export default function Scripture() {
                       <input type="number" min={1} value={selected.chapter ?? ""} placeholder="Chapter" aria-label="Chapter" onChange={(e) => update(selected.id, { chapter: e.target.value })} />
                       <input type="number" min={1} value={selected.verseFrom ?? ""} placeholder="From" aria-label="First verse" onChange={(e) => update(selected.id, { verseFrom: e.target.value })} />
                       <input type="number" min={1} value={selected.verseTo ?? ""} placeholder="To" aria-label="Last verse" onChange={(e) => update(selected.id, { verseTo: e.target.value })} />
-                      <button className="fetch" onClick={fetchPassage} disabled={busy}>{busy ? "Fetching…" : "Fetch passage"}</button>
+                      <button className="fetch fetch-icon" onClick={fetchPassage} disabled={busy} aria-label={busy ? "Fetching passage" : "Fetch passage"} title={busy ? "Fetching…" : "Fetch passage"}>
+                        {busy ? "…" : <svg viewBox="0 0 22 18" width="18" height="16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 3v10M6.5 8.5 11 13l4.5-4.5M4 16h14" /></svg>}
+                      </button>
                     </div>
                   </div>
                 </>
@@ -1102,7 +1099,8 @@ export default function Scripture() {
               {selected && (
                 <>
                   <div className="sc-field">
-                    <label className="sc-label" htmlFor="sc-text">Text (one verse or line per row)</label>
+                    <label className="sr-only" htmlFor="sc-text">Text (one verse or line per row)</label>
+                    {fmt && <FormatRow {...fmt} />}
                     <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
                     {selected.kind === "passage" && selected.text.trim() && (
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>

@@ -434,9 +434,6 @@ export default function ReadingsV2() {
         </div>
       </header>
 
-      {/* Desktop: one full-width row for the reading's text (hidden on phones) */}
-      <FormatRow {...fmt} />
-
       <div className="lv2-grid" ref={gridRef} onScroll={onGridScroll}>
         {/* Find a reading */}
         <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
@@ -506,6 +503,7 @@ export default function ReadingsV2() {
 
           <div className="lv2-lyrics-field">
             <label className="lv2-field-label" htmlFor="rv2-content">Reading content <span className="lv2-sub">(blank line = new paragraph and new slide)</span></label>
+            <FormatRow {...fmt} />
             <VerseTextBox id="rv2-content" value={content} onChange={setContent} onSelect={(start, end) => setSel({ start, end })} numbers={false} />
           </div>
 
