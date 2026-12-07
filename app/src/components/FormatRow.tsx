@@ -98,6 +98,10 @@ export default function FormatRow(p: FormatCardProps) {
         </div>
       )}
 
+      {p.onReset && (
+        <button type="button" className="fr-btn fr-reset" title="Reset this slide" onClick={p.onReset}>Reset</button>
+      )}
+
       <button type="button" className="fr-btn fr-style" aria-expanded={menu} aria-haspopup="menu" aria-pressed={menu} onClick={() => setMenu((m) => !m)}>
         Style <span aria-hidden="true">▾</span>
       </button>
@@ -133,12 +137,9 @@ export default function FormatRow(p: FormatCardProps) {
           </div>
           {p.autoLabel && <p className="fr-hint">{p.autoLabel}</p>}
 
-          {(p.onClear || p.onReset) && <div className="fr-menu-sep" />}
+          {p.onClear && <div className="fr-menu-sep" />}
           {p.onClear && (
             <button type="button" className="fr-menu-item" onMouseDown={keepSelection} onClick={p.onClear}>Clear formatting of selection</button>
-          )}
-          {p.onReset && (
-            <button type="button" className="fr-menu-item fr-danger" onClick={p.onReset}>Reset this slide</button>
           )}
         </div>
       )}

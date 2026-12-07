@@ -4734,3 +4734,7 @@ html body .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px;
 html body .ct-app .sc.rl .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; }
 html body .fr-row button.fr-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent); }
 html body .fr-themes { gap: 4px; }
+/* Font size: A− and A+ sit close together; the Reset button is visible on the row */
+html body .fr-row .fr-size { gap: 2px; }
+html body .fr-row .fr-size-out { min-width: 22px; padding: 0; }
+html body .ct-app .sc.rl .fr-row button.fr-reset { padding: 0 10px; }
