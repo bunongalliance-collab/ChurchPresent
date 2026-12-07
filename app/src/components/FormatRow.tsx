@@ -13,6 +13,14 @@ const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowe
 
 // Eight built-in colours per group; the custom picker sits beside them (one control, no extra buttons)
 // Presets fill the space the row has (DOT_STEP is only a first guess before a dot is drawn).
+// Alignment icons on the desktop row (same drawings as the phone sheet)
+const ALIGN_ICON: Record<string, string> = {
+  left: "M3 5h14M3 9h9M3 13h14",
+  center: "M3 5h14M5.5 9h9M3 13h14",
+  right: "M3 5h14M8 9h9M3 13h14",
+  justify: "M3 5h14M3 9h14M3 13h14",
+};
+
 const DOT_STEP = 23;
 const MIN_DOTS = 4;
 const MAX_DOTS = 16;
@@ -98,6 +106,18 @@ export default function FormatRow(p: FormatCardProps) {
           <button type="button" className="fr-btn" aria-pressed={p.marks.u} aria-label="Underline selected text" title="Underline (Ctrl+U)" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("u")}><u>U</u></button>
         </div>
       )}
+      {p.align && (
+        <div className="fr-group fr-align" role="group" aria-label="Text alignment">
+          {p.align.options.map((o) => (
+            <button key={o.v} type="button" className="fr-btn fr-icon" aria-pressed={p.align!.value === o.v} aria-label={o.label} title={o.label}
+              onMouseDown={keepSelection} onClick={() => p.align!.onChange(o.v)}>
+              <svg viewBox="0 0 22 18" width="18" height="16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+                <path d={ALIGN_ICON[o.v] ?? o.path} />
+              </svg>
+            </button>
+          ))}
+        </div>
+      )}
       {p.lists && (
         <div className="fr-group" role="group" aria-label="Lists">
           <button type="button" className="fr-btn fr-icon" aria-pressed={p.lists.active === "ul"} aria-label="Bulleted list" title="Bulleted list" onMouseDown={keepSelection} onClick={() => p.lists!.onList("ul")}><ListGlyph kind="ul" /></button>
@@ -138,17 +158,6 @@ export default function FormatRow(p: FormatCardProps) {
               );
             })}
           </div>
-
-          {p.align && (
-            <>
-              <div className="fr-menu-label">Align</div>
-              <div className="fr-menu-aligns" role="group" aria-label="Text alignment">
-                {p.align.options.map((o) => (
-                  <button key={o.v} type="button" className="fr-btn" aria-pressed={p.align!.value === o.v} onClick={() => p.align!.onChange(o.v)}>{o.label}</button>
-                ))}
-              </div>
-            </>
-          )}
 
           <div className="fr-menu-row">
             <button type="button" className="fr-btn" onClick={() => p.onSize(null)} disabled={p.sizeAuto}>Auto size</button>
