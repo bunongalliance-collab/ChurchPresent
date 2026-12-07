@@ -56,7 +56,7 @@ function ListIcon({ kind }: { kind: ListKind }) {
   );
 }
 
-type Tab = "text" | "highlight" | "layout" | "more";
+type Tab = "text" | "highlight" | "more";
 
 const ALIGN_PATHS: Record<string, string> = {
   left: "M3 5h14M3 9h9M3 13h14",
@@ -95,7 +95,6 @@ export default function FormatCard(p: FormatCardProps) {
   const tabs: { id: Tab; label: string }[] = [
     ...(hasText ? [{ id: "text" as Tab, label: "Text" }] : []),
     ...(hasHighlight ? [{ id: "highlight" as Tab, label: "Highlight" }] : []),
-    { id: "layout", label: "Layout" },
     ...(hasMore ? [{ id: "more" as Tab, label: "More" }] : []),
   ];
   const [tab, setTab] = useState<Tab>("text");
@@ -125,9 +124,16 @@ export default function FormatCard(p: FormatCardProps) {
           </div>
         )}
         {p.marks && <span className="fc-sep" aria-hidden="true" />}
-        <button type="button" className="fc-btn fc-aa" aria-expanded={open !== null && open !== "more"} aria-controls="fc-sheet" onClick={() => toggleSheet(tabs[0].id)}>
-          Aa <span className="fc-chev" aria-hidden="true">▲</span>
-        </button>
+        {hasText && (
+          <button type="button" className="fc-btn fc-txt" aria-label="Text colour" aria-expanded={open === "text"} aria-controls="fc-sheet"
+            style={{ borderBottom: `3px solid ${p.text ?? "currentColor"}` }}
+            onClick={() => (open === "text" ? setOpen(null) : show("text"))}>A</button>
+        )}
+        {hasHighlight && (
+          <button type="button" className="fc-btn fc-hl" aria-label="Highlight colour" aria-expanded={open === "highlight"} aria-controls="fc-sheet"
+            style={p.highlight ? { background: p.highlight, color: contrastText(p.highlight) } : undefined}
+            onClick={() => (open === "highlight" ? setOpen(null) : show("highlight"))}>A</button>
+        )}
         {p.lists && (
           <>
             <span className="fc-sep" aria-hidden="true" />
@@ -188,7 +194,7 @@ export default function FormatCard(p: FormatCardProps) {
           </div>
         )}
 
-        {tab === "layout" && (
+        {tab === "more" && (
           <div className="fc-pane" role="tabpanel" id="fc-p-layout">
             <div className="fc-label">Size</div>
             <div className="fc-slider">
@@ -228,7 +234,6 @@ export default function FormatCard(p: FormatCardProps) {
                     return (
                       <button key={t.name} type="button" className="fc-chip" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
                         <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
-                        <span>{t.name}</span>
                       </button>
                     );
                   })}

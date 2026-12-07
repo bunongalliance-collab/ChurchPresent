@@ -4556,11 +4556,11 @@ html body .fc-spacer, html body .fc-bar { display: none; }
   html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; }
   html body .sc-format-dock.cmp, html body .rv2-dock .sc-format-dock, html body .lf-quick { display: none !important; }
 }
-html body .fc-bar { align-items: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-html body .fc-group { display: flex; gap: 4px; }
+html body .fc-bar { align-items: center; gap: 3px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+html body .fc-group { display: flex; gap: 3px; }
 html body .fc-sep { width: 1px; align-self: stretch; margin: 6px 0; background: var(--line); }
 html body button.fc-btn {
-  min-width: 44px; min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px;
+  position: relative; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel); color: var(--text); font: inherit; font-size: 16px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s, border-color .15s, color .15s;
 }
@@ -4570,7 +4570,11 @@ html body button.fc-btn[aria-pressed="true"] { background: var(--accent); border
 html body button.fc-btn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 html body button.fc-aa { flex: 1 1 0; min-width: 44px; padding: 0 2px; gap: 4px; font-weight: 700; font-size: 15px; }
 html body .fc-chev { font-size: 10px; opacity: .7; }
-html body button.fc-more { width: 44px; }
+html body button.fc-more { width: 40px; }
+/* The bar buttons look 40 px; the tap area is 44 px */
+html body button.fc-btn::after { content: ""; position: absolute; inset: -2px; }
+html body button.fc-txt, html body button.fc-hl { font-weight: 700; font-size: 16px; }
+html body button.fc-hl { border-radius: 8px; }
 
 html body .fc-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .25); }
 html body .fc-sheet {
@@ -4845,3 +4849,7 @@ html body button.fc-chip::after { content: ""; position: absolute; inset: -6px -
 html body button.fc-chip .fc-dot { width: 22px; height: 22px; font-size: 9px; border-radius: 50%; }
 html body button.fc-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 700; }
 html body button.fc-chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Theme chips show the colour only (no name), so each one is a round swatch */
+html body button.fc-chip { width: 32px; height: 32px; padding: 0; border-radius: 50%; justify-content: center; gap: 0; }
+html body button.fc-chip .fc-dot { width: 28px; height: 28px; font-size: 10px; }
+html body button.fc-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
