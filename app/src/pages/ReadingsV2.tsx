@@ -26,12 +26,12 @@ import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
 // Readings: non-song passages (Scripture readings, responsive readings, prayers, declarations...).
 // Signed in: stored in Supabase (readings, reading_categories). Otherwise: this browser only.
 
-export interface ReadingLook { font: string; perSlide: number; customSize: number; bg: string; fg: string }
+export interface ReadingLook { font: string; perSlide: number; customSize: number; bg: string; fg: string; align?: "left" | "center" | "right" | "justify" }
 export interface Reading { id: string; number: string; title: string; subtitle: string; categoryId: string | null; content: string; look: Partial<ReadingLook>; owner?: string; church?: string }
 export interface Category { id: string; name: string; sort: number }
 
 const SEED_CATEGORIES = ["Scripture", "Responsive Reading", "Prayer", "Declaration", "Church Orders", "Special Occasions", "Other"];
-const DEFAULT_LOOK: ReadingLook = { font: "Arial", perSlide: 4, customSize: 0, bg: "#213648", fg: "#f5f2ea" };
+const DEFAULT_LOOK: ReadingLook = { font: "Arial", perSlide: 4, customSize: 0, bg: "#213648", fg: "#f5f2ea", align: "left" };
 const PROJECTOR_KEY = "lyricsDeck";
 const LOCAL_READINGS = "readingsLocal";
 const LOCAL_CATEGORIES = "readingCategoriesLocal";
@@ -336,7 +336,7 @@ export default function ReadingsV2() {
   function buildDeck(): ProjDeck {
     return {
       font: look.font, size, bg: look.bg, fg: look.fg, showLabels: false,
-      slides: slides.map((s) => ({ rows: s.rows, pad: SLIDE_PAD, top: true, segs: segsOf(s.rows).map((line) => line.map((seg) => ({ text: seg.text, f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null }))), size } as ProjSlide)),
+      slides: slides.map((s) => ({ rows: s.rows, pad: SLIDE_PAD, top: true, align: look.align ?? "left", segs: segsOf(s.rows).map((line) => line.map((seg) => ({ text: seg.text, f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null }))), size } as ProjSlide)),
     };
   }
   function present() {
@@ -355,7 +355,7 @@ export default function ReadingsV2() {
   const [justAdded, setJustAdded] = useState(false);
   function addToPresentation() {
     if (!slides.length) { say("Type or paste the reading first.", true); return; }
-    const item = { kind: "reading", id: uid(), title: title.trim() || "Reading", categoryName: categoryId ? catName(categoryId) : "Other", font: look.font, bg: look.bg, fg: look.fg, size, slides: slides.map((s) => ({ rows: s.rows, size: s.size })) };
+    const item = { kind: "reading", id: uid(), title: title.trim() || "Reading", categoryName: categoryId ? catName(categoryId) : "Other", font: look.font, bg: look.bg, fg: look.fg, size, slides: slides.map((s) => ({ rows: s.rows, size: s.size, align: look.align ?? "left" })) };
     // Every added reading waits for the Builder (before, a second reading replaced the first)
     queueReading(item);
     recordAdded({ id: item.id, kind: "reading", label: item.title });
@@ -412,6 +412,7 @@ export default function ReadingsV2() {
     onClear: clearFormat,
     lists: { active: activeListAt(content, sel.start, sel.end), onList: applyList },
     onReset: () => setContent(stripMarkers(content)),
+    align: { value: look.align ?? "left", options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as ReadingLook["align"] }) },
   };
   const slideshowExtra = addedList.slice().reverse().map((a) => ({ id: a.id, label: a.title, kind: "reading" as const }));
 
@@ -525,7 +526,7 @@ export default function ReadingsV2() {
             <>
               <div className="lv2-stage" style={{ background: look.bg, color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: 0, alignItems: "flex-start" }}>
                 <span className="lv2-stage-num">{cur + 1}</span>
-                <div className="lv2-stage-text" style={{ fontSize: `${(size / 960) * 100}cqw`, padding: SLIDE_PAD }}><RowText rows={slides[cur].rows} /></div>
+                <div className="lv2-stage-text" style={{ fontSize: `${(size / 960) * 100}cqw`, padding: SLIDE_PAD, textAlign: look.align ?? "left" }}><RowText rows={slides[cur].rows} /></div>
               </div>
               <div className="lv2-preview-actions">
                 <button className="primary small" onClick={present} disabled={!slides.length}>Present</button>
@@ -540,7 +541,7 @@ export default function ReadingsV2() {
                 {slides.map((s, i) => (
                   <button key={i} type="button" role="listitem" className={`lv2-thumb${cur === i ? " current" : ""}`} style={{ background: look.bg, color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: 0, alignItems: "flex-start" }} onClick={() => setIndex(i)} aria-label={`Slide ${i + 1}`} aria-current={cur === i ? "true" : undefined}>
                     <span className="lv2-thumb-num">{i + 1}</span>
-                    <span className="lv2-thumb-text" style={{ fontSize: `${(s.size / 960) * 100}cqw`, padding: SLIDE_PAD, width: "100%", lineHeight: 1.3 }}><RowText rows={s.rows} /></span>
+                    <span className="lv2-thumb-text" style={{ fontSize: `${(s.size / 960) * 100}cqw`, padding: SLIDE_PAD, width: "100%", lineHeight: 1.3, textAlign: look.align ?? "left" }}><RowText rows={s.rows} /></span>
                   </button>
                 ))}
               </div>
