@@ -503,7 +503,7 @@ export default function ReadingsV2() {
           {selected && !owned && <p className="lv2-status">This reading belongs to someone else. Saving makes your own copy.</p>}
 
           <div className="lv2-lyrics-field">
-            <label className="lv2-field-label" htmlFor="rv2-content">Reading content <span className="lv2-sub">(blank line = new paragraph and new slide)</span></label>
+            <label className="lv2-field-label" htmlFor="rv2-content">Reading content</label>
             <FormatRow {...fmt} />
             <VerseTextBox id="rv2-content" value={content} onChange={setContent} onSelect={(start, end) => setSel({ start, end })} numbers={false} />
           </div>

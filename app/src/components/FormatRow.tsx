@@ -148,7 +148,7 @@ export default function FormatRow(p: FormatCardProps) {
         <div className="fr-menu" role="menu" aria-label="More formatting">
           <div className="fr-menu-label">Theme</div>
           <div className="fr-menu-themes">
-            {p.themes.slice(0, 10).map((t) => {
+            {p.themes.map((t) => {
               const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
               return (
                 <button key={t.name} type="button" className="fr-theme" aria-pressed={on} aria-label={t.name} title={t.name} onClick={() => p.onTheme(t)}>

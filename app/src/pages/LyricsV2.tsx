@@ -34,6 +34,12 @@ const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [
   { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
   { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
   { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
+  { name: "Ocean", bg: "#0c4a6e", fg: "#bae6fd" },
+  { name: "Plum", bg: "#3b0764", fg: "#f5d0fe" },
+  { name: "Gold", bg: "#422006", fg: "#fde68a" },
+  { name: "Slate", bg: "#1e293b", fg: "#e2e8f0" },
+  { name: "Ivory", bg: "#fffbeb", fg: "#451a03" },
+  { name: "Mint", bg: "#ecfdf5", fg: "#065f46" },
 ];
 
 // Lyric V2: the Lyrics page in the find | edit | check layout.
