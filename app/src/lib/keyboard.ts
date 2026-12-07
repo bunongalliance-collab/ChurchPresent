@@ -19,7 +19,7 @@ export function trackKeyboard(): () => void {
     root.style.setProperty("--kb-offset", open ? `${offset}px` : "0px");
     root.classList.toggle("kb-open", open);
     // Keep the line being typed above the bar
-    if (open && isEditor()) (document.activeElement as HTMLElement).scrollIntoView({ block: "nearest" });
+    if (open && isEditor()) (document.activeElement as HTMLElement).scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   apply();

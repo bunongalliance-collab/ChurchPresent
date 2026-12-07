@@ -510,7 +510,7 @@ export default function ReadingsV2() {
 
             {slides.some((x) => x.tooWide.length > 0) && <p className="sc-warn" role="alert">A word is too wide for the slide at this size. Reduce the font size.</p>}
 
-                <FormatCard {...fmt} />
+                <FormatCard {...fmt} onPresent={present} presentDisabled={!slides.length} />
         </section>
         </div>
 

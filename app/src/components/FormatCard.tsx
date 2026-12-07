@@ -34,6 +34,8 @@ export type FormatCardProps = {
   onClear?: () => void;
   onReset?: () => void;
   lists?: { active: ListKind | null; onList: (k: ListKind) => void };  // bulleted and numbered list buttons
+  onPresent?: () => void;              // phones: a floating Present button above the bar, within thumb reach
+  presentDisabled?: boolean;
 };
 
 // Bullet or number icon for the list buttons
@@ -133,6 +135,14 @@ export default function FormatCard(p: FormatCardProps) {
         {hasMore && (
           <button type="button" className="fc-btn fc-more" aria-label="More options" aria-expanded={open === "more"} aria-controls="fc-sheet" onClick={() => toggleSheet("more")}>⋯</button>
         )}
+      </div>, document.body)}
+
+      {/* Floating keys above the bar: Present when the keyboard is closed, Done when it is open (CSS picks one) */}
+      {createPortal(<div className="fc-float">
+        {p.onPresent && (
+          <button type="button" className="fc-float-present" disabled={p.presentDisabled} onClick={p.onPresent}>Present</button>
+        )}
+        <button type="button" className="fc-float-done" aria-label="Done, hide the keyboard" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>Done</button>
       </div>, document.body)}
 
       {/* The sheet and its scrim sit on the page itself, so they stay at the bottom of the screen */}

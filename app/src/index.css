@@ -4789,3 +4789,49 @@ html body .tn-top .lv2-steps { max-width: 100%; }
   html body .ct-app .sc.rl .lv2-show.lv2-show-inline { height: auto !important; flex-wrap: wrap !important; border-radius: 14px; row-gap: 6px; }
   html body .ct-app .sc.rl .lv2-show.lv2-show-inline .lv2-top-actions-desk { margin-left: 0; flex-wrap: wrap; max-width: 100%; }
 }
+
+/* ---- Phone usability (under 768 px): touch size, focus, press feedback, floating Present and Done. Desktop is untouched. ---- */
+/* Touch: text fields and dropdowns at least 44 px tall, so they are easy to hit */
+@media (max-width: 767px) {
+  html body .ct-app select { min-height: 44px !important; height: 44px !important; }
+  html body input[type="text"], html body input[type="search"], html body input[type="number"], html body input:not([type]) { min-height: 44px !important; }
+}
+/* Focus: a clear ring for keyboard and touch, in the app's own focus colour (indigo in light and dark) */
+@media (max-width: 767px) {
+  html body button:focus-visible, html body [role="tab"]:focus-visible, html body select:focus-visible,
+  html body input:focus-visible, html body a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+}
+/* Press feedback: buttons ease down to 95% while pressed; off for people who ask for reduced motion */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html body button:not(:disabled) { transition: transform 0.12s ease; }
+  html body button:not(:disabled):active { transform: scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body button:active { transform: none !important; }
+}
+
+/* Floating keys above the phone format bar: Present (keyboard closed) and Done (keyboard open) */
+html body .fc-float { display: none; }
+@media (max-width: 720px) {
+  html body .fc-float {
+    display: flex; justify-content: flex-end; gap: 8px; position: fixed; right: 12px; z-index: 31; pointer-events: none;
+    bottom: calc(var(--kb-offset, 0px) + 68px + env(safe-area-inset-bottom));
+  }
+  html body .fc-float button { pointer-events: auto; min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 22px; font: 600 15px/1 var(--font-ui); cursor: pointer; box-shadow: 0 4px 12px rgb(0 0 0 / 0.18); }
+  html body .fc-float-present { background: var(--accent); color: var(--on-accent); border: 0; }
+  html body .fc-float-present:disabled { opacity: 0.5; box-shadow: none; }
+  html body .fc-float-done { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  html.kb-open body .fc-float-present { display: none; }
+  html:not(.kb-open) body .fc-float-done { display: none; }
+}
+/* Phone touch size for the remaining small controls: carousel step tabs, navbar icons, small buttons, passage and reading pickers, sheet tabs */
+@media (max-width: 767px) {
+  html body .lv2-steps button, html body .fc-seg button, html body .sc-pick, html body .lv2-lib-toggle,
+  html body button.secondary.small, html body button.lv2-new { min-height: 44px !important; }
+  html body .tn-icon { min-width: 44px !important; min-height: 44px !important; }
+  html body .lv2-steps button { min-width: 44px; }
+}
+@media (max-width: 767px) {
+  html body .ct-app .lv2-steps button { flex: 1 1 0; min-width: 0 !important; min-height: 44px !important; }
+  html body .ct-app button.secondary.lv2-new, html body .ct-app .lv2-new { min-height: 44px !important; }
+}

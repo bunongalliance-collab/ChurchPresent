@@ -1128,7 +1128,7 @@ export default function Scripture() {
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
                     )}
                   </div>
-                  {fmt && <FormatCard {...fmt} />}
+                  {fmt && <FormatCard {...fmt} onPresent={present} presentDisabled={!output.slides.length} />}
                 </>
               )}
             </section>
