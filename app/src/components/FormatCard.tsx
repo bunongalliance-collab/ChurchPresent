@@ -170,7 +170,7 @@ export default function FormatCard(p: FormatCardProps) {
               {p.themes.map((t) => {
                 const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
                 return (
-                  <button key={t.name} type="button" className="fc-theme" aria-pressed={on} aria-label={t.name} onClick={() => p.onTheme(t)}>
+                  <button key={t.name} type="button" className="fc-theme" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
                     <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
                     <span>{t.name}</span>
                   </button>
@@ -211,7 +211,7 @@ export default function FormatCard(p: FormatCardProps) {
             </div>
             <div className="fc-sizebar">
               <output className="fc-size-out">{sizeText}</output>
-              <button type="button" className="fc-auto" disabled={p.sizeAuto} onClick={() => p.onSize(null)}>Auto</button>
+              <button type="button" className="fc-auto" disabled={p.sizeAuto} onClick={() => { p.onSize(null); setOpen(null); }}>Auto</button>
             </div>
             {p.autoLabel && <p className="fc-hint">{p.autoLabel}</p>}
             {p.align && (
@@ -219,7 +219,7 @@ export default function FormatCard(p: FormatCardProps) {
                 <div className="fc-label">Align</div>
                 <div className="fc-aligns" role="group" aria-label="Text alignment">
                   {p.align.options.map((o) => (
-                    <button key={o.v} type="button" className="fc-align" aria-pressed={p.align!.value === o.v} aria-label={o.label} onClick={() => p.align!.onChange(o.v)}>
+                    <button key={o.v} type="button" className="fc-align" aria-pressed={p.align!.value === o.v} aria-label={o.label} onClick={() => { p.align!.onChange(o.v); setOpen(null); }}>
                       <Icon path={ALIGN_PATHS[o.v] ?? o.path} />
                       <span>{o.label}</span>
                     </button>
@@ -235,12 +235,12 @@ export default function FormatCard(p: FormatCardProps) {
             <div className="fc-list">
               {p.verse && (
                 <>
-                  <button type="button" className="fc-row" aria-pressed={p.verse.normal} onMouseDown={keepSelection} onClick={() => p.verse!.onVerse("n")}>Normal text (not a verse number)</button>
-                  <button type="button" className="fc-row" aria-pressed={p.verse.verse} onMouseDown={keepSelection} onClick={() => p.verse!.onVerse("v")}>Verse number style</button>
+                  <button type="button" className="fc-row" aria-pressed={p.verse.normal} onMouseDown={keepSelection} onClick={() => { p.verse!.onVerse("n"); setOpen(null); }}>Normal text (not a verse number)</button>
+                  <button type="button" className="fc-row" aria-pressed={p.verse.verse} onMouseDown={keepSelection} onClick={() => { p.verse!.onVerse("v"); setOpen(null); }}>Verse number style</button>
                 </>
               )}
-              {p.onClear && <button type="button" className="fc-row" onMouseDown={keepSelection} onClick={p.onClear}>Clear formatting of selection</button>}
-              {p.onReset && <button type="button" className="fc-row fc-danger" onClick={p.onReset}>Reset this slide</button>}
+              {p.onClear && <button type="button" className="fc-row" onMouseDown={keepSelection} onClick={() => { p.onClear!(); setOpen(null); }}>Clear formatting of selection</button>}
+              {p.onReset && <button type="button" className="fc-row fc-danger" onClick={() => { p.onReset!(); setOpen(null); }}>Reset this slide</button>}
             </div>
           </div>
         )}
