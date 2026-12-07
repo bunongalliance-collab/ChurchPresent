@@ -21,7 +21,8 @@ import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible
 import { addForSlides, claimForSlides, passCode, readForSlides, releaseForSlides, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { savedBook } from "../bible/data";
 import FacebookPost, { FbMark } from "../components/FacebookPost";
-import FormatCard from "../components/FormatCard";
+import FormatCard, { type FormatCardProps } from "../components/FormatCard";
+import FormatRow from "../components/FormatRow";
 import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { verseMessage } from "../lib/facebook";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
@@ -881,6 +882,30 @@ export default function Scripture() {
   const { gridRef, step, goStep, onGridScroll } = useCarousel();
   const stepPill = <StepPill labels={["Slides", "Words", "Preview", "Show"]} step={step} onGo={goStep} />;
 
+  // The format controls for the selected slide. The desktop row and the phone card both take these props.
+  const fmt: FormatCardProps | null = selected ? {
+    label: "Format slide",
+    themes: SCRIPTURE_THEMES,
+    theme: { bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" },
+    onTheme: (t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } }),
+    textColours: TEXT_COLOR_OPTIONS.slice(0, 10),
+    text: activeNow().c ?? null,
+    onText: (hex) => applyColorHex(hex, "text"),
+    highlights: HIGHLIGHT_OPTIONS.slice(0, 10),
+    highlight: activeNow().h ?? null,
+    onHighlight: (hex) => applyColorHex(hex, "highlight"),
+    size: selected.fmt?.size ?? output.size,
+    sizeAuto: !selected.fmt?.size,
+    autoLabel: `Automatic size: ${output.size} pt`,
+    onSize: (n) => update(selected.id, { fmt: { ...selected.fmt, size: n ?? undefined } }),
+    marks: { b: !!activeNow().b, i: !!activeNow().i, u: !!activeNow().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") },
+    verse: { normal: !!activeNow().n, verse: !!activeNow().v, onVerse: (m) => applyVerseMode(m) },
+    align: { value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) },
+    onClear: clearMarkers,
+    onReset: () => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) }),
+    lists: { active: activeListAt(selected.text, sel.start, sel.end), onList: applyList },
+  } : null;
+
   return (
     <>
       <NavBar center={stepPill} />
@@ -1075,86 +1100,13 @@ export default function Scripture() {
                 <>
                   <div className="sc-field">
                     <label className="sc-label" htmlFor="sc-text">Text (one verse or line per row)</label>
+                    {fmt && <FormatRow {...fmt} />}
                     <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
                     {selected.kind === "passage" && selected.text.trim() && (
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
                     )}
                   </div>
-                  <FormatCard
-                    label="Format slide"
-                    themes={SCRIPTURE_THEMES}
-                    theme={{ bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" }}
-                    onTheme={(t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } })}
-                    textColours={TEXT_COLOR_OPTIONS.slice(0, 10)}
-                    text={activeNow().c ?? null}
-                    onText={(hex) => applyColorHex(hex, "text")}
-                    highlights={HIGHLIGHT_OPTIONS.slice(0, 10)}
-                    highlight={activeNow().h ?? null}
-                    onHighlight={(hex) => applyColorHex(hex, "highlight")}
-                    size={selected.fmt?.size ?? output.size}
-                    sizeAuto={!selected.fmt?.size}
-                    autoLabel={`Automatic size: ${output.size} pt`}
-                    onSize={(n) => update(selected.id, { fmt: { ...selected.fmt, size: n ?? undefined } })}
-                    marks={{ b: !!activeNow().b, i: !!activeNow().i, u: !!activeNow().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") }}
-                    verse={{ normal: !!activeNow().n, verse: !!activeNow().v, onVerse: (m) => applyVerseMode(m) }}
-                    align={{ value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) }}
-                    onClear={clearMarkers}
-                    onReset={() => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) })}
-                    lists={{ active: activeListAt(selected.text, sel.start, sel.end), onList: applyList }}
-                  />
-                  <div className="sc-format-dock cmp">
-                  <div className="sc-field">
-                    <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
-                    <div className="fmt-toolbar">
-                      <button className={`tool${activeNow().b? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!activeNow().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
-                      <button className={`tool${activeNow().i? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!activeNow().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
-                      <button className={`tool${activeNow().u? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!activeNow().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
-                      <button className={`tool${activeNow().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!activeNow().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
-                      <button className={`tool${activeNow().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!activeNow().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
-                      <button className={`tool${activeListAt(selected.text, sel.start, sel.end) === "ul" ? " on" : ""}`} onClick={() => applyList("ul")} aria-pressed={activeListAt(selected.text, sel.start, sel.end) === "ul"} aria-label="Bulleted list" title="Bulleted list">• List</button>
-                      <button className={`tool${activeListAt(selected.text, sel.start, sel.end) === "ol" ? " on" : ""}`} onClick={() => applyList("ol")} aria-pressed={activeListAt(selected.text, sel.start, sel.end) === "ol"} aria-label="Numbered list" title="Numbered list">1. List</button>
-                      <button className="tool" onClick={clearMarkers} aria-label="Clear formatting of the selected text">Clear</button>
-                      <span className="fmt-align" role="group" aria-label="Text alignment">
-                        {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
-                          <button key={v} type="button" className={`tool${look.align === v ? " on" : ""}`} aria-pressed={look.align === v} title={title} aria-label={title} onClick={() => setLook({ ...look, align: v })}>{label}</button>
-                        ))}
-                      </span>
-                      <button className="tool" onClick={() => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) })} title="Remove all formatting from this slide">Reset</button>
-                    </div>
-                    </div></div>
-                    <div className="rv2-line"><span className="lv2-field-label">Text colour</span><div className="rv2-row">
-                    <div className="fmt-swatches" aria-label="Ready-made text colours">
-                      {TEXT_COLOR_OPTIONS.slice(0, 10).map((c) => (
-                        <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColorHex(c, "text")}>A</button>
-                      ))}
-                    </div>
-</div></div>
-                    <div className="rv2-line"><span className="lv2-field-label">Highlight</span><div className="rv2-row">
-                    <div className="fmt-swatches" aria-label="Ready-made highlight colours">
-                      {HIGHLIGHT_OPTIONS.slice(0, 10).map((c) => (
-                        <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColorHex(c, "highlight")}>A</button>
-                      ))}
-                    </div>
-</div></div>
-                    <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
-                    <div className="fmt-size rl-qsize">
-                      <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: Math.max(20, (selected.fmt?.size ?? output.size) - 2) } })}>A−</button>
-                      <input type="range" min={20} max={200} step={1} value={selected.fmt?.size ?? output.size} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, size: parseInt(e.target.value, 10) } })} aria-label="Font size for this slide" />
-                      <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: Math.min(200, (selected.fmt?.size ?? output.size) + 2) } })}>A+</button>
-                      <output>{selected.fmt?.size ? `${selected.fmt.size} pt` : `Auto (${output.size} pt)`}</output>
-                      <button className="tool" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: undefined } })} disabled={!selected.fmt?.size}>Auto</button>
-                    </div>
-                    
-                    <span className="lv2-field-label lv2-inline-label">Theme</span>
-                    <div className="fmt-presets" role="group" aria-label="Recommended colours for this slide">
-                      {SCRIPTURE_THEMES.slice(0, 10).map((p) => (
-                        <button key={p.name} type="button" className={`sc-preset${selected.fmt?.bg === p.bg && selected.fmt?.color === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
-                          style={{ background: p.bg, color: p.fg }} onClick={() => update(selected.id, { fmt: { ...selected.fmt, bg: p.bg, color: p.fg, numColor: p.num } })}>Aa</button>
-                      ))}
-                    </div>
-                    </div></div>
-                  </div>
-                  </div>
+                  {fmt && <FormatCard {...fmt} />}
                 </>
               )}
             </section>

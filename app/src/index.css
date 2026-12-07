@@ -4623,3 +4623,36 @@ html body .fc-slider .fc-btn { min-width: 44px; }
 .vtb-edit > div[data-list] { position: relative; padding-left: 1.7em; }
 .vtb-edit > div[data-list="ul"]::before { content: "•"; position: absolute; left: 0.35em; }
 .vtb-edit > div[data-list="ol"]::before { content: attr(data-num) "."; position: absolute; left: 0; width: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Desktop format row (components/FormatRow.tsx): the common controls in one sticky row above the text box */
+html body .fr-row { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+html body .fr-group { display: flex; align-items: center; gap: 4px; }
+html body .fr-group + .fr-group { padding-left: 10px; border-left: 1px solid var(--line); }
+html body .fr-dots { gap: 6px; }
+html body .fr-size { gap: 6px; }
+html body .fr-size-out { min-width: 84px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body button.fr-btn { height: 32px; min-width: 32px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+html body button.fr-btn:hover { background: var(--sunken); }
+html body button.fr-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+html body button.fr-btn:disabled { opacity: 0.45; cursor: default; }
+html body button.fr-dot { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line-strong); cursor: pointer; }
+html body button.fr-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+html body .fr-style { margin-left: auto; }
+html body button.fr-btn:focus-visible, html body button.fr-dot:focus-visible, html body button.fr-menu-item:focus-visible, html body button.fr-theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html body .fr-menu { position: absolute; right: 8px; top: calc(100% + 6px); width: 380px; max-height: 70vh; overflow: auto; display: grid; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgb(var(--text-rgb) / 0.18); z-index: 7; }
+html body .fr-menu-label { margin-top: 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+html body .fr-menu-swatches, html body .fr-menu-aligns, html body .fr-menu-row { display: flex; flex-wrap: wrap; gap: 6px; }
+html body button.fr-dot-bg { width: 30px; height: 30px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+html body .fr-menu-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html body button.fr-theme { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+html body button.fr-theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+html body .fr-theme-dot { display: flex; align-items: center; justify-content: center; height: 34px; border-radius: 6px; border: 1px solid var(--line); font-size: 15px; }
+html body .fr-hint { margin: 0; font-size: 12px; color: var(--muted); }
+html body .fr-menu-sep { height: 1px; margin: 4px 0; background: var(--line); }
+html body button.fr-menu-item { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+html body button.fr-menu-item:hover { background: var(--sunken); }
+html body button.fr-menu-item.fr-danger { color: var(--accent); }
+@media (max-width: 720px) {
+  html body .fr-row { display: none; }
+}
+html body button.fr-theme > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

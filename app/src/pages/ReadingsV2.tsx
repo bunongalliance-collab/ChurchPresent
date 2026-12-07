@@ -12,7 +12,8 @@ import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
 import { READING_BOX_H, RECOMMENDED_PT, SCRIPTURE_BOX_W, SLIDE_PAD, browserMeasure, layoutPassage, passageAutoSize } from "../lib/slides";
 import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, setVerseMode, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
-import FormatCard from "../components/FormatCard";
+import FormatCard, { type FormatCardProps } from "../components/FormatCard";
+import FormatRow from "../components/FormatRow";
 import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
@@ -389,6 +390,29 @@ export default function ReadingsV2() {
   // Phones: the three steps and the slideshow swipe as a carousel (see components/StepPill.tsx and index.css, "Lyric carousel")
   const { gridRef, step, goStep, onGridScroll } = useCarousel();
   const stepPill = <StepPill labels={["Reading", "Words", "Slides", "Show"]} step={step} onGo={goStep} />;
+
+  // The format controls for the reading. The desktop row and the phone card both take these props.
+  const fmt: FormatCardProps = {
+    label: "Format reading",
+    themes: READING_THEMES.slice(0, 10),
+    theme: { bg: look.bg, fg: look.fg },
+    onTheme: (t) => setLook({ ...look, bg: t.bg, fg: t.fg }),
+    textColours: TEXT_COLOR_OPTIONS.slice(0, 10),
+    text: active().c ?? null,
+    onText: (hex) => applyColor(hex, "text"),
+    highlights: HIGHLIGHT_OPTIONS.slice(0, 10),
+    highlight: active().h ?? null,
+    onHighlight: (hex) => applyColor(hex, "highlight"),
+    size: look.customSize || size || 60,
+    sizeAuto: !look.customSize,
+    autoLabel: size ? `Automatic size: ${size} pt` : undefined,
+    onSize: (n) => setLook({ ...look, customSize: n ?? 0 }),
+    marks: { b: !!active().b, i: !!active().i, u: !!active().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") },
+    verse: { normal: !!active().n, verse: !!active().v, onVerse: (m) => applyVerseMode(m) },
+    onClear: clearFormat,
+    lists: { active: activeListAt(content, sel.start, sel.end), onList: applyList },
+    onReset: () => setContent(stripMarkers(content)),
+  };
   const slideshowExtra = addedList.slice().reverse().map((a) => ({ id: a.id, label: a.title, kind: "reading" as const }));
 
   return (
@@ -480,86 +504,14 @@ export default function ReadingsV2() {
 
           <div className="lv2-lyrics-field">
             <label className="lv2-field-label" htmlFor="rv2-content">Reading content <span className="lv2-sub">(blank line = new paragraph and new slide)</span></label>
+            <FormatRow {...fmt} />
             <VerseTextBox id="rv2-content" value={content} onChange={setContent} onSelect={(start, end) => setSel({ start, end })} numbers={false} />
           </div>
 
 
             {slides.some((x) => x.tooWide.length > 0) && <p className="sc-warn" role="alert">A word is too wide for the slide at this size. Reduce the font size.</p>}
 
-                <FormatCard
-                  label="Format reading"
-                  themes={READING_THEMES.slice(0, 10)}
-                  theme={{ bg: look.bg, fg: look.fg }}
-                  onTheme={(t) => setLook({ ...look, bg: t.bg, fg: t.fg })}
-                  textColours={TEXT_COLOR_OPTIONS.slice(0, 10)}
-                  text={active().c ?? null}
-                  onText={(hex) => applyColor(hex, "text")}
-                  highlights={HIGHLIGHT_OPTIONS.slice(0, 10)}
-                  highlight={active().h ?? null}
-                  onHighlight={(hex) => applyColor(hex, "highlight")}
-                  size={look.customSize || size || 60}
-                  sizeAuto={!look.customSize}
-                  autoLabel={size ? `Automatic size: ${size} pt` : undefined}
-                  onSize={(n) => setLook({ ...look, customSize: n ?? 0 })}
-                  marks={{ b: !!active().b, i: !!active().i, u: !!active().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") }}
-                  verse={{ normal: !!active().n, verse: !!active().v, onVerse: (m) => applyVerseMode(m) }}
-                  onClear={clearFormat}
-                  lists={{ active: activeListAt(content, sel.start, sel.end), onList: applyList }}
-                  onReset={() => setContent(stripMarkers(content))}
-                />
-                <div className="sc-format-dock cmp">
-                <div className="sc-field">
-                  <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
-                  <div className="fmt-toolbar">
-                    <button className={`tool${active().b ? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!active().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
-                    <button className={`tool${active().i ? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!active().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
-                    <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
-                    <button className={`tool${active().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!active().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
-                    <button className={`tool${active().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!active().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
-                    <button className={`tool${activeListAt(content, sel.start, sel.end) === "ul" ? " on" : ""}`} onClick={() => applyList("ul")} aria-pressed={activeListAt(content, sel.start, sel.end) === "ul"} aria-label="Bulleted list" title="Bulleted list">• List</button>
-                    <button className={`tool${activeListAt(content, sel.start, sel.end) === "ol" ? " on" : ""}`} onClick={() => applyList("ol")} aria-pressed={activeListAt(content, sel.start, sel.end) === "ol"} aria-label="Numbered list" title="Numbered list">1. List</button>
-                    <button className="tool" onClick={clearFormat} aria-label="Clear formatting of the selected text">Clear</button>
-                    <span className="fmt-align" role="group" aria-label="Text alignment">
-                      {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
-                        <button key={v} type="button" className="tool" disabled aria-label={`${title} (not available for readings yet)`} title={`${title} (not available for readings yet)`}>{label}</button>
-                      ))}
-                    </span>
-                    <button className="tool" onClick={() => setContent(stripMarkers(content))} title="Remove all formatting from this reading">Reset</button>
-                  </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Text colour</span><div className="rv2-row">
-                  <div className="fmt-swatches" aria-label="Ready-made text colours">
-                    {TEXT_COLOR_OPTIONS.slice(0, 10).map((c) => (
-                      <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColor(c, "text")}>A</button>
-                    ))}
-                  </div>
-</div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Highlight</span><div className="rv2-row">
-                  <div className="fmt-swatches" aria-label="Ready-made highlight colours">
-                    {HIGHLIGHT_OPTIONS.slice(0, 10).map((c) => (
-                      <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColor(c, "highlight")}>A</button>
-                    ))}
-                  </div>
-</div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
-                  <div className="fmt-size rl-qsize">
-                    <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => setLook({ ...look, customSize: Math.max(20, (look.customSize || 60) - 2) })}>A−</button>
-                    <input type="range" min={20} max={200} step={1} disabled={!look.customSize} value={look.customSize || 60} onChange={(e) => setLook({ ...look, customSize: parseInt(e.target.value, 10) })} aria-label="Text size" />
-                    <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => setLook({ ...look, customSize: Math.min(200, (look.customSize || 60) + 2) })}>A+</button>
-                    <output>{look.customSize ? `${look.customSize} pt` : "Auto"}</output>
-                    <button className="tool" onClick={() => setLook({ ...look, customSize: 0 })} disabled={!look.customSize}>Auto</button>
-                  </div>
-                  
-                    <span className="lv2-field-label lv2-inline-label">Theme</span>
-                  <div className="fmt-presets" role="group" aria-label="Recommended colours">
-                    {READING_THEMES.slice(0, 10).map((p) => (
-                      <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
-                        style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
-                    ))}
-                  </div>
-                  </div></div>
-                </div>
-                </div>
+                <FormatCard {...fmt} />
         </section>
         </div>
 
