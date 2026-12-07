@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { contrastText } from "../lib/richtext";
 import type { ListKind } from "../lib/lists";
@@ -76,6 +76,14 @@ function Icon({ path }: { path: string }): ReactNode {
 // Keeps the text box's selection while a bar button is pressed (so B / I / U still act on it)
 const keepSelection = (e: MouseEvent) => e.preventDefault();
 
+// Touch and pen: pressing any bar or sheet button must not move focus out of the text box,
+// or the phone hides the keyboard. Cancelling pointerdown keeps focus in place and the click still fires.
+// Sliders and the Done / Present keys are left alone.
+const keepEditor = (e: PointerEvent<HTMLElement>) => {
+  const t = e.target as HTMLElement;
+  if (t.closest("button") && !t.closest(".fc-float")) e.preventDefault();
+};
+
 export default function FormatCard(p: FormatCardProps) {
   // Lift the bar above the phone keyboard while the text box is typing (lib/keyboard.ts)
   useEffect(() => trackKeyboard(), []);
@@ -106,7 +114,7 @@ export default function FormatCard(p: FormatCardProps) {
   return (
     <>
       <div className="fc-spacer" aria-hidden="true" />
-      {createPortal(<div className="fc-bar" role="toolbar" aria-label={`${p.label} controls`}>
+      {createPortal(<div className="fc-bar" role="toolbar" aria-label={`${p.label} controls`} onPointerDown={keepEditor}>
         {p.marks && (
           <div className="fc-group">
             <button type="button" className="fc-btn" aria-pressed={p.marks.b} aria-label="Bold selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("b")}><b>B</b></button>
@@ -148,7 +156,7 @@ export default function FormatCard(p: FormatCardProps) {
       {/* The sheet and its scrim sit on the page itself, so they stay at the bottom of the screen */}
       {createPortal(<>
       {open && <div className="fc-scrim" onClick={() => setOpen(null)} aria-hidden="true" />}
-      <div className={`fc-sheet${open ? " on" : ""}`} id="fc-sheet" role="dialog" aria-label={`${p.label} options`} aria-hidden={!open}>
+      <div className={`fc-sheet${open ? " on" : ""}`} id="fc-sheet" role="dialog" aria-label={`${p.label} options`} aria-hidden={!open} onPointerDown={keepEditor}>
         <div className="fc-grab" aria-hidden="true" />
         <div className="fc-seg" role="tablist" aria-label="Format sections">
           {tabs.map((t) => (
