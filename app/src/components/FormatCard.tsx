@@ -98,8 +98,9 @@ export default function FormatCard(p: FormatCardProps) {
   const sizeText = p.sizeAuto ? `Auto (${p.size} pt)` : `${p.size} pt`;
 
   return (
-    <div className="fc-root" role="group" aria-label={p.label}>
-      <div className="fc-bar" role="toolbar" aria-label={`${p.label} controls`}>
+    <>
+      <div className="fc-spacer" aria-hidden="true" />
+      {createPortal(<div className="fc-bar" role="toolbar" aria-label={`${p.label} controls`}>
         {p.marks && (
           <div className="fc-group">
             <button type="button" className="fc-btn" aria-pressed={p.marks.b} aria-label="Bold selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("b")}><b>B</b></button>
@@ -128,7 +129,7 @@ export default function FormatCard(p: FormatCardProps) {
         {hasMore && (
           <button type="button" className="fc-btn fc-more" aria-label="More options" aria-expanded={open === "more"} aria-controls="fc-sheet" onClick={() => toggleSheet("more")}>⋯</button>
         )}
-      </div>
+      </div>, document.body)}
 
       {/* The sheet and its scrim sit on the page itself, so they stay at the bottom of the screen */}
       {createPortal(<>
@@ -223,6 +224,6 @@ export default function FormatCard(p: FormatCardProps) {
         )}
       </div>
       </>, document.body)}
-    </div>
+    </>
   );
 }

@@ -4548,12 +4548,15 @@ html body .fbp button.fbp-link:not(#tn-x):not(#tn-y) { width: auto; min-height: 
 html body .fbp button.fbp-link:not(#tn-x):not(#tn-y):hover { color: var(--accent-hover); background: none; }
 
 /* ---- Phone format card (components/FormatCard.tsx): Scripture, Readings and Lyric. Phones only; the desktop panels stay. ---- */
-html body .fc-root { display: none; }
+/* Phones: the bar is fixed to the bottom of the screen (it is portalled to <body>, so no parent can move or clip it).
+   The spacer holds its place in the page so the last lines of text are never hidden behind it. */
+html body .fc-spacer, html body .fc-bar { display: none; }
 @media (max-width: 720px) {
-  html body .fc-root { display: block; position: sticky; bottom: 0; z-index: 20; margin-top: 12px; }
+  html body .fc-spacer { display: block; height: calc(64px + env(safe-area-inset-bottom)); }
+  html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; }
   html body .sc-format-dock.cmp, html body .rv2-dock .sc-format-dock, html body .lf-quick { display: none !important; }
 }
-html body .fc-bar { display: flex; align-items: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+html body .fc-bar { align-items: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
 html body .fc-group { display: flex; gap: 4px; }
 html body .fc-sep { width: 1px; align-self: stretch; margin: 6px 0; background: var(--line); }
 html body button.fc-btn {
