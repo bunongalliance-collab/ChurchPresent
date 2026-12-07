@@ -969,6 +969,9 @@ export default function Scripture() {
 
 
 
+        {/* Desktop: one full-width row for the selected slide's text (hidden on phones) */}
+        {fmt && <FormatRow {...fmt} />}
+
         <div className="sc-body lv2-grid" ref={gridRef} onScroll={onGridScroll}>
           <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
             <section className="sc-col sc-slides" aria-label="Slides">
@@ -1100,7 +1103,6 @@ export default function Scripture() {
                 <>
                   <div className="sc-field">
                     <label className="sc-label" htmlFor="sc-text">Text (one verse or line per row)</label>
-                    {fmt && <FormatRow {...fmt} />}
                     <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
                     {selected.kind === "passage" && selected.text.trim() && (
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>

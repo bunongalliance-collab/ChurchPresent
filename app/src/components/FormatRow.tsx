@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { contrastText } from "../lib/richtext";
 import type { FormatCardProps } from "./FormatCard";
 
 // The desktop format row: the controls used most (marks, lists, verse, text colours, size) sit in one
@@ -12,7 +11,22 @@ const keepSelection = (e: MouseEvent) => e.preventDefault();
 
 const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
-const DOT_COUNT = 5;
+// Four built-in colours per group; the custom picker sits beside them (one control, no extra buttons)
+const DOT_COUNT = 4;
+
+// Same list icons as the phone bar (FormatCard)
+function ListGlyph({ kind }: { kind: "ul" | "ol" }) {
+  return (
+    <svg viewBox="0 0 22 18" width="20" height="18" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+      <path d="M8 4h11M8 9h11M8 14h11" />
+      {kind === "ul" ? (
+        <g fill="currentColor" stroke="none"><circle cx="3" cy="4" r="1.3" /><circle cx="3" cy="9" r="1.3" /><circle cx="3" cy="14" r="1.3" /></g>
+      ) : (
+        <g fill="currentColor" stroke="none" fontSize="6.5" fontFamily="Arial, sans-serif"><text x="0" y="6">1</text><text x="0" y="11">2</text><text x="0" y="16">3</text></g>
+      )}
+    </svg>
+  );
+}
 
 export default function FormatRow(p: FormatCardProps) {
   const [menu, setMenu] = useState(false);
@@ -41,7 +55,7 @@ export default function FormatRow(p: FormatCardProps) {
   }, [menu]);
 
   const dots = (p.textColours ?? []).slice(0, DOT_COUNT);
-  const sizeText = p.sizeAuto ? `Auto (${p.size} pt)` : `${p.size} pt`;
+  const highlightDots = (p.highlights ?? []).slice(0, DOT_COUNT);
 
   return (
     <div className="fr-row" role="toolbar" aria-label={`${p.label} controls`} ref={wrap} style={{ top: navH }}>
@@ -54,8 +68,8 @@ export default function FormatRow(p: FormatCardProps) {
       )}
       {p.lists && (
         <div className="fr-group" role="group" aria-label="Lists">
-          <button type="button" className="fr-btn" aria-pressed={p.lists.active === "ul"} aria-label="Bulleted list" title="Bulleted list" onMouseDown={keepSelection} onClick={() => p.lists!.onList("ul")}>• List</button>
-          <button type="button" className="fr-btn" aria-pressed={p.lists.active === "ol"} aria-label="Numbered list" title="Numbered list" onMouseDown={keepSelection} onClick={() => p.lists!.onList("ol")}>1. List</button>
+          <button type="button" className="fr-btn fr-icon" aria-pressed={p.lists.active === "ul"} aria-label="Bulleted list" title="Bulleted list" onMouseDown={keepSelection} onClick={() => p.lists!.onList("ul")}><ListGlyph kind="ul" /></button>
+          <button type="button" className="fr-btn fr-icon" aria-pressed={p.lists.active === "ol"} aria-label="Numbered list" title="Numbered list" onMouseDown={keepSelection} onClick={() => p.lists!.onList("ol")}><ListGlyph kind="ol" /></button>
         </div>
       )}
       {p.verse && (
@@ -64,17 +78,33 @@ export default function FormatRow(p: FormatCardProps) {
           <button type="button" className="fr-btn" aria-pressed={p.verse.normal} title="Show the selected text as normal text, not as a verse number" onMouseDown={keepSelection} onClick={() => p.verse!.onVerse("n")}>Normal</button>
         </div>
       )}
-      {p.onText && dots.length > 0 && (
+      {p.onText && (
         <div className="fr-group fr-dots" role="group" aria-label="Text colour">
           {dots.map((c) => (
             <button key={c} type="button" className="fr-dot" aria-pressed={sameHex(c, p.text)} aria-label={`Text colour ${c}`} title={`Text ${c}`}
               style={{ background: c }} onMouseDown={keepSelection} onClick={() => p.onText!(c)} />
           ))}
+          <label className="fr-custom" title="Custom text colour">
+            <span className="visually-hidden-fr">Custom text colour</span>
+            <input type="color" aria-label="Custom text colour" value={p.text ?? "#222222"} onChange={(e) => p.onText!(e.target.value)} />
+          </label>
+        </div>
+      )}
+      {p.onHighlight && (
+        <div className="fr-group fr-dots" role="group" aria-label="Highlight colour">
+          {highlightDots.map((c) => (
+            <button key={c} type="button" className="fr-dot fr-dot-hl" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} title={`Highlight ${c}`}
+              style={{ background: c }} onMouseDown={keepSelection} onClick={() => p.onHighlight!(c)} />
+          ))}
+          <label className="fr-custom fr-custom-hl" title="Custom highlight colour">
+            <span className="visually-hidden-fr">Custom highlight colour</span>
+            <input type="color" aria-label="Custom highlight colour" value={p.highlight ?? "#fff176"} onChange={(e) => p.onHighlight!(e.target.value)} />
+          </label>
         </div>
       )}
       <div className="fr-group fr-size" role="group" aria-label="Font size">
         <button type="button" className="fr-btn" aria-label="Smaller text" title="Smaller" onMouseDown={keepSelection} onClick={() => p.onSize(Math.max(20, p.size - 2))}>A−</button>
-        <output className="fr-size-out" aria-live="polite">{sizeText}</output>
+        <output className="fr-size-out" aria-live="polite">{p.size}</output>
         <button type="button" className="fr-btn" aria-label="Larger text" title="Larger" onMouseDown={keepSelection} onClick={() => p.onSize(Math.min(200, p.size + 2))}>A+</button>
       </div>
 
@@ -84,18 +114,6 @@ export default function FormatRow(p: FormatCardProps) {
 
       {menu && (
         <div className="fr-menu" role="menu" aria-label="More formatting">
-          {p.highlights?.length ? (
-            <>
-              <div className="fr-menu-label">Highlight</div>
-              <div className="fr-menu-swatches">
-                {p.highlights.slice(0, 10).map((c) => (
-                  <button key={c} type="button" className="fr-dot fr-dot-bg" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} title={`Highlight ${c}`}
-                    style={{ background: c, color: contrastText(c) }} onMouseDown={keepSelection} onClick={() => p.onHighlight?.(c)}>A</button>
-                ))}
-              </div>
-            </>
-          ) : null}
-
           <div className="fr-menu-label">Theme</div>
           <div className="fr-menu-themes">
             {p.themes.slice(0, 10).map((t) => {
