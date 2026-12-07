@@ -4597,8 +4597,10 @@ html body .fc-dot { width: 56px; height: 56px; display: flex; align-items: cente
 html body .fc-theme[aria-pressed="true"] .fc-dot { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 html body .fc-theme:focus-visible .fc-dot { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-html body .fc-swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-html body button.fc-sw { width: 100%; height: auto; aspect-ratio: 1; min-width: 0; background: var(--sunken); padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: 50%; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+html body .fc-swatches { display: grid; grid-template-columns: repeat(8, 32px); gap: 8px; justify-content: start; }
+html body button.fc-sw { position: relative; width: 32px; height: 32px; min-width: 0; background: var(--sunken); padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: 50%; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+/* The swatch looks 32 px, but the tap area is 44 px */
+html body button.fc-sw::after { content: ""; position: absolute; inset: -6px; }
 html body button.fc-sw[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 html body button.fc-sw:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 

@@ -185,7 +185,7 @@ export default function FormatCard(p: FormatCardProps) {
             <div className="fc-label">Text colour</div>
             <div className="fc-swatches">
               {p.textColours!.map((c) => (
-                <button key={c} type="button" className="fc-sw" aria-pressed={sameHex(c, p.text)} aria-label={`Text colour ${c}`} style={{ color: c }} onMouseDown={keepSelection} onClick={() => p.onText?.(c)}>A</button>
+                <button key={c} type="button" className="fc-sw" aria-pressed={sameHex(c, p.text)} aria-label={`Text colour ${c}`} style={{ color: c }} onMouseDown={keepSelection} onClick={() => { p.onText?.(c); setOpen(null); }}>A</button>
               ))}
             </div>
             {p.highlights?.length ? (
@@ -193,7 +193,7 @@ export default function FormatCard(p: FormatCardProps) {
                 <div className="fc-label">Highlight</div>
                 <div className="fc-swatches">
                   {p.highlights.map((c) => (
-                    <button key={c} type="button" className="fc-sw fc-sw-bg" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} style={{ background: c, color: contrastText(c) }} onMouseDown={keepSelection} onClick={() => p.onHighlight?.(c)}>A</button>
+                    <button key={c} type="button" className="fc-sw fc-sw-bg" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} style={{ background: c, color: contrastText(c) }} onMouseDown={keepSelection} onClick={() => { p.onHighlight?.(c); setOpen(null); }}>A</button>
                   ))}
                 </div>
               </>
