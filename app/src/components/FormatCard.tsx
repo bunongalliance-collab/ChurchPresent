@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { contrastText } from "../lib/richtext";
 import type { ListKind } from "../lib/lists";
+import { trackKeyboard } from "../lib/keyboard";
 
 // The phone format card (approved sample): one slim bar at the bottom of the editor, and one sheet
 // for everything else. Shown on phones only; the desktop format panel stays as it is.
@@ -74,6 +75,8 @@ function Icon({ path }: { path: string }): ReactNode {
 const keepSelection = (e: MouseEvent) => e.preventDefault();
 
 export default function FormatCard(p: FormatCardProps) {
+  // Lift the bar above the phone keyboard while the text box is typing (lib/keyboard.ts)
+  useEffect(() => trackKeyboard(), []);
   const [open, setOpen] = useState<Tab | null>(null);
   const hasText = !!p.textColours?.length;
   const hasMore = !!(p.verse || p.onClear || p.onReset);

@@ -4751,3 +4751,9 @@ html body .ct-app .sc.rl .fr-row button.fr-style { padding: 0 8px; }
 html body .ct-app .sc.rl .fr-row button.fr-style { padding: 0 6px; font-size: 13px; }
 html body .ct-app .sc.rl .fr-row button.fr-reset { padding: 0 6px; }
 html body .ct-app .sc.rl .fr-row { padding: 8px; gap: 6px 3px; }
+
+/* Accessory bar: on phones the bar and its sheet sit on top of the keyboard while the text box is open (lib/keyboard.ts sets --kb-offset) */
+html body .fc-bar, html body .fc-sheet { bottom: var(--kb-offset, 0px); }
+html.kb-open body .fc-bar { padding-bottom: 8px; }
+html.kb-open body .fc-sheet { padding-bottom: 12px; }
+html body [contenteditable="true"] { scroll-margin-bottom: 84px; }
