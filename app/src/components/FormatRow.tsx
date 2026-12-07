@@ -12,7 +12,7 @@ const keepSelection = (e: MouseEvent) => e.preventDefault();
 const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 // Eight built-in colours per group; the custom picker sits beside them (one control, no extra buttons)
-const DOT_COUNT = 8;
+const DOT_COUNT = 4;
 
 // Same list icons as the phone bar (FormatCard)
 function ListGlyph({ kind }: { kind: "ul" | "ol" }) {
@@ -83,20 +83,6 @@ export default function FormatRow(p: FormatCardProps) {
         <output className="fr-size-out" aria-live="polite">{p.size}</output>
         <button type="button" className="fr-btn" aria-label="Larger text" title="Larger" onMouseDown={keepSelection} onClick={() => p.onSize(Math.min(200, p.size + 2))}>A+</button>
       </div>
-
-      {/* Quick theme swatches (first four); the full list stays in Style */}
-      {(p.quickThemes ?? p.themes).length > 0 && (
-        <div className="fr-group fr-themes" role="group" aria-label="Theme">
-          <span className="fr-label">Theme</span>
-          {(p.quickThemes ?? p.themes.slice(0, 4)).map((t) => {
-            const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
-            return (
-              <button key={t.name} type="button" className="fr-swatch" aria-pressed={on} aria-label={`${t.name} theme`} title={t.name}
-                style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
-            );
-          })}
-        </div>
-      )}
 
       {p.onReset && (
         <button type="button" className="fr-btn fr-reset" title="Reset this slide" onClick={p.onReset}>Reset</button>
@@ -176,6 +162,19 @@ export default function FormatRow(p: FormatCardProps) {
             <span className="visually-hidden-fr">Custom highlight colour</span>
             <input type="color" aria-label="Custom highlight colour" value={p.highlight ?? "#fff176"} onChange={(e) => p.onHighlight!(e.target.value)} />
           </label>
+        </div>
+      )}
+      {/* Four quick theme swatches; the full list stays in Style */}
+      {(p.quickThemes ?? p.themes).length > 0 && (
+        <div className="fr-group fr-themes" role="group" aria-label="Theme">
+          <span className="fr-label">Theme</span>
+          {(p.quickThemes ?? p.themes).slice(0, 4).map((t) => {
+            const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
+            return (
+              <button key={t.name} type="button" className="fr-swatch" aria-pressed={on} aria-label={`${t.name} theme`} title={t.name}
+                style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
+            );
+          })}
         </div>
       )}
       </div>

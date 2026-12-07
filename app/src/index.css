@@ -4738,3 +4738,16 @@ html body .fr-themes { gap: 4px; }
 html body .fr-row .fr-size { gap: 2px; }
 html body .fr-row .fr-size-out { min-width: 22px; padding: 0; }
 html body .ct-app .sc.rl .fr-row button.fr-reset { padding: 0 10px; }
+/* Two rows: tighter spacing on the editing row so Reset fits beside Style */
+html body .fr-row { gap: 6px 6px; }
+html body .ct-app .sc.rl .fr-row > .fr-group { gap: 2px; }
+html body .ct-app .sc.rl .fr-row > .fr-group + .fr-group { padding-left: 6px; }
+html body .ct-app .sc.rl .fr-row button.fr-btn { padding: 0 8px; }
+/* Row 1 fits Style beside Reset at the column width */
+html body .ct-app .sc.rl .fr-row { gap: 6px 4px; }
+html body .ct-app .sc.rl .fr-row > .fr-group + .fr-group { padding-left: 4px; }
+html body .ct-app .sc.rl .fr-row button.fr-btn:not(.fr-icon) { padding: 0 6px; }
+html body .ct-app .sc.rl .fr-row button.fr-style { padding: 0 8px; }
+html body .ct-app .sc.rl .fr-row button.fr-style { padding: 0 6px; font-size: 13px; }
+html body .ct-app .sc.rl .fr-row button.fr-reset { padding: 0 6px; }
+html body .ct-app .sc.rl .fr-row { padding: 8px; gap: 6px 3px; }
