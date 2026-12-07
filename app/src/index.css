@@ -4757,3 +4757,8 @@ html body .fc-bar, html body .fc-sheet { bottom: var(--kb-offset, 0px); }
 html.kb-open body .fc-bar { padding-bottom: 8px; }
 html.kb-open body .fc-sheet { padding-bottom: 12px; }
 html body [contenteditable="true"] { scroll-margin-bottom: 84px; }
+
+/* Save Study: same outlined pill as the format bar buttons */
+html body .ct-app .sc.rl button.step-save, html body .ct-app .lv2 button.step-save { height: 30px !important; padding: 0 12px !important; border-radius: 14px !important; border: 1px solid var(--line) !important; background: var(--panel) !important; color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
+html body .ct-app .sc.rl button.step-save:hover:not(:disabled) { background: var(--sunken); border-color: var(--line-strong); color: var(--text); }
+html body .ct-app .sc.rl .sc-col button.step-save.primary { height: 30px !important; padding: 0 12px !important; border: 1px solid var(--line) !important; border-radius: 14px !important; background: var(--panel) !important; color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }

@@ -12,7 +12,10 @@ const keepSelection = (e: MouseEvent) => e.preventDefault();
 const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 // Eight built-in colours per group; the custom picker sits beside them (one control, no extra buttons)
-const DOT_COUNT = 4;
+// Presets fill the space the row has (DOT_STEP is only a first guess before a dot is drawn).
+const DOT_STEP = 23;
+const MIN_DOTS = 4;
+const MAX_DOTS = 16;
 
 // Same list icons as the phone bar (FormatCard)
 function ListGlyph({ kind }: { kind: "ul" | "ol" }) {
@@ -54,8 +57,37 @@ export default function FormatRow(p: FormatCardProps) {
     };
   }, [menu]);
 
-  const dots = (p.textColours ?? []).slice(0, DOT_COUNT);
-  const highlightDots = (p.highlights ?? []).slice(0, DOT_COUNT);
+  // Count the presets that fit the colour row's width (more room, more colours; never more than the list holds)
+  const colourRow = useRef<HTMLDivElement>(null);
+  const themeGroup = useRef<HTMLDivElement>(null);
+  const [perGroup, setPerGroup] = useState(MIN_DOTS);
+  useLayoutEffect(() => {
+    const el = colourRow.current;
+    if (!el) return;
+    const fit = () => {
+      // Measure what is not a dot (glyph, picker, divider, padding) from the page, so the estimate is exact
+      const groups = Array.from(el.querySelectorAll<HTMLElement>(".fr-dots"));
+      const themeW = themeGroup.current?.offsetWidth ?? 0;
+      if (groups.length === 0) return;
+      let fixed = 0;
+      let step = DOT_STEP;
+      for (const g of groups) {
+        const dotEls = g.querySelectorAll<HTMLElement>(".fr-dot");
+        if (dotEls.length) step = dotEls[0].offsetWidth + 3; // one dot plus the gap after it
+        fixed += g.offsetWidth - dotEls.length * step;
+      }
+      // Row gaps between the groups and a little slack
+      const room = el.clientWidth - themeW - fixed - 2 * 8 - 6;
+      const n = Math.floor(room / groups.length / step);
+      setPerGroup(Math.max(MIN_DOTS, Math.min(MAX_DOTS, n)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [p.onText, p.onHighlight]);
+  const dots = (p.textColours ?? []).slice(0, perGroup);
+  const highlightDots = (p.highlights ?? []).slice(0, perGroup);
 
   return (
     <div className="fr-row" role="toolbar" aria-label={`${p.label} controls`} ref={wrap} style={{ top: navH }}>
@@ -129,7 +161,7 @@ export default function FormatRow(p: FormatCardProps) {
           )}
         </div>
       )}
-      <div className="fr-colours">
+      <div className="fr-colours" ref={colourRow}>
       {p.onText && (
         <div className="fr-group fr-dots" role="group" aria-label="Text colour">
           <span className="fr-glyph" aria-hidden="true" title="Text colour">
@@ -166,7 +198,7 @@ export default function FormatRow(p: FormatCardProps) {
       )}
       {/* Four quick theme swatches; the full list stays in Style */}
       {(p.quickThemes ?? p.themes).length > 0 && (
-        <div className="fr-group fr-themes" role="group" aria-label="Theme">
+        <div className="fr-group fr-themes" role="group" aria-label="Theme" ref={themeGroup}>
           <span className="fr-label">Theme</span>
           {(p.quickThemes ?? p.themes).slice(0, 4).map((t) => {
             const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
