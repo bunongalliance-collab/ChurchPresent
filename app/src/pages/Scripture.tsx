@@ -888,7 +888,7 @@ export default function Scripture() {
   const fmt: FormatCardProps | null = selected ? {
     label: "Format slide",
     themes: SCRIPTURE_THEMES,
-    // Quick swatches on the desktop row: the sample's four looks
+    // Quick swatches on the desktop row (up to ten shown)
     quickThemes: [
       { name: "Paper", bg: "#FFFFFF", fg: "#222222" },
       { name: "Cream", bg: "#F7F5F0", fg: "#222222" },
@@ -898,6 +898,8 @@ export default function Scripture() {
       { name: "Sky", bg: "#E6F0FA", fg: "#1E3A5F" },
       { name: "Rose", bg: "#FBE9EE", fg: "#5B1F2E" },
       { name: "Charcoal", bg: "#2D2D2D", fg: "#F5F5F5" },
+      { name: "Mint", bg: "#E7F5EE", fg: "#1D503A" },
+      { name: "Gold", bg: "#FFF4D6", fg: "#5A3E00" },
     ],
     theme: { bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" },
     onTheme: (t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } }),
