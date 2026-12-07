@@ -4762,3 +4762,30 @@ html body [contenteditable="true"] { scroll-margin-bottom: 84px; }
 html body .ct-app .sc.rl button.step-save, html body .ct-app .lv2 button.step-save { height: 30px !important; padding: 0 12px !important; border-radius: 14px !important; border: 1px solid var(--line) !important; background: var(--panel) !important; color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
 html body .ct-app .sc.rl button.step-save:hover:not(:disabled) { background: var(--sunken); border-color: var(--line-strong); color: var(--text); }
 html body .ct-app .sc.rl .sc-col button.step-save.primary { height: 30px !important; padding: 0 12px !important; border: 1px solid var(--line) !important; border-radius: 14px !important; background: var(--panel) !important; color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
+
+/* ---- Layout audit: nothing pushes past its card or the screen (checked at 375, 768, 1024 and 1440 px) ---- */
+/* Lyric library header: one column that shrinks; search and filters wrap */
+html body .lv2-lib-head { grid-template-columns: minmax(0, 1fr); }
+html body .lv2-lib-head > *, html body .lf .lf-search-row, html body .lf .lv2-filters { min-width: 0; max-width: 100%; }
+html body .lf .lf-search-row input { min-width: 0; flex: 1 1 0; }
+html body .lf .lv2-filters select { min-width: 0; max-width: 100%; }
+/* Preview header (Readings, Scripture): the title and the Add button wrap */
+html body .lv2-preview-row, html body .lv2-preview-head .lv2-preview-row { min-width: 0; max-width: 100%; }
+html body .lv2-preview-row > * { min-width: 0; max-width: 100%; }
+html body .lv2-preview-row .lv2-add-head { white-space: normal; max-width: 100%; }
+/* Scripture passage row: fields wrap rather than running past the column */
+html body .sc .sc-field, html body .sc .sc-passage-row { min-width: 0; max-width: 100%; }
+html body .sc .sc-passage-row { flex-wrap: wrap; row-gap: 6px; }
+html body .sc .sc-passage-row > select { min-width: 0; flex: 1 1 120px; }
+/* Scripture top actions (Save, Present) wrap inside the card */
+html body .ct-app .lv2-show.lv2-show-inline .lv2-top-actions-desk { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+/* Navbar steps on narrow phones: tighter buttons so the four steps fit */
+html body .tn-top .lv2-steps { max-width: 100%; }
+@media (max-width: 420px) {
+  html body .tn-top .lv2-steps button { padding: 4px 5px; min-width: 0; }
+}
+/* Tablet width: the slideshow bar may wrap its button groups onto a second line instead of overflowing */
+@media (min-width: 768px) and (max-width: 1100px) {
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline { height: auto !important; flex-wrap: wrap !important; border-radius: 14px; row-gap: 6px; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .lv2-top-actions-desk { margin-left: 0; flex-wrap: wrap; max-width: 100%; }
+}
