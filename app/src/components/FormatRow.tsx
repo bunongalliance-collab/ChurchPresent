@@ -11,8 +11,8 @@ const keepSelection = (e: MouseEvent) => e.preventDefault();
 
 const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
-// Four built-in colours per group; the custom picker sits beside them (one control, no extra buttons)
-const DOT_COUNT = 4;
+// Eight built-in colours per group; the custom picker sits beside them (one control, no extra buttons)
+const DOT_COUNT = 8;
 
 // Same list icons as the phone bar (FormatCard)
 function ListGlyph({ kind }: { kind: "ul" | "ol" }) {
@@ -87,6 +87,7 @@ export default function FormatRow(p: FormatCardProps) {
       {/* Quick theme swatches (first four); the full list stays in Style */}
       {(p.quickThemes ?? p.themes).length > 0 && (
         <div className="fr-group fr-themes" role="group" aria-label="Theme">
+          <span className="fr-label">Theme</span>
           {(p.quickThemes ?? p.themes.slice(0, 4)).map((t) => {
             const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
             return (

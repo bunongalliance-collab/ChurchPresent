@@ -4661,8 +4661,9 @@ html body button.fr-btn.fr-icon { width: 30px; min-width: 30px; padding: 0; }
 html body .fr-row svg { display: block; width: 20px; height: 18px; flex: 0 0 auto; }
 html body .fr-row { width: 100%; box-sizing: border-box; flex-wrap: wrap; overflow: visible; }
 /* Custom colour pickers: one round control beside the built-in colours */
-html body label.fr-custom { position: relative; width: 18px; height: 18px; border-radius: 50%; border: 1px dashed var(--line-strong); background: conic-gradient(#e11d48, #f59e0b, #facc15, #22c55e, #3b82f6, #8b5cf6, #e11d48); cursor: pointer; display: inline-block; flex: 0 0 auto; }
-html body label.fr-custom-hl { border-radius: 5px; }
+html body label.fr-custom { position: relative; width: 18px; height: 18px; border-radius: 50%; border: 0; background: conic-gradient(#e11d48, #f59e0b, #facc15, #22c55e, #3b82f6, #8b5cf6, #e11d48); cursor: pointer; display: inline-block; flex: 0 0 auto; }
+html body label.fr-custom-hl { border-radius: 5px; border: 0; }
+html body .fr-row .fr-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
 html body label.fr-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: 0; }
 html body .visually-hidden-fr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Colour indicators in the format row: the current colour shows as a bar under the icon */
