@@ -4711,3 +4711,10 @@ html body .fr-row button.fr-btn.fr-icon { width: 30px; min-width: 30px; }
 html body .fr-row button.fr-btn.fr-style { margin-left: auto; }
 html body .fr-row .fr-glyph { height: 30px; }
 html body .fr-row button.fr-dot { width: 18px; height: 18px; }
+/* The Scripture column's square button reset (above) must not square the format bar, the fetch button or Save Study */
+html body .ct-app .sc.rl .fr-row button.fr-btn { border-radius: 14px; }
+html body .ct-app .sc.rl .fr-row button.fr-dot { border-radius: 50%; }
+html body .ct-app .sc.rl .sc-passage-row button.fetch-icon { border-radius: 10px; }
+html body .ct-app .sc.rl button.step-save { border-radius: 10px; }
+html body .ct-app .sc.rl .fr-row button.fr-dot { padding: 0; width: 20px; height: 20px; flex: none; }
+html body .ct-app .sc.rl .fr-row button.fr-btn { padding: 0 9px; height: 30px; font: inherit; font-size: 13px; }
