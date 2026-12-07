@@ -56,7 +56,7 @@ function ListIcon({ kind }: { kind: ListKind }) {
   );
 }
 
-type Tab = "theme" | "text" | "layout" | "more";
+type Tab = "text" | "highlight" | "layout" | "more";
 
 const ALIGN_PATHS: Record<string, string> = {
   left: "M3 5h14M3 9h9M3 13h14",
@@ -89,14 +89,16 @@ export default function FormatCard(p: FormatCardProps) {
   useEffect(() => trackKeyboard(), []);
   const [open, setOpen] = useState<Tab | null>(null);
   const hasText = !!p.textColours?.length;
-  const hasMore = !!(p.verse || p.onClear || p.onReset);
+  const hasHighlight = !!p.highlights?.length;
+  const hasThemes = p.themes.length > 0;
+  const hasMore = !!(p.verse || p.onClear || p.onReset || hasThemes);
   const tabs: { id: Tab; label: string }[] = [
-    { id: "theme", label: "Theme" },
     ...(hasText ? [{ id: "text" as Tab, label: "Text" }] : []),
+    ...(hasHighlight ? [{ id: "highlight" as Tab, label: "Highlight" }] : []),
     { id: "layout", label: "Layout" },
     ...(hasMore ? [{ id: "more" as Tab, label: "More" }] : []),
   ];
-  const [tab, setTab] = useState<Tab>("theme");
+  const [tab, setTab] = useState<Tab>("text");
 
   // Escape closes the sheet
   useEffect(() => {
@@ -123,7 +125,7 @@ export default function FormatCard(p: FormatCardProps) {
           </div>
         )}
         {p.marks && <span className="fc-sep" aria-hidden="true" />}
-        <button type="button" className="fc-btn fc-aa" aria-expanded={open === "theme" || open === "text" || open === "layout"} aria-controls="fc-sheet" onClick={() => toggleSheet("theme")}>
+        <button type="button" className="fc-btn fc-aa" aria-expanded={open !== null && open !== "more"} aria-controls="fc-sheet" onClick={() => toggleSheet(tabs[0].id)}>
           Aa <span className="fc-chev" aria-hidden="true">▲</span>
         </button>
         {p.lists && (
@@ -164,22 +166,6 @@ export default function FormatCard(p: FormatCardProps) {
           ))}
         </div>
 
-        {tab === "theme" && (
-          <div className="fc-pane" role="tabpanel" id="fc-p-theme">
-            <div className="fc-themes">
-              {p.themes.map((t) => {
-                const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
-                return (
-                  <button key={t.name} type="button" className="fc-theme" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
-                    <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
-                    <span>{t.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {tab === "text" && hasText && (
           <div className="fc-pane" role="tabpanel" id="fc-p-text">
             <div className="fc-label">Text colour</div>
@@ -188,16 +174,17 @@ export default function FormatCard(p: FormatCardProps) {
                 <button key={c} type="button" className="fc-sw" aria-pressed={sameHex(c, p.text)} aria-label={`Text colour ${c}`} style={{ color: c }} onMouseDown={keepSelection} onClick={() => { p.onText?.(c); setOpen(null); }}>A</button>
               ))}
             </div>
-            {p.highlights?.length ? (
-              <>
-                <div className="fc-label">Highlight</div>
-                <div className="fc-swatches">
-                  {p.highlights.map((c) => (
-                    <button key={c} type="button" className="fc-sw fc-sw-bg" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} style={{ background: c, color: contrastText(c) }} onMouseDown={keepSelection} onClick={() => { p.onHighlight?.(c); setOpen(null); }}>A</button>
-                  ))}
-                </div>
-              </>
-            ) : null}
+          </div>
+        )}
+
+        {tab === "highlight" && hasHighlight && (
+          <div className="fc-pane" role="tabpanel" id="fc-p-highlight">
+            <div className="fc-label">Highlight</div>
+            <div className="fc-swatches">
+              {p.highlights!.map((c) => (
+                <button key={c} type="button" className="fc-sw fc-sw-bg" aria-pressed={sameHex(c, p.highlight)} aria-label={`Highlight colour ${c}`} style={{ background: c, color: contrastText(c) }} onMouseDown={keepSelection} onClick={() => { p.onHighlight?.(c); setOpen(null); }}>A</button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -232,6 +219,22 @@ export default function FormatCard(p: FormatCardProps) {
 
         {tab === "more" && hasMore && (
           <div className="fc-pane" role="tabpanel" id="fc-p-more">
+            {hasThemes && (
+              <>
+                <div className="fc-label">Theme</div>
+                <div className="fc-chips">
+                  {p.themes.map((t) => {
+                    const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
+                    return (
+                      <button key={t.name} type="button" className="fc-chip" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
+                        <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
+                        <span>{t.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
             <div className="fc-list">
               {p.verse && (
                 <>
