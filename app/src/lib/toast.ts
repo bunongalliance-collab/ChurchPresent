@@ -2,7 +2,9 @@
 // Messages close by themselves after 5 seconds, errors after 8 seconds.
 import { useEffect, useState } from "react";
 
-export interface ToastItem { id: number; text: string; error: boolean }
+// An optional button on a message, such as Undo. `run` is called when it is pressed, then the message closes.
+export interface ToastAction { label: string; run: () => void | Promise<void> }
+export interface ToastItem { id: number; text: string; error: boolean; action?: ToastAction }
 
 let items: ToastItem[] = [];
 let nextId = 1;
@@ -14,15 +16,15 @@ export function dismissToast(id: number) {
   emit();
 }
 
-export function toast(text: string, error = false) {
+export function toast(text: string, error = false, action?: ToastAction) {
   if (!text) return;
   // The same message again replaces the old one instead of stacking
   items = items.filter((t) => t.text !== text);
   const id = nextId++;
-  items = [...items, { id, text, error }].slice(-4);
+  items = [...items, { id, text, error, action }].slice(-4);
   emit();
-  // Errors stay a little longer so they can be read; any message can be closed early with the x
-  setTimeout(() => dismissToast(id), error ? 8000 : 5000);
+  // Errors stay a little longer so they can be read; an action gets 10 seconds; any message can be closed early with the x
+  setTimeout(() => dismissToast(id), action ? 10000 : error ? 8000 : 5000);
 }
 
 // Lists the current toasts and updates when they change

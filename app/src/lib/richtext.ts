@@ -127,12 +127,12 @@ export function highlightSelection(text: string, start: number, end: number, hex
 
 // Removes every formatting marker from a text (used by Clear formatting)
 export function stripMarkers(text: string): string {
-  return text.replace(/\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}/g, "");
+  return text.replace(/\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}|\{li\}|\{ol\}/g, "");
 }
 
 // Ready-made colours for the text box
-export const TEXT_COLOR_OPTIONS = ["#FFFFFF", "#F2C14E", "#FFD166", "#7EC8E3", "#5FD3A8", "#FF8A80", "#E9B44C", "#B5452D"];
-export const HIGHLIGHT_OPTIONS = ["#FFF176", "#A7F3D0", "#BAE6FD", "#FBCFE8", "#FDE68A", "#FF6B6B", "#FDBA74", "#C4B5FD"];
+export const TEXT_COLOR_OPTIONS = ["#FFFFFF", "#F2C14E", "#FFD166", "#7EC8E3", "#5FD3A8", "#FF8A80", "#E9B44C", "#B5452D", "#FFB4A2", "#D8B4FE"];
+export const HIGHLIGHT_OPTIONS = ["#FFF176", "#A7F3D0", "#BAE6FD", "#FBCFE8", "#FDE68A", "#FF6B6B", "#FDBA74", "#C4B5FD", "#FFD6A5", "#C7F9CC"];
 
 // Removes colour markers (text colour or highlight) inside a piece of text
 export function stripColorMarkers(text: string, kind: "text" | "highlight"): string {

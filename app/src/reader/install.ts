@@ -53,7 +53,7 @@ export const snoozed = () => Number(get(SNOOZE_KEY) || 0) > Date.now();
 
 // Tell the server once; if it fails (offline), try again next time the app opens
 // Which installed app is counting: the reader, the team app, or the Scripture app (all on this one site)
-export type InstallApp = "nau-mpro" | "church-tools" | "scripture";
+export type InstallApp = "nau-mpro" | "church-tools" | "scripture" | "pastor";
 
 export async function countInstall(how: "home screen" | "browser prompt", app: InstallApp = "nau-mpro") {
   if (app === "nau-mpro") markInstalled();

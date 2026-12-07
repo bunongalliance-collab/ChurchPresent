@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildServiceDeck, parseItems, type ProgramInput, type Resources } from "./servicePresentation";
-import type { Lines } from "./orderLines";
+import { normalizeLines, type Lines } from "./orderLines";
 
 const O = { font: "Arial", bg: "#213648", fg: "#f5f2ea" };
 const L = (id: string, level: number, text: string, extra: Partial<{ songId: string; readingId: string; studyId: string }> = {}) => ({ id, level, text, ...extra });
@@ -11,7 +11,8 @@ const program = (lines: Lines, extra: Partial<ProgramInput> = {}): ProgramInput 
 const text = (s: { rows?: string[] }) => (s.rows ?? []).join(" | ");
 
 describe("service presentation", () => {
-  const lines: Lines = {
+  // A saved order from the five-stage version (stage 4 = Fellowship), moved to the four sections when it is opened
+  const lines: Lines = normalizeLines({
     0: [
       L("a", 0, "Prelude"), L("b", 0, "Welcome & Call to Worship"), L("b1", 1, "Pastor"), L("b2", 2, "Pastor Sam"),
       L("c", 0, "Opening Song"), L("c1", 1, "12. Brah Yê-su", { songId: "s1" }), L("c2", 2, "Worship team"),
@@ -21,7 +22,7 @@ describe("service presentation", () => {
     2: [L("f", 0, "Scripture Reading"), L("f1", 1, "Psalm 23", { studyId: "st1" }), L("f2", 2, "Rnăk Ui"), L("g", 0, "Reading"), L("g1", 1, "Call to Worship", { readingId: "r1" })],
     3: [L("h", 0, "Closing Song"), L("i", 0, "Offering & Announcements")],
     4: [L("j", 0, "Sok Nh'hor"), L("j1", 1, "Mbỡ A"), L("j2", 1, "Mbỡ B")],
-  };
+  } as unknown as Lines) as Lines;
   const songs: Resources["songs"] = {
     s1: { id: "s1", title: "Brah Yê-su", number: "12", lyrics: "Verse 1\nBrah Yê-su kơ lơm ia\n\nChorus\nHơ-ngăn Brah" },
     s2: { id: "s2", title: "Kơ lơm ia", number: "5", lyrics: "Verse 1\nMbĕng hom găp, Brah Huĕng Ueh ơi" },
@@ -100,7 +101,7 @@ describe("service presentation", () => {
 
   it("continues a long list of names on more slides, keeping the title", () => {
     const names = Array.from({ length: 30 }, (_, i) => L(`n${i}`, 1, `Name number ${i + 1}`));
-    const deck = buildServiceDeck(program({ 4: [L("j", 0, "Sok Nh'hor"), ...names] }), none, O);
+    const deck = buildServiceDeck(program({ 1: [L("j", 0, "Sok Nh'hor"), ...names] }), none, O);
     const e = deck.outline[1];
     expect(e.count).toBeGreaterThan(1);
     expect(deck.slides[e.first + 1].rows![0]).toBe("Sok Nh'hor (continued)");

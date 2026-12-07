@@ -3,6 +3,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { recordVisit } from './api/_visit-core.js'
 import { recordInstall } from './api/_install-core.js'
+import { handleFacebook } from './api/_facebook-core.js'
 import { cardPng, fetchVerse, originOf, parseRef, verseHtml } from './api/_verse-core.js'
 import { fileURLToPath } from 'node:url'
 
@@ -95,6 +96,30 @@ function installDevProxy(supabaseUrl: string, serviceKey: string): Plugin {
   }
 }
 
+// Local stand-in for api/facebook.js (posting verses to a Facebook Page), so it works in `npm run dev`
+// with FB_APP_ID, FB_APP_SECRET and SUPABASE_SERVICE_ROLE_KEY in app/.env.local.
+function facebookDevProxy(env: Record<string, string>): Plugin {
+  return {
+    name: 'facebook-dev-proxy',
+    configureServer(server) {
+      server.middlewares.use('/api/facebook', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json')
+        if (req.method !== 'POST') { res.statusCode = 405; res.end(JSON.stringify({ code: 'method', error: 'method not allowed' })); return }
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        let body = null
+        try { body = JSON.parse(raw) } catch { /* not JSON: handleFacebook answers 400 */ }
+        const { status, body: out } = await handleFacebook({ headers: req.headers, body, env: {
+          SUPABASE_URL: env.VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+          FB_APP_ID: env.FB_APP_ID, FB_APP_SECRET: env.FB_APP_SECRET, FB_GRAPH_VERSION: env.FB_GRAPH_VERSION,
+        } })
+        res.statusCode = status
+        res.end(JSON.stringify(out))
+      })
+    },
+  }
+}
+
 // The PWA plugin adds the team app's manifest link to every page. The reader has its own,
 // so remove the extra one there (the reader installs as "Nau Mpro", not as the team app).
 function readerOwnManifest(): Plugin {
@@ -104,7 +129,7 @@ function readerOwnManifest(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
-        if (!ctx.path.startsWith('/nau-mpro/') && !ctx.path.startsWith('/scripture/') && !ctx.path.startsWith('/nau-brah-ndu-ngoi/') && !ctx.path.startsWith('/bible/')) return html
+        if (!ctx.path.startsWith('/nau-mpro/') && !ctx.path.startsWith('/scripture/') && !ctx.path.startsWith('/nau-brah-ndu-ngoi/') && !ctx.path.startsWith('/bible/') && !ctx.path.startsWith('/pastor/')) return html
         return html.replace(/\s*<link rel="manifest" href="\/manifest\.webmanifest"\s*\/?>/g, '')
       },
     },
@@ -120,6 +145,7 @@ export default defineConfig(({ mode }) => {
       // SUPABASE_SERVICE_ROLE_KEY: server only (no VITE_ prefix), read from app/.env.local; never bundled into the page
       visitDevProxy(env.VITE_SUPABASE_URL ?? '', env.VITE_SUPABASE_ANON_KEY ?? '', env.SUPABASE_SERVICE_ROLE_KEY ?? ''),
       installDevProxy(env.VITE_SUPABASE_URL ?? '', env.SUPABASE_SERVICE_ROLE_KEY ?? ''),
+      facebookDevProxy(env),
       verseDevProxy(env.VITE_SUPABASE_URL ?? '', env.VITE_SUPABASE_ANON_KEY ?? ''),
       VitePWA({
         registerType: 'autoUpdate',
@@ -142,12 +168,12 @@ export default defineConfig(({ mode }) => {
           // The main bundle is about 2.3 MB; the default 2 MB limit left it out of the offline cache
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           // The Nau Mpro reader's manifest and lyric fonts are saved too, so the reader opens offline
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'nau-mpro/*.webmanifest', 'scripture/*.webmanifest', 'nau-brah-ndu-ngoi/*.webmanifest', 'fonts/NotoSerif-*.ttf'],
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'nau-mpro/*.webmanifest', 'scripture/*.webmanifest', 'nau-brah-ndu-ngoi/*.webmanifest', 'pastor/*.webmanifest', 'fonts/NotoSerif-*.ttf'],
           // Reader fonts: only the Latin and Vietnamese letter sets are needed
           globIgnores: ['**/*-cyrillic-*.woff2', '**/*-cyrillic-ext-*.woff2', '**/*-greek-*.woff2', '**/*-greek-ext-*.woff2'],
           navigateFallback: 'index.html',
           // The reader is its own page: never answer it with the team app's page
-          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/],
+          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/],
           runtimeCaching: [
             {
               // Songs, presentations and scripture studies: the last copy is used when offline
@@ -203,6 +229,7 @@ export default defineConfig(({ mode }) => {
           reader: fileURLToPath(new URL('./nau-mpro/index.html', import.meta.url)),
           scripture: fileURLToPath(new URL('./scripture/index.html', import.meta.url)),
           bible: fileURLToPath(new URL('./nau-brah-ndu-ngoi/index.html', import.meta.url)),
+          pastor: fileURLToPath(new URL('./pastor/index.html', import.meta.url)),
         },
       },
     },

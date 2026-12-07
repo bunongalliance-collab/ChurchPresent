@@ -19,6 +19,8 @@ const KEYS = [
   "lyricsFavorites", "lyricsRecent", "readingFavourites", "readingRecent", "scriptureFavorites", "scriptureRecent",
   // The projector deck and its position, notes, the current church
   "lyricsDeck", "projectorIndex", "userNotes", "builtInNotesAdded", "church.current",
+  // The Pastor page's saved lists (prayer requests, Sunday, work, plans), kept per account and church
+  "pastorCache",
 ];
 
 type Saved = { local: Record<string, string>; session: Record<string, string> };

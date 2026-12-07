@@ -247,7 +247,7 @@ export default function Recorder() {
       <div className="rc">
         <header className="rc-top">
           <div>
-            <h1>Recorder</h1>
+            <h1 className="sr-only">Recorder</h1>
           </div>
           <div className="rc-actions">
             {rec ? (

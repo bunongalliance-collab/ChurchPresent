@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { editorHtml, editorToText, markerToVisible, spaceVerseNumbers, visibleToMarker } from "../lib/richeditor";
+import { backspaceInList, enterInList, markdownShortcut } from "../lib/lists";
 
 // The formatted text box: type or paste, select text to format it. Formatting markers are hidden
 // (the text shows as formatted), the same box the Scripture page uses.
@@ -97,11 +98,17 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
     h.at = 0;
     onChange(v);
   };
+  // A caret to put back once the box has been redrawn (set by list keys and shortcuts). It is set in the same
+  // render, so typing that follows lands in the right place.
+  const pendingCaret = useRef<{ start: number; end: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el && value !== last.current) {
       el.innerHTML = editorHtml(value, numbers);
       last.current = value;
+      const p = pendingCaret.current;
+      pendingCaret.current = null;
+      if (p) setTextSelection(el, value, p.start, p.end);
     }
   }, [value]);
   useEffect(() => {
@@ -131,9 +138,30 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
         if (!el) return;
         const t = editorToText(el);
         last.current = t;
+        // "- " / "* " / "1. " at the start of a line starts a list (the box then redraws with the list)
+        const caret = liveSelection(id, t);
+        const started = caret ? markdownShortcut(t, caret.start) : null;
+        if (started) {
+          pendingCaret.current = { start: started.start, end: started.end };
+          onChange(started.text);
+          return;
+        }
         onChange(t);
       }}
       onKeyDown={(e) => {
+        // Enter and Backspace in a list (see lib/lists.ts)
+        if (!e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === "Enter" || e.key === "Backspace")) {
+          const at = liveSelection(id, value);
+          if (at) {
+            const r = e.key === "Enter" ? enterInList(value, at.start, at.end) : backspaceInList(value, at.start, at.end);
+            if (r) {
+              e.preventDefault();
+              pendingCaret.current = r.text === value ? null : { start: r.start, end: r.end };
+              onChange(r.text);
+              return;
+            }
+          }
+        }
         if (!(e.metaKey || e.ctrlKey)) return;
         const k = e.key.toLowerCase();
         if (k === "z") { e.preventDefault(); step(!e.shiftKey); }

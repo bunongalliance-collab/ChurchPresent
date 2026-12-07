@@ -1,0 +1,15 @@
+{
+  "name": "Pastor",
+  "short_name": "Pastor",
+  "description": "The pastor's work in one place: this Sunday, prayer requests, the sermon planner.",
+  "id": "/pastor/",
+  "start_url": "/pastor/",
+  "scope": "/pastor/",
+  "display": "standalone",
+  "theme_color": "#1D503A",
+  "background_color": "#EEF3F6",
+  "icons": [
+    { "src": "/pastor/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pastor/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

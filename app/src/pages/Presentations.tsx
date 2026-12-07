@@ -23,9 +23,19 @@ interface Row {
 }
 
 type SortBy = "modified" | "name" | "date";
+// Which decks the list shows: everyone's (All), shared with the team, only the maker's (Only me), or with a real service date
+type VisFilter = "all" | "team" | "private" | "scheduled";
+const VIS_PILLS: [VisFilter, string][] = [["all", "All"], ["team", "Team"], ["private", "Only me"], ["scheduled", "Scheduled"]];
 
 // The service date is kept inside the presentation data (no database change)
 const serviceDateOf = (r: Row) => (typeof r.data.serviceDate === "string" ? r.data.serviceDate : "");
+// A real service date: YYYY-MM-DD with a sensible year (empty dates and years like 0002 don't count)
+const hasServiceDate = (r: Row) => {
+  const d = serviceDateOf(r);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const y = Number(d.slice(0, 4));
+  return y >= 2000 && y <= 2100;
+};
 
 // Counts shown in the list, worked out from the saved items (no new table or columns)
 function countsOf(data: PresentationData) {
@@ -46,6 +56,7 @@ export default function Presentations() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("modified");
+  const [vis, setVis] = useState<VisFilter>("all");
   const [, setStatus] = useState("");
   const [, setError] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -97,16 +108,16 @@ export default function Presentations() {
   const churchId = useChurch().current?.id;
   const listed = useMemo(() => rows.filter((r) => shownInChurch(r.church, churchId)), [rows, churchId]);
 
-  // The five most recently modified, always by date, whatever the sort
-  const recent = useMemo(
-    () => [...listed].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 5),
-    [listed],
-  );
-
-  // Search by title, then sort
+  // Search by title and the visibility pill, then sort what is left
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = listed.filter((r) => !q || r.title.toLowerCase().includes(q));
+    const list = listed.filter((r) => {
+      if (q && !r.title.toLowerCase().includes(q)) return false;
+      if (vis === "team") return !r.private;
+      if (vis === "private") return r.private;
+      if (vis === "scheduled") return hasServiceDate(r);
+      return true;
+    });
     return list.sort((a, b) => {
       if (sortBy === "name") return a.title.localeCompare(b.title, undefined, { numeric: true });
       if (sortBy === "date") {
@@ -119,7 +130,10 @@ export default function Presentations() {
       }
       return b.updated.localeCompare(a.updated);
     });
-  }, [listed, query, sortBy]);
+  }, [listed, query, vis, sortBy]);
+
+  const filtersOn = query.trim() !== "" || vis !== "all";
+  const clearFilters = () => { setQuery(""); setVis("all"); };
 
   // ---------- Actions ----------
   // Open in Builder: the builder reads the id from the address (#builder:<id>) and restores everything
@@ -213,15 +227,22 @@ export default function Presentations() {
           const busy = busyId === r.id;
           return (
             <div className={`pl-row${r.private ? " is-private" : ""}`} role="row" key={r.id}>
-              <span role="cell" className="pl-title" data-label="Title">
-                <strong>{r.title || "(untitled)"}</strong>
+              <span role="cell" className="pl-title" data-label="Title" title={r.private ? "Only you can see this." : undefined}>
+                <strong title={r.title || "(untitled)"}>{r.title || "(untitled)"}</strong>
                 <span className="pl-vis">
                   <VisSwitch isPrivate={r.private} canChange={r.owner === userId} busy={busy} what={r.title || "this presentation"} onChange={(on) => void setPrivate(r, on)} />
                 </span>
-                {r.private && <span className="vis-note">Only you can see this.</span>}
               </span>
               <span role="cell" data-label="Service date">
-                <input type="date" value={serviceDateOf(r)} onChange={(e) => setServiceDate(r, e.target.value)} aria-label="Service date" disabled={!!busyId} />
+                <input
+                  type="date"
+                  className={`pl-date${serviceDateOf(r) && !hasServiceDate(r) ? " is-bad" : ""}`}
+                  value={serviceDateOf(r)}
+                  onChange={(e) => setServiceDate(r, e.target.value)}
+                  aria-label="Service date"
+                  title={serviceDateOf(r) && !hasServiceDate(r) ? "Check the service year (outside 2000–2100)" : undefined}
+                  disabled={!!busyId}
+                />
               </span>
               <span role="cell" data-label="Last modified">{dateText(r.updated)}</span>
               <span role="cell" data-label="Songs">{c.songs}</span>
@@ -229,10 +250,10 @@ export default function Presentations() {
               <span role="cell" data-label="Custom">{c.custom}</span>
               <span role="cell" data-label="Slides">{c.total}</span>
               <span role="cell" className="pl-actions">
-                <button className="primary small" onClick={() => openInBuilder(r.id)} disabled={busy}>Open in Builder</button>
+                <button className="primary small" onClick={() => openInBuilder(r.id)} disabled={busy} aria-label={`Open in Builder: ${r.title || "presentation"}`}>Open</button>
                 <button className="secondary small" onClick={() => present(r)} disabled={busy || c.total === 0}>Present</button>
                 <details className="pl-more">
-                  <summary aria-label={`More actions for ${r.title || "this presentation"}`}>More</summary>
+                  <summary aria-label={`More actions for ${r.title || "this presentation"}`}>•••</summary>
                   <div className="pl-menu">
                     <button onClick={(e) => { closeMenu(e); download(r); }} disabled={busy || c.total === 0}>Download .pptx</button>
                     <button onClick={(e) => { closeMenu(e); startDuplicate(r); }} disabled={busy}>Duplicate</button>
@@ -256,7 +277,7 @@ export default function Presentations() {
       <div className="pl-page lt">
         <header className="pl-top">
           <div>
-            <h1>Presentations</h1>
+            <h1 className="sr-only">Presentations</h1>
           </div>
           <button className="primary" onClick={() => { window.location.hash = "#builder"; }}>New presentation</button>
         </header>
@@ -278,14 +299,15 @@ export default function Presentations() {
 
         {!empty && listed.length > 0 && (
           <>
-            <section className="pl-section pl-recent">
-              <h2>Recently modified</h2>
-              <Table list={recent} />
-            </section>
-
             <section className="pl-section pl-all">
               <div className="pl-tools">
                 <h2>All presentations</h2>
+                <p className="pl-count tabular-nums" aria-live="polite">{listed.length} {listed.length === 1 ? "deck" : "decks"} · {filtered.length} shown</p>
+                <div className="pl-pills" role="group" aria-label="Show">
+                  {VIS_PILLS.map(([k, label]) => (
+                    <button key={k} type="button" className={`pl-pill${vis === k ? " on" : ""}`} aria-pressed={vis === k} onClick={() => setVis(k)}>{label}</button>
+                  ))}
+                </div>
                 <input type="search" placeholder="Search by title" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search by title" />
                 <label className="pl-sort">Sort by
                   <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortBy)}>
@@ -304,7 +326,12 @@ export default function Presentations() {
                   <button className="secondary small" onClick={() => setDupFor(null)}>Cancel</button>
                 </div>
               )}
-              {filtered.length === 0 && <p className="empty">No presentations match "{query}".</p>}
+              {filtered.length === 0 && (
+                <div className="pl-nomatch">
+                  <p>No presentations match{query.trim() ? <> "{query.trim()}"</> : null}{vis !== "all" ? <> in {VIS_PILLS.find(([k]) => k === vis)?.[1]}</> : null}.</p>
+                  {filtersOn && <button type="button" className="secondary small" onClick={clearFilters}>Clear filters</button>}
+                </div>
+              )}
               {sortBy === "date" && filtered.length > 0 ? (
                 // Grouped by service month, latest first
                 Array.from(new Set(filtered.map((r) => (serviceDateOf(r) ? serviceDateOf(r).slice(0, 7) : "")))).map((month) => {

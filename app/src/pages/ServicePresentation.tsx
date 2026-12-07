@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import NavBar from "../components/NavBar";
+import { StepPill, useCarousel } from "../components/StepPill";
 import { PROJECTOR_KEY, renderStage, type ProjDeck, type ProjSlide } from "./Projector";
 import { flatten, type Item, type Settings } from "./Builder";
 import { buildOutput } from "./Scripture";
@@ -170,6 +171,13 @@ export default function ServicePresentation() {
     outline: result.outline.filter((o) => o.count > 0).map((o) => ({ title: o.detail ? `${o.item}: ${o.detail}` : o.item, first: o.first, count: o.count, item: o.item, detail: o.detail })) } : null), [result]);
   const total = deck?.slides.length ?? 0;
   const at = Math.min(index, Math.max(0, total - 1));
+  // The program item each slide belongs to (for the label over the preview and under each thumbnail)
+  const slideItem = useMemo(() => {
+    const names: string[] = [];
+    for (const e of result?.outline ?? []) for (let k = 0; k < e.count; k++) names[e.first + k] = e.item;
+    return names;
+  }, [result]);
+  const onItem = (e: { first: number; count: number }) => at >= e.first && at < e.first + e.count;
 
   // Arrow keys move through the preview (not while typing)
   useEffect(() => {
@@ -213,13 +221,16 @@ export default function ServicePresentation() {
   const known = signedIn && list.some((x) => x.id === picked);
   const itemCount = parseItems(lines).length;
 
+  const { gridRef, step, goStep, onGridScroll } = useCarousel();
+  const stepPill = <StepPill labels={["Order", "Preview", "Show"]} step={step} onGo={goStep} />;
+
   return (
     <>
-      <NavBar />
+      <NavBar center={stepPill} />
       <div className="ss lt">
         <header className="ss-top">
           <div>
-            <h1>Service presentation</h1>
+            <h1 className="sr-only">Service presentation</h1>
             {result && result.warnings.length > 0 && (
               <p className="ss-status"><button type="button" className="ss-warnlink" onClick={() => setShowWarnings((v) => !v)} aria-expanded={showWarnings}>{result.warnings.length} thing{result.warnings.length === 1 ? "" : "s"} to check</button></p>
             )}
@@ -244,55 +255,82 @@ export default function ServicePresentation() {
           <p className="ss-empty">The Program has no items yet. Add items on the <a href="#program">Program page</a>, then come back.</p>
         )}
 
-        <div className="ss-grid">
-          <aside className="ss-outline" aria-label="Program order">
-            <div className="ss-pick">
-              <select aria-label="Program" value={known ? picked : ""} onChange={(e) => choose(e.target.value)}>
-                <option value="">On the Program page{!known && program.date ? ` · ${dayName(program.date)}` : ""}</option>
-                {groups.map(([name, items]) => items.length > 0 && (
-                  <optgroup key={name} label={name}>
-                    {items.map((x) => <option key={x.id} value={x.id}>{dayName(x.date)} · {x.title || "Service"}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-              {!signedIn && <small>Sign in to choose from your church’s programs.</small>}
-            </div>
-            <h2>Program order</h2>
-            {result?.outline.map((e, i) => {
-              const showStage = i > 0 && (i === 1 || e.stage !== result.outline[i - 1].stage);
-              return (
-                <div key={`${e.item}-${i}`}>
-                  {showStage && <p className="ss-stage">{stageName(e.stage)}</p>}
-                  <button type="button" className={`ss-item${at >= e.first && at < e.first + e.count ? " on" : ""}`} onClick={() => setIndex(e.first)}>
-                    <span className="ss-item-name">{e.item}</span>
-                    {e.detail && <span className="ss-item-detail">{e.detail}</span>}
-                    <span className="ss-item-meta">{e.count} slide{e.count === 1 ? "" : "s"}{e.warnings.length > 0 && <span className="ss-warnmark" title={e.warnings.join(" ")}> ⚠ check</span>}</span>
-                  </button>
-                </div>
-              );
-            })}
-          </aside>
-
-          <section className="ss-preview ss-screen" aria-label="Slide preview">
-            {deck && total > 0 ? (
-              <>
-                <div className="ss-stagewrap">{renderStage(deck.slides[at], deck, " in-pres")}</div>
-                <div className="ss-nav">
-                  <button type="button" className="secondary" onClick={() => setIndex(Math.max(0, at - 1))} disabled={at === 0}>← Previous</button>
-                  <span className="ss-count" aria-live="polite">Slide {at + 1} of {total}</span>
-                  <button type="button" className="secondary" onClick={() => setIndex(Math.min(total - 1, at + 1))} disabled={at >= total - 1}>Next →</button>
-                </div>
-                <div className="ss-thumbs" role="list" aria-label="All slides">
-                  {deck.slides.map((sl, i) => (
-                    <div key={i} role="listitem" className={`ss-thumb${i === at ? " on" : ""}`} aria-current={i === at ? "true" : undefined}>
-                      {renderStage(sl, deck, " in-pres", () => setIndex(i))}
-                      <span className="ss-thumb-n">{i + 1}</span>
-                    </div>
+        <div className="ss-grid" ref={gridRef} onScroll={onGridScroll}>
+          <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
+            <aside className="ss-outline" aria-label="Program order">
+              <div className="ss-pick">
+                <span className="ss-cap">Active service</span>
+                <select aria-label="Program" value={known ? picked : ""} onChange={(e) => choose(e.target.value)}>
+                  <option value="">On the Program page{!known && program.date ? ` · ${dayName(program.date)}` : ""}</option>
+                  {groups.map(([name, items]) => items.length > 0 && (
+                    <optgroup key={name} label={name}>
+                      {items.map((x) => <option key={x.id} value={x.id}>{dayName(x.date)} · {x.title || "Service"}</option>)}
+                    </optgroup>
                   ))}
-                </div>
-              </>
-            ) : <p className="ss-empty">{result ? "No slides yet." : "Building the slides…"}</p>}
-          </section>
+                </select>
+                {!signedIn && <small>Sign in to choose from your church’s programs.</small>}
+              </div>
+              <h2>Program order</h2>
+              {result?.outline.map((e, i) => {
+                const showStage = i > 0 && (i === 1 || e.stage !== result.outline[i - 1].stage);
+                return (
+                  <div key={`${e.item}-${i}`}>
+                    {showStage && <p className="ss-stage">{stageName(e.stage)}</p>}
+                    <button type="button" className={`ss-item${onItem(e) ? " on" : ""}`} onClick={() => setIndex(e.first)}>
+                      <span className="ss-item-head"><span className="ss-item-name">{e.item}</span>{onItem(e) && <span className="ss-live">Live</span>}</span>
+                      {e.detail && <span className="ss-item-detail">{e.detail}</span>}
+                      <span className="ss-item-meta">{e.count} slide{e.count === 1 ? "" : "s"}{e.warnings.length > 0 && <span className="ss-warnmark" title={e.warnings.join(" ")}> ⚠ check</span>}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </aside>
+          </div>
+          <div className={`lf-stop lf-s2${step === 1 ? " is-focused" : ""}`}>
+            <section className="ss-preview ss-screen" aria-label="Slide preview">
+              {deck && total > 0 ? (
+                <>
+                  <div className="ss-stagewrap">
+                    {renderStage(deck.slides[at], deck, " in-pres")}
+                    {slideItem[at] && <span className="ss-chip">{slideItem[at]}</span>}
+                  </div>
+                  <div className="ss-nav">
+                    <button type="button" className="secondary" onClick={() => setIndex(Math.max(0, at - 1))} disabled={at === 0}>← Previous</button>
+                    <span className="ss-count" aria-live="polite">Slide {at + 1} of {total}</span>
+                    <button type="button" className="secondary" onClick={() => setIndex(Math.min(total - 1, at + 1))} disabled={at >= total - 1}>Next →</button>
+                  </div>
+                  <div className="ss-thumbs" role="list" aria-label="All slides">
+                    {deck.slides.map((sl, i) => (
+                      <div key={i} role="listitem" className={`ss-thumb${i === at ? " on" : ""}`} aria-current={i === at ? "true" : undefined}>
+                        {renderStage(sl, deck, " in-pres", () => setIndex(i))}
+                        <span className="ss-thumb-cap"><span className="ss-thumb-n">Slide {i + 1}</span><span className="ss-thumb-t">{slideItem[i] ?? ""}</span></span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : <p className="ss-empty">{result ? "No slides yet." : "Building the slides…"}</p>}
+            </section>
+          </div>
+          <div className={`lf-stop lf-s3${step === 2 ? " is-focused" : ""}`}>
+            <div className="lv2-slideshow-col">
+            <header className="ss-top ss-top-copy">
+              <div>
+                <h1 className="sr-only">Service presentation</h1>
+                {result && result.warnings.length > 0 && (
+                  <p className="ss-status"><button type="button" className="ss-warnlink" onClick={() => setShowWarnings((v) => !v)} aria-expanded={showWarnings}>{result.warnings.length} thing{result.warnings.length === 1 ? "" : "s"} to check</button></p>
+                )}
+              </div>
+              <div className="ss-actions">
+                <a className="ss-link" href="#program">Open Program</a>
+                <button type="button" className="secondary" onClick={refresh}>Refresh</button>
+                <button type="button" className="secondary" onClick={() => window.print()} disabled={!total}>Print</button>
+                <button type="button" className="primary" onClick={present} disabled={!total}>Present</button>
+                <button type="button" className="secondary" onClick={presenterView} disabled={!total}>Presenter view</button>
+                <a className="ss-link" href="#recorder" target="_blank" rel="noopener">Record video ↗</a>
+              </div>
+            </header>
+            </div>
+          </div>
         </div>
 
         {/* Printing: one slide per landscape page. Hidden on screen. */}

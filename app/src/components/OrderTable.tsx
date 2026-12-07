@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { STAGES } from "../lib/programPdf";
-import { ITEMS, groupEnd, subKind, type Line, type Lines } from "../lib/orderLines";
+import { ITEMS, ITEM_BUNONG, STAGE_BUNONG, groupEnd, subKind, type Line, type Lines } from "../lib/orderLines";
 // A suggestion: date sorts newest first; id is the saved song, reading or study; recent puts it under "Recent"
 export type Option = { value: string; label?: string; date?: string; id?: string; recent?: boolean };
 
@@ -35,9 +35,9 @@ function rowsOf(s: number, list: Line[]): TRow[] {
 }
 
 // A text cell with suggestions that open on focus (songs, passages, readings, names). Typing narrows the list.
-function Cell({ value, onChange, onPick, options, placeholder, label, groups }: {
+function Cell({ value, onChange, onPick, options, placeholder, label, groups, needs }: {
   value: string; onChange: (v: string) => void; onPick?: (o: Option) => void; options?: Option[];
-  placeholder: string; label: string; groups?: [string, string];
+  placeholder: string; label: string; groups?: [string, string]; needs?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);
@@ -56,7 +56,8 @@ function Cell({ value, onChange, onPick, options, placeholder, label, groups }: 
   };
   return (
     <span className="ot-cellwrap">
-      <input className="ot-cell" value={value} placeholder={placeholder} aria-label={label}
+      <input className={`ot-cell${needs && !value.trim() ? " needs" : ""}`} value={value} placeholder={placeholder} aria-label={label}
+        aria-invalid={needs && !value.trim() ? true : undefined}
         role={options ? "combobox" : undefined} aria-expanded={options ? open && shown.length > 0 : undefined} aria-autocomplete={options ? "list" : undefined}
         onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 120)}
         onChange={(e) => { setTyped(true); setOpen(true); setHi(-1); onChange(e.target.value); }} onKeyDown={onKey} />
@@ -228,7 +229,7 @@ export default function OrderTable({ lines, setLines, songOptions = [], passageO
           const stageName = stage.charAt(0) + stage.slice(1).toLowerCase();
           return (
             <div className="ot-stage" key={s} role="rowgroup" aria-label={stageName}>
-              <div className="ot-stage-name" role="row"><span role="cell">{stageName}</span></div>
+              <div className="ot-stage-name" role="row"><span role="cell">{stageName}{STAGE_BUNONG[s] && <span className="ot-gloss"> · {STAGE_BUNONG[s]}</span>}</span></div>
               {rows.map((r) => {
                 const item = l[r.item];
                 const sub = r.sub !== null ? l[r.sub] : null;
@@ -247,9 +248,10 @@ export default function OrderTable({ lines, setLines, songOptions = [], passageO
                       {r.first
                         ? <input className="ot-cell ot-item" value={item.text} placeholder="Item name" aria-label={`Item in ${stageName}`} onChange={(e) => edit(s, r.item, { text: e.target.value })} />
                         : <span className="ot-cont" aria-hidden="true">↳</span>}
+                      {r.first && ITEM_BUNONG[item.text] && <span className="ot-gloss ot-gloss-block">{ITEM_BUNONG[item.text]}</span>}
                     </span>
                     <span role="cell" data-line={sub?.id}>
-                      <Cell value={sub?.text ?? ""} placeholder={subPh} label={`${item.text || "Item"}: song, passage or reading`} options={opts} groups={groups}
+                      <Cell needs value={sub?.text ?? ""} placeholder={subPh} label={`${item.text || "Item"}: song, passage or reading`} options={opts} groups={groups}
                         onChange={(v) => setSub(r, v)} onPick={(o) => setSub(r, o.value, { kind, id: o.id })} />
                     </span>
                     <span role="cell">
@@ -277,7 +279,7 @@ export default function OrderTable({ lines, setLines, songOptions = [], passageO
                 <button type="button" className="ot-addbtn" aria-expanded={adding === s} onClick={() => setAdding(adding === s ? null : s)}>+ Add an item</button>
                 {adding === s && (
                   <div className="ot-picker" role="menu" aria-label={`Add an item to ${stageName}`}>
-                    {ITEMS.map((n) => <button key={n} role="menuitem" onClick={() => addItem(s, n)}>{n}</button>)}
+                    {ITEMS.filter((n) => ITEM_BUNONG[n]).map((n) => <button key={n} role="menuitem" onClick={() => addItem(s, n)}>{n}<span className="ot-gloss"> · {ITEM_BUNONG[n]}</span></button>)}
                     <button role="menuitem" className="ot-other" onClick={() => addItem(s, "")}>Something else…</button>
                   </div>
                 )}

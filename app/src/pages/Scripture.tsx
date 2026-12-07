@@ -1,17 +1,16 @@
-import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "./ScriptureLight.css";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { QUEUED_NOTE, newId, saveRow, NOTHING_CHANGED } from "../lib/outbox";
-import { canDeleteWork, saveChurchId, useChurch } from "../lib/church";
+import { saveChurchId, useChurch } from "../lib/church";
 import { GONE_NOTE, lostAccess, shownInChurch, useRecheck } from "../lib/access";
 import { toast } from "../lib/toast";
 import PptxGenJS from "pptxgenjs";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, supabase } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
-import { recordAdded } from "../lib/slideshowQueue";
+import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
+import { StepPill, useCarousel } from "../components/StepPill";
 import VisSwitch from "../components/VisSwitch";
 import { buildDeck, COLOR_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, USABLE_H } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
@@ -21,8 +20,11 @@ import { fmtAt, markerToVisible, NO_FMT, tokenLenAt, visibleToMarker } from "../
 import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible";
 import { addForSlides, claimForSlides, passCode, readForSlides, releaseForSlides, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { savedBook } from "../bible/data";
+import FacebookPost, { FbMark } from "../components/FacebookPost";
+import FormatCard from "../components/FormatCard";
+import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
+import { verseMessage } from "../lib/facebook";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
-import "./ScriptureReference.css";
 
 // Theme colours for the Scripture page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
 const SCRIPTURE_THEMES: { name: string; bg: string; fg: string; num?: string }[] = [
@@ -178,7 +180,9 @@ type SlideFormat = SlideFmt & { size?: number; bg?: string; numColor?: string };
 export interface OutSlide { label: string; ref?: string; rows: string[]; wrap?: boolean; verse: boolean; align?: "left" | "center" | "right" | "justify"; fmt?: SlideFormat; bg?: string; fg?: string; font?: string; size?: number; numColor?: string; segs?: RichSeg[][] }
 
 
-export function buildOutput(slides: StudySlide[], look: Look): { size: number; slides: OutSlide[]; warnings: string[] } {
+export function buildOutput(slideList: StudySlide[], look: Look): { size: number; slides: OutSlide[]; warnings: string[] } {
+  // List items show as "• " or "1. " on the slides
+  const slides = slideList.map((s) => ({ ...s, text: expandLists(s.text) }));
   const warnings: string[] = [];
   const all = slides.filter((s) => s.text.trim()).map((s) => s.text).join("\n");
   // Automatic size never goes above the recommended size
@@ -356,8 +360,6 @@ export default function Scripture() {
   }, [newIds]);
   const incomingLabel = (r: Incoming) => `${incomingNames[`${r.bible}|${r.code}`] || bookName(r.code)} ${r.ch}:${r.v1}${r.v2 > r.v1 ? `-${r.v2}` : ""}`;
 
-  const [pickColor, setPickColor] = useState("#ff5050");
-  const [pickHighlight, setPickHighlight] = useState("#fff176");
   // The selection inside the text box, as stored-text offsets
   const [sel, setSel] = useState({ start: 0, end: 0 });
   const onSelect = useCallback((start: number, end: number) => setSel({ start, end }), []);
@@ -392,8 +394,6 @@ export default function Scripture() {
     update(selected.id, { text: r.text });
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
-  function applyColor() { applyColorHex(pickColor, "text"); }
-  function applyHighlight() { applyColorHex(pickHighlight, "highlight"); }
   // Removes the formatting markers from the selected text (or from all of it when nothing is selected)
   function clearMarkers() {
     if (!selected) return;
@@ -423,7 +423,17 @@ export default function Scripture() {
     update(selected.id, { text: r.text });
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
+  // Bulleted or numbered list on the selected lines; pressing the same list again turns it off
+  function applyList(kind: ListKind) {
+    if (!selected) return;
+    const at = liveSelection("sc-text", selected.text) ?? sel;
+    const r = toggleList(selected.text, at.start, at.end, kind);
+    update(selected.id, { text: r.text });
+    requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
+  }
   const user = session?.user ?? null;
+  // Share to Facebook: the passage slide being posted, and the post once it's made
+  const [fbShare, setFbShare] = useState<{ id: string; done?: { page: string; url: string } } | null>(null);
   const selected = slides.find((s) => s.id === selectedId) ?? null;
 
   // Versions to choose from: the Bibles in our own database first, then the YouVersion list (editable)
@@ -509,6 +519,17 @@ export default function Scripture() {
   }, []);
 
   useRecheck(() => void loadSaved(true), !!session);
+
+  // Opened from the Pastor page's My work: the address carries the study id (#scripture:<id>). Opened once it is in the list.
+  const pendingId = useRef(window.location.hash.match(/^#scripture:(.+)$/)?.[1] ?? "");
+  useEffect(() => {
+    const want = pendingId.current;
+    if (!want || !saved.some((x) => x.id === want)) return;
+    pendingId.current = "";
+    openStudy(want);
+    // openStudy only reads the list that was just loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved]);
   useEffect(() => {
     if (!fresh || !lostAccess(currentId, currentOwner, fresh.uid, fresh.ids)) return;
     resetStudy();
@@ -561,6 +582,7 @@ export default function Scripture() {
     if (!id) return;
     try { if (title.trim()) sessionStorage.setItem("pendingBuilderTitle", title.trim()); } catch { /* blocked */ }
     setAddedStudies((cur) => [...cur.filter((x) => x.id !== id), { id, label: title.trim() || "Scripture study" }]);
+    queueBuilderEntry({ kind: "scripture", id });
     recordAdded({ id, kind: "scripture", label: title.trim() || "Scripture study" });
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 2500);
@@ -576,26 +598,12 @@ export default function Scripture() {
   const [scRecent, setScRecent] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem(SC_RECENT_KEY) || "[]"); } catch { return []; }
   });
-  const [studyQuery, setStudyQuery] = useState("");
-  const moreRef = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (e: PointerEvent) => {
-      const d = moreRef.current;
-      if (d?.open && !d.contains(e.target as Node)) d.open = false;
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, []);
   useEffect(() => { try { localStorage.setItem(SC_FAV_KEY, JSON.stringify(scFavorites)); } catch { /* blocked */ } }, [scFavorites]);
   useEffect(() => { try { localStorage.setItem(SC_RECENT_KEY, JSON.stringify(scRecent)); } catch { /* blocked */ } }, [scRecent]);
 
   // The lists show the chosen church's studies
   const church = useChurch();
   const listed = saved.filter((st) => shownInChurch(st.church, church.current?.id));
-  const sq = studyQuery.trim().toLowerCase();
-  const studyMatches = sq
-    ? listed.filter((st) => `${st.title} ${st.reference} ${st.data.slides.map((x) => x.title).join(" ")}`.toLowerCase().includes(sq))
-    : [];
   const studyFavs = listed.filter((st) => scFavorites.includes(st.id));
   const studyRecent = scRecent.map((id) => listed.find((st) => st.id === id)).filter((st): st is SavedStudy => !!st);
 
@@ -687,23 +695,6 @@ export default function Scripture() {
   function resetStudy() {
     setCurrentId(""); setTitle("Scripture study"); setSlides([]); setSelectedId(""); setPreviewIndex(0);
     say("New study. Add a slide to start.");
-  }
-
-  function duplicateStudy() {
-    setCurrentId("");
-    setTitle(`${title} (copy)`);
-    say("Copy ready. Press Save to keep it as a new study.");
-  }
-
-  async function deleteStudy() {
-    if (!currentId) { newStudy(); return; }
-    if (!supabase || !user) { say("Sign in to delete saved studies.", true); return; }
-    if (!(await askConfirm(`Delete "${title}"? This cannot be undone.`))) return;
-    const r = await saveRow({ table: "scripture_studies", op: "delete", id: currentId });
-    if (r.status === "error") { say("Could not delete: " + r.message, true); return; }
-    if (r.status === "sent") await loadSaved();
-    resetStudy();
-    say(r.status === "queued" ? QUEUED_NOTE : "Study deleted.");
   }
 
   // ---------- Slide list ----------
@@ -887,13 +878,16 @@ export default function Scripture() {
   // ---------- Layout ----------
   const settingsSummary = `${look.aspect} · ${look.font} · ${look.customSize > 0 ? `${look.customSize} pt` : "Auto size"} · ${look.perSlide} lines per slide`;
 
+  const { gridRef, step, goStep, onGridScroll } = useCarousel();
+  const stepPill = <StepPill labels={["Slides", "Words", "Preview", "Show"]} step={step} onGo={goStep} />;
+
   return (
     <>
-      <NavBar />
+      <NavBar center={stepPill} />
       <div className="sc rl lv2 lf ref">
         <header className="sc-top">
           <div className="sc-title">
-            <h1>Scripture Slides</h1>
+            <h1 className="sr-only">Scripture Slides</h1>
           </div>
           {incoming.length > 0 && !laterIncoming && (
             <section className="sc-incoming" aria-labelledby="sc-incoming-hd">
@@ -912,34 +906,25 @@ export default function Scripture() {
               </div>
             </section>
           )}
-          <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))} />
-          <div className="sc-actions">
-            <input className="sc-search" type="search" value={studyQuery} onChange={(e) => setStudyQuery(e.target.value)} placeholder="Search studies" aria-label="Search saved studies" />
+          <div className="lv2-top-desk">
+          <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))}>
+                      <div className="sc-actions">
             <button className={`sc-star${currentId && scFavorites.includes(currentId) ? " on" : ""}`} onClick={toggleStudyFavorite} disabled={!currentId} aria-label="Favourite this study" aria-pressed={!!currentId && scFavorites.includes(currentId)} title="Favourite">★</button>
             <select value={currentId} onChange={(e) => (e.target.value ? openStudy(e.target.value) : newStudy())} aria-label="Open a saved study">
               <option value="">{listed.length ? "Saved studies…" : user ? "No saved studies" : "Sign in to see studies"}</option>
-              {sq ? (
-                <optgroup label={`Results (${studyMatches.length})`}>
-                  {studyMatches.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}
-                </optgroup>
-              ) : (
-                <>
+                              <>
                   {studyFavs.length > 0 && <optgroup label="Favourites">{studyFavs.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
                   {studyRecent.length > 0 && <optgroup label="Recently used">{studyRecent.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
                   <optgroup label="All studies">{listed.map((st) => <option key={st.id} value={st.id}>{st.title}{st.private ? " · Only me" : ""}</option>)}</optgroup>
                 </>
-              )}
             </select>
             <button className="secondary" onClick={newStudy}>New study</button>
-            <details className="sc-more" ref={moreRef}>
-              <summary>More</summary>
-              <div className="sc-menu">
-                <button className="secondary" onClick={duplicateStudy} disabled={!currentId}>Duplicate</button>
-                <button className="secondary danger" onClick={deleteStudy} disabled={!currentId || (!!openSaved && !canDeleteWork(openSaved))} title={openSaved && !canDeleteWork(openSaved) ? "Only the person who made it, or a church admin, can delete it" : undefined}>Delete</button>
-              </div>
-            </details>
-            <button className="primary" onClick={present} disabled={!output.slides.length}>Present</button>
-            <button className="secondary" onClick={downloadPptx} disabled={!output.slides.length}>Download .pptx</button>
+          </div>
+              <div className="lv2-top-actions lv2-top-actions-desk">
+              <button className="secondary" onClick={downloadPptx} disabled={!output.slides.length}>Download PowerPoint</button>
+              <button className="primary" onClick={present} disabled={!output.slides.length}>Present</button>
+            </div>
+          </SlideshowStrip>
           </div>
           {openSaved?.private && <p className="vis-note sc-vis-note">Only you can see this study. Your team sees it once you switch to Team.</p>}
         </header>
@@ -959,307 +944,376 @@ export default function Scripture() {
 
 
 
-        <div className="sc-body lv2-grid">
-          {/* Edit the selected slide */}
-          <section className="sc-col sc-edit" aria-label="Edit slide">
-            <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
-              <button className="primary small step-save" onClick={() => void onSave()} disabled={busy}>Save Study</button>
-              {openSaved && (
-                <span className="sc-head-vis">
-                  <VisSwitch isPrivate={!!openSaved.private} canChange={!!user && openSaved.owner === user.id}
-                    what={openSaved.title || "this study"} onChange={(on) => void setStudyPrivate(on)} />
-                </span>
-              )}
-            </div>
-            {!selected && <p className="sc-empty">Pick a slide on the right to edit it, or add a new one.</p>}
-            {selected?.kind === "passage" && (
-              <>
-                <details className="sc-version">
-                  <summary>Bible version <span className="sc-version-now">{versions.find((b) => b.id === (selected.bible || defaultBible))?.name ?? ""}</span></summary>
-                  <div className="sc-radios" role="radiogroup" aria-label="Bible version">
-                    {versions.map((b) => (
-                      <label key={b.id} className="sc-radio">
-                        <input type="radio" name="bible" value={b.id} checked={(selected.bible || defaultBible) === b.id} onChange={() => update(selected.id, { bible: b.id })} />
-                        {b.name}
-                      </label>
-                    ))}
-                  </div>
-                  <button className="link small" onClick={() => setShowBibles((v) => !v)}>{showBibles ? "Close versions" : "Manage versions"}</button>
-                {showBibles && (
-                  <div className="sc-box">
-                    <ul className="bible-list">
-                      {bibles.map((b) => (
-                        <li key={b.id}>
-                          <span>{b.name} <small>({b.id})</small></span>
-                          <button className="secondary small" onClick={() => saveBibles(bibles.filter((x) => x.id !== b.id))}>Remove</button>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="grid2">
-                      <input placeholder="Bible ID (number)" value={newBibleId} onChange={(e) => setNewBibleId(e.target.value)} />
-                      <input placeholder="Name" value={newBibleName} onChange={(e) => setNewBibleName(e.target.value)} />
-                    </div>
-                    <button className="secondary small" onClick={addBible}>Add version</button>
-                  </div>
-                )}
-                </details>
-
-                <div className="sc-field">
-                  <span className="sc-label">Passage</span>
-                  <div className="passage-pick" onKeyDown={(e) => { if (e.key === "Enter" && !busy && (e.target as HTMLElement).matches("input, select")) { e.preventDefault(); fetchPassage(); } }}>
-                    <select value={selected.book ?? ""} onChange={(e) => update(selected.id, { book: e.target.value })} aria-label="Book">
-                      <option value="">Book…</option>
-                      {bookOptions.map(([name, code]) => <option key={code} value={code}>{name}</option>)}
-                      {availableBooks === null && bibleForBooks && bookCodes[bibleForBooks] === null && (
-                        <option disabled value="">Book list unavailable for this version</option>
-                      )}
-                    </select>
-                    <input type="number" min={1} value={selected.chapter ?? ""} placeholder="Chapter" aria-label="Chapter" onChange={(e) => update(selected.id, { chapter: e.target.value })} />
-                    <input type="number" min={1} value={selected.verseFrom ?? ""} placeholder="From" aria-label="First verse" onChange={(e) => update(selected.id, { verseFrom: e.target.value })} />
-                    <input type="number" min={1} value={selected.verseTo ?? ""} placeholder="To" aria-label="Last verse" onChange={(e) => update(selected.id, { verseTo: e.target.value })} />
-                    <button className="fetch" onClick={fetchPassage} disabled={busy}>{busy ? "Fetching…" : "Fetch passage"}</button>
-                  </div>
+        <div className="sc-body lv2-grid" ref={gridRef} onScroll={onGridScroll}>
+          <div className={`lf-stop lf-s1${step === 0 ? " is-focused" : ""}`}>
+            <section className="sc-col sc-slides" aria-label="Slides">
+              <div className="lv2-step-head"><span className="lv2-step-n">1</span><h2>Choose the slides</h2></div>
+              <div className="sc-start">
+                <span className="sc-start-tag">Start here</span>
+                <div className="sc-add">
+                  <button className="secondary small" onClick={() => addSlide("passage")}>+ Passage</button>
+                  <button className="secondary small" onClick={() => addSlide("custom")}>+ Custom</button>
                 </div>
-              </>
-            )}
-            {selected && selected.kind !== "passage" && (
-              <div className="sc-field">
-                <label className="sc-label" htmlFor="sc-title">Slide title</label>
-                <input id="sc-title" value={selected.title} onChange={(e) => update(selected.id, { title: e.target.value })} />
               </div>
-            )}
-            {selected && (
-              <>
-                <div className="sc-field">
-                  <label className="sc-label" htmlFor="sc-text">Text (one verse or line per row)</label>
-                  <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
-                </div>
-                <div className="sc-format-dock cmp">
-                <div className="sc-field">
-                  <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
-                  <div className="fmt-toolbar">
-                    <button className={`tool${activeNow().b? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!activeNow().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
-                    <button className={`tool${activeNow().i? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!activeNow().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
-                    <button className={`tool${activeNow().u? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!activeNow().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
-                    <label className="tool-color" title="Text colour for the selected text">Text <input type="color" value={pickColor} onChange={(e) => { setPickColor(e.target.value); applyColorHex(e.target.value, "text"); }} /></label>
-                    <button className="tool" onClick={applyColor} aria-label="Colour the selected text">Colour</button>
-                    <label className="tool-color" title="Highlight colour for the selected text">Highlight <input type="color" value={pickHighlight} onChange={(e) => { setPickHighlight(e.target.value); applyColorHex(e.target.value, "highlight"); }} /></label>
-                    <button className="tool" onClick={applyHighlight} aria-label="Highlight the selected text">Mark</button>
-                    <button className={`tool${activeNow().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!activeNow().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
-                    <button className={`tool${activeNow().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!activeNow().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
-                    <button className="tool" onClick={clearMarkers} aria-label="Clear formatting of the selected text">Clear</button>
-                    <label className="tool-color" title="Verse number colour">Verse no. <input type="color" value={selected.fmt?.numColor || look.numColor} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, numColor: e.target.value } })} /></label>
-                    <span className="fmt-align" role="group" aria-label="Text alignment">
-                      {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
-                        <button key={v} type="button" className={`tool${look.align === v ? " on" : ""}`} aria-pressed={look.align === v} title={title} aria-label={title} onClick={() => setLook({ ...look, align: v })}>{label}</button>
-                      ))}
-                    </span>
-                    <button className="tool" onClick={() => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) })} title="Remove all formatting from this slide">Reset</button>
-                  </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Colours</span><div className="rv2-row">
-                  <div className="fmt-swatch-row">
-                  <div className="fmt-swatches" aria-label="Ready-made text colours">
-                    {TEXT_COLOR_OPTIONS.map((c) => (
-                      <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColorHex(c, "text")}>A</button>
-                    ))}
-                  </div>
-                  <div className="fmt-swatches" aria-label="Ready-made highlight colours">
-                    {HIGHLIGHT_OPTIONS.map((c) => (
-                      <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColorHex(c, "highlight")}>A</button>
-                    ))}
-                  </div>
-                  </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
-                  <div className="fmt-size rl-qsize">
-                    <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: Math.max(20, (selected.fmt?.size ?? output.size) - 2) } })}>A−</button>
-                    <input type="range" min={20} max={200} step={1} value={selected.fmt?.size ?? output.size} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, size: parseInt(e.target.value, 10) } })} aria-label="Font size for this slide" />
-                    <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: Math.min(200, (selected.fmt?.size ?? output.size) + 2) } })}>A+</button>
-                    <output>{selected.fmt?.size ? `${selected.fmt.size} pt` : `Auto (${output.size} pt)`}</output>
-                    <button className="tool" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: undefined } })} disabled={!selected.fmt?.size}>Auto</button>
-                  </div>
-                  </div></div>
-                  <div className="rv2-line"><span className="lv2-field-label">Theme</span><div className="rv2-row">
-                  <div className="fmt-presets" role="group" aria-label="Recommended colours for this slide">
-                    {SCRIPTURE_THEMES.map((p) => (
-                      <button key={p.name} type="button" className={`sc-preset${selected.fmt?.bg === p.bg && selected.fmt?.color === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
-                        style={{ background: p.bg, color: p.fg }} onClick={() => update(selected.id, { fmt: { ...selected.fmt, bg: p.bg, color: p.fg, numColor: p.num } })}>Aa</button>
-                    ))}
-                  </div>
-                  </div></div>
-                </div>
-                </div>
-              </>
-            )}
-          </section>
-
-          {/* The slide sequence */}
-          <section className="sc-col sc-slides" aria-label="Slides">
-            <div className="lv2-step-head"><span className="lv2-step-n">1</span><h2>Choose the slides</h2></div>
-            <div className="sc-start">
-              <span className="sc-start-tag">Start here</span>
-              <div className="sc-add">
-                <button className="secondary small" onClick={() => addSlide("passage")}>+ Passage</button>
-                <button className="secondary small" onClick={() => addSlide("custom")}>+ Custom</button>
-              </div>
-            </div>
-            <ol className="sc-list">
-              {slides.map((s, i) => (
-                <li
-                  key={s.id}
-                  className={`sc-item${selectedId === s.id ? " selected" : ""}${newIds.includes(s.id) ? " sc-new" : ""}${dragId === s.id ? " dragging" : ""}${dragId && dragId !== s.id && dropAt === i ? " drop-before" : ""}${dragId && dragId !== s.id && dropAt === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
-                  draggable
-                  onDragStart={(e) => { setDragId(s.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
-                  onDragOver={(e) => {
-                    if (!dragId) return;
-                    e.preventDefault();
-                    const box = e.currentTarget.getBoundingClientRect();
-                    setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1);
-                  }}
-                  onDrop={(e) => { e.preventDefault(); if (dragId && dropAt !== null) moveTo(dragId, dropAt); setDragId(null); setDropAt(null); }}
-                  onDragEnd={() => { setDragId(null); setDropAt(null); }}
-                  title="Drag to reorder"
-                >
-                  <button className="sc-pick" onClick={() => setSelectedId(s.id)}>
-                    <span className="sc-num">{i + 1}</span>
-                    <span className="sc-pick-text">
-                      <strong>{s.title || (s.kind === "passage" ? "Passage (not fetched)" : "Untitled")}</strong>
-                      <small>{s.kind === "passage" ? "Passage" : s.kind === "questions" ? "Questions" : "Custom"}{newIds.includes(s.id) && <span className="sc-new-tag"> · New</span>}</small>
-                    </span>
-                  </button>
-                  <span className="sc-arrows">
-                    <button type="button" className="sc-arrow" onClick={() => move(s.id, -1)} disabled={i === 0} aria-label={`Move slide ${i + 1} up`} title="Move up">▲</button>
-                    <button type="button" className="sc-arrow" onClick={() => move(s.id, 1)} disabled={i === slides.length - 1} aria-label={`Move slide ${i + 1} down`} title="Move down">▼</button>
-                  </span>
-                  <details className="sc-dots">
-                    <summary aria-label="Slide actions">⋯</summary>
-                    <div className="sc-menu">
-                      <button className="secondary small" onClick={() => move(s.id, -1)} disabled={i === 0}>Move up</button>
-                      <button className="secondary small" onClick={() => move(s.id, 1)} disabled={i === slides.length - 1}>Move down</button>
-                      <button className="secondary small" onClick={() => duplicateSlide(s.id)}>Copy</button>
-                      <button className="secondary small danger" onClick={() => removeSlide(s.id)}>Remove</button>
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ol>
-            {!slides.length && <p className="sc-empty">No slides yet. Add a passage, custom or questions slide.</p>}
-          </section>
-
-          {/* The finished slides, several cards at once. Click a card to select that slide. */}
-          <section className="sc-col sc-preview" aria-label="Preview">
-            {/* The study name and Add to Presentation share the heading's row */}
-            <div className="lv2-step-head sc-preview-head">
-              <span className="lv2-step-n">3</span><h2>Preview the slides</h2>
-              <div className="sc-pres-add sc-pres-inline">
-                <label className="sc-footer-name">
-                  <span className="sr-only">Study name</span>
-                  <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Study name" />
-                </label>
-                <button className={`primary${justAdded ? " flash" : ""}`} onClick={addToPresentation} disabled={busy || !user}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
-              </div>
-            </div>
-            {shown.length ? (
-              <>
-                {(() => {
-                  const cur = shown[Math.min(previewIndex, shown.length - 1)];
-                  return (
-                    <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: cur.bg ?? look.bg, color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
-                      <div className="sc-big-text" style={{ textAlign: look.align, padding: SLIDE_PAD, ...(cur.ref ? { paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((cur.size ?? output.size) / 960) * 100}cqw` }}>
-                        {renderRows(cur.segs ?? cur.rows.map((r) => parseRich(r)), cur.numColor ?? look.numColor, "sc-big-vnum", look.align)}
-                      </div>
-                      {cur.label && look.showLabels && <div className="sc-big-tag" style={{ color: look.labelColor }}>{cur.label}</div>}
-                      {cur.ref && <div className="sc-big-ref">{cur.ref}</div>}
-                    </div>
-                  );
-                })()}
-                <div className="sc-cards">
-                  {shown.map((sl, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className={`sc-card${Math.min(previewIndex, shown.length - 1) === i ? " current" : ""}${look.aspect === "4:3" ? " ratio-43" : ""}${sl.ref ? " sc-passage" : ""}`}
-                      style={{ background: sl.bg ?? look.bg, color: sl.fg ?? look.fg, fontFamily: `${sl.font ?? look.font}, sans-serif` }}
-                      onClick={() => setPreviewIndex(i)}
-                      aria-label={`Slide ${i + 1}`}
-                    >
-                      <span className="sc-card-num">{i + 1}</span>
-                      <span className="sc-card-text" style={{ alignItems: alignItemsOf(look.align), textAlign: look.align, ...(sl.ref ? { padding: SLIDE_PAD, paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((sl.size ?? output.size) / 960) * 100}cqw` }}>
-                        {renderRows(sl.segs ?? sl.rows.map((r) => parseRich(r)), sl.numColor ?? look.numColor, "sc-card-vnum", look.align)}
+              <ol className="sc-list">
+                {slides.map((s, i) => (
+                  <li
+                    key={s.id}
+                    className={`sc-item${selectedId === s.id ? " selected" : ""}${newIds.includes(s.id) ? " sc-new" : ""}${dragId === s.id ? " dragging" : ""}${dragId && dragId !== s.id && dropAt === i ? " drop-before" : ""}${dragId && dragId !== s.id && dropAt === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
+                    draggable
+                    onDragStart={(e) => { setDragId(s.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
+                    onDragOver={(e) => {
+                      if (!dragId) return;
+                      e.preventDefault();
+                      const box = e.currentTarget.getBoundingClientRect();
+                      setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1);
+                    }}
+                    onDrop={(e) => { e.preventDefault(); if (dragId && dropAt !== null) moveTo(dragId, dropAt); setDragId(null); setDropAt(null); }}
+                    onDragEnd={() => { setDragId(null); setDropAt(null); }}
+                    title="Drag to reorder"
+                  >
+                    <button className="sc-pick" onClick={() => { if (selectedId === s.id && window.matchMedia("(max-width: 767px)").matches) goStep(1); setSelectedId(s.id); }}>
+                      <span className="sc-num">{i + 1}</span>
+                      <span className="sc-pick-text">
+                        <strong>{s.title || (s.kind === "passage" ? "Passage (not fetched)" : "Untitled")}</strong>
+                        <small>{s.kind === "passage" ? "Passage" : s.kind === "questions" ? "Questions" : "Custom"}{newIds.includes(s.id) && <span className="sc-new-tag"> · New</span>}</small>
                       </span>
-                      {sl.label && <span className="sc-card-tag" style={{ color: look.labelColor }}>{sl.label}</span>}
-                      {sl.ref && <span className="sc-card-ref">{sl.ref}</span>}
+                      {/* Phones only: the open slide says where its words are */}
+                      <span className="sc-next" aria-hidden="true">Words ›</span>
                     </button>
-                  ))}
-                </div>
-                <div className="sc-nav">
-                  <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))} disabled={previewIndex === 0}>← Previous</button>
-                  <span className="sc-counter">{Math.min(previewIndex, shown.length - 1) + 1} / {shown.length}</span>
-                  <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.min(shown.length - 1, i + 1))} disabled={previewIndex >= shown.length - 1}>Next →</button>
-                </div>
-              </>
-            ) : <p className="sc-empty">Nothing to preview yet.</p>}
+                    <span className="sc-arrows">
+                      <button type="button" className="sc-arrow" onClick={() => move(s.id, -1)} disabled={i === 0} aria-label={`Move slide ${i + 1} up`} title="Move up">▲</button>
+                      <button type="button" className="sc-arrow" onClick={() => move(s.id, 1)} disabled={i === slides.length - 1} aria-label={`Move slide ${i + 1} down`} title="Move down">▼</button>
+                    </span>
+                    <details className="sc-dots">
+                      <summary aria-label="Slide actions">⋯</summary>
+                      <div className="sc-menu">
+                        <button className="secondary small" onClick={() => move(s.id, -1)} disabled={i === 0}>Move up</button>
+                        <button className="secondary small" onClick={() => move(s.id, 1)} disabled={i === slides.length - 1}>Move down</button>
+                        <button className="secondary small" onClick={() => duplicateSlide(s.id)}>Copy</button>
+                        <button className="secondary small danger" onClick={() => removeSlide(s.id)}>Remove</button>
+                      </div>
+                    </details>
+                  </li>
+                ))}
+              </ol>
+              {!slides.length && <p className="sc-empty">No slides yet. Add a passage, custom or questions slide.</p>}
+            </section>
 
-            {/* Presentation settings: the look for this study */}
-            <details className="sc-presentation">
-                <summary>Presentation Settings <span className="sc-summary">{settingsSummary}</span></summary>
-                {output.warnings.length > 0 && <p className="sc-warn" role="alert">{output.warnings[0]}{output.warnings.length > 1 ? ` (${output.warnings.length - 1} more)` : ""}</p>}
-                <div className="sc-settings">
-                  <div className="sc-group">
-                    <h3>Layout</h3>
-                    <label htmlFor="sc-align">Text alignment</label>
-                    <select id="sc-align" value={look.align} onChange={(e) => setLook({ ...look, align: e.target.value as Look["align"] })}>
-                      <option value="left">Left</option>
-                      <option value="center">Centre</option>
-                      <option value="right">Right</option>
-                      <option value="justify">Justify</option>
-                    </select>
-                    <label htmlFor="sc-aspect">Shape</label>
-                    <select id="sc-aspect" value={look.aspect} onChange={(e) => setLook({ ...look, aspect: e.target.value as "16:9" | "4:3" })}>
-                      <option value="16:9">16:9 widescreen</option>
-                      <option value="4:3">4:3</option>
-                    </select>
-                  </div>
-                  <div className="sc-group">
-                    <h3>Typography</h3>
-                    <label htmlFor="sc-font">Font</label>
-                    <select id="sc-font" value={look.font} onChange={(e) => setLook({ ...look, font: e.target.value })}>
-                      {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-                    </select>
-                    <div className="sc-size-row">
-                      <label htmlFor="sc-size">Font size (pt)</label>
-                      <input id="sc-size" type="number" min={20} max={200} placeholder="Auto" value={look.customSize || ""} onChange={(e) => setLook({ ...look, customSize: parseInt(e.target.value, 10) || 0 })} />
-                      <button type="button" className="tool" onClick={() => setLook({ ...look, customSize: 0 })} disabled={!look.customSize}>Auto</button>
-                      <button type="button" className="tool" onClick={() => setLook({ ...look, customSize: RECOMMENDED_PT })}>Recommended {RECOMMENDED_PT} pt</button>
-                    </div>
-                  </div>
-                  <div className="sc-group">
-                    <h3>Colors</h3>
-                    <div className="sc-presets" role="group" aria-label="Recommended colours">
-                      {SCRIPTURE_THEMES.map((p) => (
-                        <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
-                          style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
+            {/* The finished slides, several cards at once. Click a card to select that slide. */}
+          </div>
+          <div className={`lf-stop lf-s2${step === 1 ? " is-focused" : ""}`}>
+            {/* Edit the selected slide */}
+            <section className="sc-col sc-edit" aria-label="Edit slide">
+              <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
+                <button className="primary small step-save" onClick={() => void onSave()} disabled={busy}>Save Study</button>
+                {openSaved && (
+                  <span className="sc-head-vis">
+                    <VisSwitch isPrivate={!!openSaved.private} canChange={!!user && openSaved.owner === user.id}
+                      what={openSaved.title || "this study"} onChange={(on) => void setStudyPrivate(on)} />
+                  </span>
+                )}
+              </div>
+              {!selected && <p className="sc-empty">Pick a slide on the right to edit it, or add a new one.</p>}
+              {selected?.kind === "passage" && (
+                <>
+                  <details className="sc-version">
+                    <summary>Bible version <span className="sc-version-now">{versions.find((b) => b.id === (selected.bible || defaultBible))?.name ?? ""}</span></summary>
+                    <div className="sc-radios" role="radiogroup" aria-label="Bible version">
+                      {versions.map((b) => (
+                        <label key={b.id} className="sc-radio">
+                          <input type="radio" name="bible" value={b.id} checked={(selected.bible || defaultBible) === b.id} onChange={() => update(selected.id, { bible: b.id })} />
+                          {b.name}
+                        </label>
                       ))}
                     </div>
-                    <div className="sc-colors">
-                      <label>Background <input type="color" value={look.bg} onChange={(e) => setLook({ ...look, bg: e.target.value })} /></label>
-                      <label>Text <input type="color" value={look.fg} onChange={(e) => setLook({ ...look, fg: e.target.value })} /></label>
-                      <label>Verse number <input type="color" value={look.numColor} onChange={(e) => setLook({ ...look, numColor: e.target.value })} /></label>
-                      <label>Title <input type="color" value={look.labelColor} onChange={(e) => setLook({ ...look, labelColor: e.target.value })} /></label>
+                    <button className="link small" onClick={() => setShowBibles((v) => !v)}>{showBibles ? "Close versions" : "Manage versions"}</button>
+                  {showBibles && (
+                    <div className="sc-box">
+                      <ul className="bible-list">
+                        {bibles.map((b) => (
+                          <li key={b.id}>
+                            <span>{b.name} <small>({b.id})</small></span>
+                            <button className="secondary small" onClick={() => saveBibles(bibles.filter((x) => x.id !== b.id))}>Remove</button>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="grid2">
+                        <input placeholder="Bible ID (number)" value={newBibleId} onChange={(e) => setNewBibleId(e.target.value)} />
+                        <input placeholder="Name" value={newBibleName} onChange={(e) => setNewBibleName(e.target.value)} />
+                      </div>
+                      <button className="secondary small" onClick={addBible}>Add version</button>
+                    </div>
+                  )}
+                  </details>
+
+                  <div className="sc-field">
+                    <span className="sc-label">Passage</span>
+                    <div className="passage-pick" onKeyDown={(e) => { if (e.key === "Enter" && !busy && (e.target as HTMLElement).matches("input, select")) { e.preventDefault(); fetchPassage(); } }}>
+                      <select value={selected.book ?? ""} onChange={(e) => update(selected.id, { book: e.target.value })} aria-label="Book">
+                        <option value="">Book…</option>
+                        {bookOptions.map(([name, code]) => <option key={code} value={code}>{name}</option>)}
+                        {availableBooks === null && bibleForBooks && bookCodes[bibleForBooks] === null && (
+                          <option disabled value="">Book list unavailable for this version</option>
+                        )}
+                      </select>
+                      <input type="number" min={1} value={selected.chapter ?? ""} placeholder="Chapter" aria-label="Chapter" onChange={(e) => update(selected.id, { chapter: e.target.value })} />
+                      <input type="number" min={1} value={selected.verseFrom ?? ""} placeholder="From" aria-label="First verse" onChange={(e) => update(selected.id, { verseFrom: e.target.value })} />
+                      <input type="number" min={1} value={selected.verseTo ?? ""} placeholder="To" aria-label="Last verse" onChange={(e) => update(selected.id, { verseTo: e.target.value })} />
+                      <button className="fetch" onClick={fetchPassage} disabled={busy}>{busy ? "Fetching…" : "Fetch passage"}</button>
                     </div>
                   </div>
-                  <div className="sc-group">
-                    <h3>Display</h3>
-                    <label className="check"><input type="checkbox" checked={look.verseNumbers} onChange={(e) => setLook({ ...look, verseNumbers: e.target.checked })} /> Show verse numbers</label>
-                    <label className="check"><input type="checkbox" checked={look.showLabels} onChange={(e) => setLook({ ...look, showLabels: e.target.checked })} /> Show slide labels</label>
-                    <label className="check" title="Each verse starts on its own line, so its last line can stay short"><input type="checkbox" checked={look.verseNewLines} onChange={(e) => setLook({ ...look, verseNewLines: e.target.checked })} /> Each verse on its own line</label>
-                  </div>
+                </>
+              )}
+              {selected && selected.kind !== "passage" && (
+                <div className="sc-field">
+                  <label className="sc-label" htmlFor="sc-title">Slide title</label>
+                  <input id="sc-title" value={selected.title} onChange={(e) => update(selected.id, { title: e.target.value })} />
                 </div>
-              </details>
-          </section>
+              )}
+              {selected && (
+                <>
+                  <div className="sc-field">
+                    <label className="sc-label" htmlFor="sc-text">Text (one verse or line per row)</label>
+                    <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
+                    {selected.kind === "passage" && selected.text.trim() && (
+                      <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
+                    )}
+                  </div>
+                  <FormatCard
+                    label="Format slide"
+                    themes={SCRIPTURE_THEMES}
+                    theme={{ bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" }}
+                    onTheme={(t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } })}
+                    textColours={TEXT_COLOR_OPTIONS.slice(0, 10)}
+                    text={activeNow().c ?? null}
+                    onText={(hex) => applyColorHex(hex, "text")}
+                    highlights={HIGHLIGHT_OPTIONS.slice(0, 10)}
+                    highlight={activeNow().h ?? null}
+                    onHighlight={(hex) => applyColorHex(hex, "highlight")}
+                    size={selected.fmt?.size ?? output.size}
+                    sizeAuto={!selected.fmt?.size}
+                    autoLabel={`Automatic size: ${output.size} pt`}
+                    onSize={(n) => update(selected.id, { fmt: { ...selected.fmt, size: n ?? undefined } })}
+                    marks={{ b: !!activeNow().b, i: !!activeNow().i, u: !!activeNow().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") }}
+                    verse={{ normal: !!activeNow().n, verse: !!activeNow().v, onVerse: (m) => applyVerseMode(m) }}
+                    align={{ value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) }}
+                    onClear={clearMarkers}
+                    onReset={() => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) })}
+                    lists={{ active: activeListAt(selected.text, sel.start, sel.end), onList: applyList }}
+                  />
+                  <div className="sc-format-dock cmp">
+                  <div className="sc-field">
+                    <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
+                    <div className="fmt-toolbar">
+                      <button className={`tool${activeNow().b? " on" : ""}`} onClick={() => applyMarker("**")} aria-pressed={!!activeNow().b} aria-label="Bold selected text" title="Bold selected text"><b>B</b></button>
+                      <button className={`tool${activeNow().i? " on" : ""}`} onClick={() => applyMarker("~~")} aria-pressed={!!activeNow().i} aria-label="Italic selected text" title="Italic selected text"><i>I</i></button>
+                      <button className={`tool${activeNow().u? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!activeNow().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
+                      <button className={`tool${activeNow().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!activeNow().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
+                      <button className={`tool${activeNow().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!activeNow().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
+                      <button className={`tool${activeListAt(selected.text, sel.start, sel.end) === "ul" ? " on" : ""}`} onClick={() => applyList("ul")} aria-pressed={activeListAt(selected.text, sel.start, sel.end) === "ul"} aria-label="Bulleted list" title="Bulleted list">• List</button>
+                      <button className={`tool${activeListAt(selected.text, sel.start, sel.end) === "ol" ? " on" : ""}`} onClick={() => applyList("ol")} aria-pressed={activeListAt(selected.text, sel.start, sel.end) === "ol"} aria-label="Numbered list" title="Numbered list">1. List</button>
+                      <button className="tool" onClick={clearMarkers} aria-label="Clear formatting of the selected text">Clear</button>
+                      <span className="fmt-align" role="group" aria-label="Text alignment">
+                        {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (
+                          <button key={v} type="button" className={`tool${look.align === v ? " on" : ""}`} aria-pressed={look.align === v} title={title} aria-label={title} onClick={() => setLook({ ...look, align: v })}>{label}</button>
+                        ))}
+                      </span>
+                      <button className="tool" onClick={() => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) })} title="Remove all formatting from this slide">Reset</button>
+                    </div>
+                    </div></div>
+                    <div className="rv2-line"><span className="lv2-field-label">Text colour</span><div className="rv2-row">
+                    <div className="fmt-swatches" aria-label="Ready-made text colours">
+                      {TEXT_COLOR_OPTIONS.slice(0, 10).map((c) => (
+                        <button key={c} type="button" className="swatch" title={`Text ${c}`} aria-label={`Text colour ${c}`} style={{ color: c }} onClick={() => applyColorHex(c, "text")}>A</button>
+                      ))}
+                    </div>
+</div></div>
+                    <div className="rv2-line"><span className="lv2-field-label">Highlight</span><div className="rv2-row">
+                    <div className="fmt-swatches" aria-label="Ready-made highlight colours">
+                      {HIGHLIGHT_OPTIONS.slice(0, 10).map((c) => (
+                        <button key={c} type="button" className="swatch swatch-bg" title={`Highlight ${c}`} aria-label={`Highlight colour ${c}`} style={{ background: c }} onClick={() => applyColorHex(c, "highlight")}>A</button>
+                      ))}
+                    </div>
+</div></div>
+                    <div className="rv2-line"><span className="lv2-field-label">Size</span><div className="rv2-row">
+                    <div className="fmt-size rl-qsize">
+                      <button type="button" className="rl-qb" aria-label="Smaller text" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: Math.max(20, (selected.fmt?.size ?? output.size) - 2) } })}>A−</button>
+                      <input type="range" min={20} max={200} step={1} value={selected.fmt?.size ?? output.size} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, size: parseInt(e.target.value, 10) } })} aria-label="Font size for this slide" />
+                      <button type="button" className="rl-qb" aria-label="Larger text" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: Math.min(200, (selected.fmt?.size ?? output.size) + 2) } })}>A+</button>
+                      <output>{selected.fmt?.size ? `${selected.fmt.size} pt` : `Auto (${output.size} pt)`}</output>
+                      <button className="tool" onClick={() => update(selected.id, { fmt: { ...selected.fmt, size: undefined } })} disabled={!selected.fmt?.size}>Auto</button>
+                    </div>
+                    
+                    <span className="lv2-field-label lv2-inline-label">Theme</span>
+                    <div className="fmt-presets" role="group" aria-label="Recommended colours for this slide">
+                      {SCRIPTURE_THEMES.slice(0, 10).map((p) => (
+                        <button key={p.name} type="button" className={`sc-preset${selected.fmt?.bg === p.bg && selected.fmt?.color === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
+                          style={{ background: p.bg, color: p.fg }} onClick={() => update(selected.id, { fmt: { ...selected.fmt, bg: p.bg, color: p.fg, numColor: p.num } })}>Aa</button>
+                      ))}
+                    </div>
+                    </div></div>
+                  </div>
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* The slide sequence */}
+          </div>
+          <div className={`lf-stop lf-s3${step === 2 ? " is-focused" : ""}`}>
+            <section className="sc-col sc-preview" aria-label="Preview">
+              {/* The study name and Add to Presentation share the heading's row */}
+              <div className="lv2-step-head sc-preview-head">
+                <span className="lv2-step-n">3</span><h2>Preview the slides</h2>
+                <div className="sc-pres-add sc-pres-inline">
+                  <label className="sc-footer-name">
+                    <span className="sr-only">Study name</span>
+                    <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Study name" />
+                  </label>
+                  <button className={`primary${justAdded ? " flash" : ""}`} onClick={addToPresentation} disabled={busy || !user}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
+                </div>
+              </div>
+              {shown.length ? (
+                <>
+                  {(() => {
+                    const cur = shown[Math.min(previewIndex, shown.length - 1)];
+                    return (
+                      <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: cur.bg ?? look.bg, color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
+                        <div className="sc-big-text" style={{ textAlign: look.align, padding: SLIDE_PAD, ...(cur.ref ? { paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((cur.size ?? output.size) / 960) * 100}cqw` }}>
+                          {renderRows(cur.segs ?? cur.rows.map((r) => parseRich(r)), cur.numColor ?? look.numColor, "sc-big-vnum", look.align)}
+                        </div>
+                        {cur.label && look.showLabels && <div className="sc-big-tag" style={{ color: look.labelColor }}>{cur.label}</div>}
+                        {cur.ref && <div className="sc-big-ref">{cur.ref}</div>}
+                      </div>
+                    );
+                  })()}
+                  <div className="sc-cards">
+                    {shown.map((sl, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={`sc-card${Math.min(previewIndex, shown.length - 1) === i ? " current" : ""}${look.aspect === "4:3" ? " ratio-43" : ""}${sl.ref ? " sc-passage" : ""}`}
+                        style={{ background: sl.bg ?? look.bg, color: sl.fg ?? look.fg, fontFamily: `${sl.font ?? look.font}, sans-serif` }}
+                        onClick={() => setPreviewIndex(i)}
+                        aria-label={`Slide ${i + 1}`}
+                      >
+                        <span className="sc-card-num">{i + 1}</span>
+                        <span className="sc-card-text" style={{ alignItems: alignItemsOf(look.align), textAlign: look.align, ...(sl.ref ? { padding: SLIDE_PAD, paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((sl.size ?? output.size) / 960) * 100}cqw` }}>
+                          {renderRows(sl.segs ?? sl.rows.map((r) => parseRich(r)), sl.numColor ?? look.numColor, "sc-card-vnum", look.align)}
+                        </span>
+                        {sl.label && <span className="sc-card-tag" style={{ color: look.labelColor }}>{sl.label}</span>}
+                        {sl.ref && <span className="sc-card-ref">{sl.ref}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="sc-nav">
+                    <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))} disabled={previewIndex === 0}>← Previous</button>
+                    <span className="sc-counter">{Math.min(previewIndex, shown.length - 1) + 1} / {shown.length}</span>
+                    <button className="secondary small" onClick={() => setPreviewIndex((i) => Math.min(shown.length - 1, i + 1))} disabled={previewIndex >= shown.length - 1}>Next →</button>
+                  </div>
+                </>
+              ) : <p className="sc-empty">Nothing to preview yet.</p>}
+
+              {/* Presentation settings: the look for this study */}
+              <details className="sc-presentation">
+                  <summary>Presentation Settings <span className="sc-summary">{settingsSummary}</span></summary>
+                  {output.warnings.length > 0 && <p className="sc-warn" role="alert">{output.warnings[0]}{output.warnings.length > 1 ? ` (${output.warnings.length - 1} more)` : ""}</p>}
+                  <div className="sc-settings">
+                    <div className="sc-group">
+                      <h3>Layout</h3>
+                      <label htmlFor="sc-align">Text alignment</label>
+                      <select id="sc-align" value={look.align} onChange={(e) => setLook({ ...look, align: e.target.value as Look["align"] })}>
+                        <option value="left">Left</option>
+                        <option value="center">Centre</option>
+                        <option value="right">Right</option>
+                        <option value="justify">Justify</option>
+                      </select>
+                      <label htmlFor="sc-aspect">Shape</label>
+                      <select id="sc-aspect" value={look.aspect} onChange={(e) => setLook({ ...look, aspect: e.target.value as "16:9" | "4:3" })}>
+                        <option value="16:9">16:9 widescreen</option>
+                        <option value="4:3">4:3</option>
+                      </select>
+                    </div>
+                    <div className="sc-group">
+                      <h3>Typography</h3>
+                      <label htmlFor="sc-font">Font</label>
+                      <select id="sc-font" value={look.font} onChange={(e) => setLook({ ...look, font: e.target.value })}>
+                        {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+                      </select>
+                      <div className="sc-size-row">
+                        <label htmlFor="sc-size">Font size (pt)</label>
+                        <input id="sc-size" type="number" min={20} max={200} placeholder="Auto" value={look.customSize || ""} onChange={(e) => setLook({ ...look, customSize: parseInt(e.target.value, 10) || 0 })} />
+                        <button type="button" className="tool" onClick={() => setLook({ ...look, customSize: 0 })} disabled={!look.customSize}>Auto</button>
+                        <button type="button" className="tool" onClick={() => setLook({ ...look, customSize: RECOMMENDED_PT })}>Recommended {RECOMMENDED_PT} pt</button>
+                      </div>
+                    </div>
+                    <div className="sc-group">
+                      <h3>Colors</h3>
+                      <div className="sc-presets" role="group" aria-label="Recommended colours">
+                        {SCRIPTURE_THEMES.map((p) => (
+                          <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
+                            style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
+                        ))}
+                      </div>
+                      <div className="sc-colors">
+                        <label>Background <input type="color" value={look.bg} onChange={(e) => setLook({ ...look, bg: e.target.value })} /></label>
+                        <label>Text <input type="color" value={look.fg} onChange={(e) => setLook({ ...look, fg: e.target.value })} /></label>
+                        <label>Verse number <input type="color" value={look.numColor} onChange={(e) => setLook({ ...look, numColor: e.target.value })} /></label>
+                        <label>Title <input type="color" value={look.labelColor} onChange={(e) => setLook({ ...look, labelColor: e.target.value })} /></label>
+                      </div>
+                    </div>
+                    <div className="sc-group">
+                      <h3>Display</h3>
+                      <label className="check"><input type="checkbox" checked={look.verseNumbers} onChange={(e) => setLook({ ...look, verseNumbers: e.target.checked })} /> Show verse numbers</label>
+                      <label className="check"><input type="checkbox" checked={look.showLabels} onChange={(e) => setLook({ ...look, showLabels: e.target.checked })} /> Show slide labels</label>
+                      <label className="check" title="Each verse starts on its own line, so its last line can stay short"><input type="checkbox" checked={look.verseNewLines} onChange={(e) => setLook({ ...look, verseNewLines: e.target.checked })} /> Each verse on its own line</label>
+                    </div>
+                  </div>
+                </details>
+            </section>
+          </div>
+          <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
+            <div className="lv2-slideshow-col">
+            <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))} />
+            <div className="sc-actions">
+              <button className={`sc-star${currentId && scFavorites.includes(currentId) ? " on" : ""}`} onClick={toggleStudyFavorite} disabled={!currentId} aria-label="Favourite this study" aria-pressed={!!currentId && scFavorites.includes(currentId)} title="Favourite">★</button>
+              <select value={currentId} onChange={(e) => (e.target.value ? openStudy(e.target.value) : newStudy())} aria-label="Open a saved study">
+                <option value="">{listed.length ? "Saved studies…" : user ? "No saved studies" : "Sign in to see studies"}</option>
+                                  <>
+                    {studyFavs.length > 0 && <optgroup label="Favourites">{studyFavs.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
+                    {studyRecent.length > 0 && <optgroup label="Recently used">{studyRecent.map((st) => <option key={st.id} value={st.id}>{st.title}</option>)}</optgroup>}
+                    <optgroup label="All studies">{listed.map((st) => <option key={st.id} value={st.id}>{st.title}{st.private ? " · Only me" : ""}</option>)}</optgroup>
+                  </>
+              </select>
+              <button className="secondary" onClick={newStudy}>New study</button>
+              <button className="primary" onClick={present} disabled={!output.slides.length}>Present</button>
+              <button className="secondary" onClick={downloadPptx} disabled={!output.slides.length}>Download .pptx</button>
+            </div>
+            </div>
+          </div>
         </div>
       </div>
+      {fbShare && (() => {
+        const sl = slides.find((x) => x.id === fbShare.id);
+        if (!sl) return null;
+        const words = stripMarkers(sl.text).split("\n").map((l) => l.trim()).filter(Boolean).join(" ");
+        const close = () => setFbShare(null);
+        return (
+          <div className="fbp-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
+            <div className="fbp-dialog" role="dialog" aria-modal="true" aria-labelledby="fbp-title">
+              <h2 id="fbp-title">Share to Facebook{sl.title ? ` · ${sl.title}` : ""}</h2>
+              {fbShare.done
+                ? <div className="fbp" role="status">
+                    <p><b>Posted to {fbShare.done.page}.</b> <a href={fbShare.done.url} target="_blank" rel="noopener noreferrer">See the post on Facebook</a></p>
+                    <div className="fbp-acts"><button type="button" className="primary" onClick={close} autoFocus>Done</button></div>
+                  </div>
+                : <FacebookPost uid={user?.id ?? null} message={verseMessage(words, sl.title || "")} link={`${location.origin}/nau-brah-ndu-ngoi/`} postLink={false}
+                    btn="secondary" pri="primary" onCancel={close} onPosted={(page, url) => setFbShare({ id: sl.id, done: { page, url } })} />}
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 }

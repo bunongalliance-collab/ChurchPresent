@@ -27,6 +27,9 @@ export default function Toasts() {
       {list.map((t) => (
         <div key={t.id} className={`toast${t.error ? " error" : ""}`}>
           <span>{t.text}</span>
+          {t.action && (
+            <button type="button" className="toast-act" onClick={() => { dismissToast(t.id); void t.action?.run(); }}>{t.action.label}</button>
+          )}
           <button type="button" className="toast-x" aria-label="Close message" onClick={() => dismissToast(t.id)}>×</button>
         </div>
       ))}

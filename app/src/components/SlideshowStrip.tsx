@@ -1,5 +1,6 @@
 // "Your slideshow": the items in the Presentation Builder's working presentation, in order (read-only here;
 // they are arranged and removed in the Builder). `extra` lists items added on this page that the Builder has not picked up yet.
+import type { ReactNode } from "react";
 import { readAdded } from "../lib/slideshowQueue";
 export type StripKind = "song" | "reading" | "scripture" | "custom";
 export interface StripItem { id: string; label: string; kind?: StripKind }
@@ -21,7 +22,7 @@ function builderItems(): StripItem[] {
 }
 
 // inline: shown on the page title's row
-export default function SlideshowStrip({ extra = [], inline = false }: { extra?: StripItem[]; inline?: boolean }) {
+export default function SlideshowStrip({ extra = [], inline = false, children }: { extra?: StripItem[]; inline?: boolean; children?: ReactNode }) {
   // What is in the Builder, then what was added this session on any page (Lyric, Readings, Scripture)
   const all = builderItems();
   for (const x of [...readAdded(), ...extra]) if (!all.some((a) => a.id === x.id)) all.push(x);
@@ -41,6 +42,7 @@ export default function SlideshowStrip({ extra = [], inline = false }: { extra?:
         <p className="lv2-show-empty">Nothing added yet. Items you add appear here, in order.</p>
       )}
       <button className="secondary small" onClick={() => { window.location.href = "/#builder"; }}>Open Presentation Builder</button>
+      {children}
     </section>
   );
 }

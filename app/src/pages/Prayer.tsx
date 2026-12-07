@@ -2,12 +2,11 @@ import { askConfirm } from "../lib/dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import NavBar from "../components/NavBar";
 import { loadTeam, useChurch, type Member } from "../lib/church";
-import { addPrayer, deletePrayer, loadPrayerRequests, MAX_BODY, MAX_NAME, prayerLink, updatePrayer, type PrayerRequest } from "../lib/prayer";
+import { addPrayer, deletePrayer, loadPrayerRequests, MAX_BODY, MAX_NAME, MAX_NOTE, markPrayed, prayerLink, unmarkPrayed, updatePrayer, type PrayerRequest } from "../lib/prayer";
 import { usePastor } from "../lib/pastor";
 import { qrSvg } from "../lib/remote";
 import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
-import "./Prayer.css";
 
 // Prayer page (#prayer): the church's prayer requests, sent from the Nau Mpro App or added by the team.
 // The team chooses who follows up and marks requests answered. Requests for the pastors only show to admins only
@@ -48,6 +47,9 @@ export default function Prayer() {
   const [addName, setAddName] = useState("");
   const [addBody, setAddBody] = useState("");
   const [addPastors, setAddPastors] = useState(false);
+  // A pastor's "I prayed": the request open for a note, and the note (the sender sees it in Nau Mpro)
+  const [prayFor, setPrayFor] = useState("");
+  const [prayNote, setPrayNote] = useState("");
 
   useEffect(() => { document.title = "Prayer · Church Tools"; }, []);
 
@@ -102,6 +104,24 @@ export default function Prayer() {
     toast("Request deleted.");
   }
 
+  // A pastor prayed for a request (with an optional note), or takes that back
+  async function prayedHere(p: PrayerRequest) {
+    setBusy(p.id);
+    const err = await markPrayed(p.id, prayNote);
+    setBusy("");
+    if (err) { toast(err, true); return; }
+    setList((l) => l.map((x) => (x.id === p.id ? { ...x, prayed_at: new Date().toISOString(), prayed_by: me, pastor_note: prayNote.trim() } : x)));
+    setPrayFor(""); setPrayNote("");
+    toast(prayNote.trim() ? "Prayed, and your note was sent" : "Marked as prayed");
+  }
+  async function undoPrayed(p: PrayerRequest) {
+    setBusy(p.id);
+    const err = await unmarkPrayed(p.id);
+    setBusy("");
+    if (err) { toast(err, true); return; }
+    setList((l) => l.map((x) => (x.id === p.id ? { ...x, prayed_at: null, prayed_by: null, pastor_note: "" } : x)));
+  }
+
   async function add() {
     if (!cur || !addBody.trim()) return;
     setBusy("add");
@@ -133,8 +153,8 @@ export default function Prayer() {
       <div className="py">
         <header className="py-top">
           <div>
-            <h1>Prayer requests</h1>
-            <p>From the Nau Mpro App and from the team. Choose who follows up, and mark a request answered when God answers it.</p>
+            <h1 className="sr-only">Prayer requests</h1>
+            <p>From the Nau Mpro App and from the team. Choose who follows up, and mark a request answered when God answers it. Pastors also mark each request prayed here, with an optional note the sender sees.</p>
           </div>
           {cur?.status === "active" && !error && (
             <button className="secondary" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>{adding ? "Cancel" : "+ Add a request"}</button>
@@ -182,6 +202,14 @@ export default function Prayer() {
                           <p className="py-body">{p.body}</p>
                           {p.source === "team" && <p className="py-src">Added by {memberName(p.added_by) || "the team"}</p>}
                           {p.prayed_at && <p className="py-prayed">Prayed by {memberName(p.prayed_by ?? null) || "a pastor"}{p.pastor_note && <> · <q>{p.pastor_note}</q></>}</p>}
+                          {pastorAccess && prayFor === p.id && (
+                            <form className="py-pray-note" onSubmit={(e) => { e.preventDefault(); void prayedHere(p); }}>
+                              <input value={prayNote} maxLength={MAX_NOTE} placeholder="Optional note for the sender" aria-label={`Note for ${p.name || "Anonymous"}`}
+                                onChange={(e) => setPrayNote(e.target.value)} />
+                              <button className="primary small" type="submit" disabled={busy === p.id}>I prayed</button>
+                              <button className="secondary small" type="button" onClick={() => { setPrayFor(""); setPrayNote(""); }}>Cancel</button>
+                            </form>
+                          )}
                           <div className="py-foot">
                             <label className="py-follow">Following up
                               <select value={p.follow_up ?? ""} disabled={busy === p.id} onChange={(e) => void change(p, { follow_up: e.target.value || null })}>
@@ -191,6 +219,12 @@ export default function Prayer() {
                               </select>
                             </label>
                             <div className="py-acts">
+                              {pastorAccess && !p.prayed_at && prayFor !== p.id && (
+                                <button className="primary small" disabled={busy === p.id} onClick={() => { setPrayFor(p.id); setPrayNote(""); }}>I prayed</button>
+                              )}
+                              {pastorAccess && p.prayed_at && (
+                                <button className="secondary small" disabled={busy === p.id} onClick={() => void undoPrayed(p)}>Undo prayed</button>
+                              )}
                               {p.status === "open" && !p.follow_up && me && members.some((m) => m.user_id === me) && (
                                 <button className="secondary small" disabled={busy === p.id} onClick={() => void change(p, { follow_up: me })}>I'll follow up</button>
                               )}

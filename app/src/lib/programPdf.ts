@@ -68,8 +68,9 @@ function para(page: PDFPage, text: string, o: { x: number; y: number; width: num
 }
 const line = (page: PDFPage, text: string, o: Parameters<typeof para>[2]) => para(page, text, { ...o, lead: o.size * LEAD });
 const upper = (s: string) => s.toUpperCase();
-// The five stages of the order of worship, in order
-export const STAGES = ["OPENING", "MID-SERVICE", "SHARING THE WORD", "CLOSING", "FELLOWSHIP"];
+// The four sections of the order of worship, in order: prayer requests and prayer, the program up to the offering,
+// the message with its closing prayer, and announcements
+export const STAGES = ["OPENING", "PROGRAM", "MESSAGE", "ANNOUNCEMENTS"];
 // Each word starts with a capital letter, as in song names
 const titleCase = (s: string) => s.split(" ").map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w)).join(" ");
 

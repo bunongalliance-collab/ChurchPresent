@@ -174,7 +174,7 @@ export default function ProgramV3() {
       <div className="p3">
         <div className="p3-top">
           <div>
-            <h1>Service program</h1>
+            <h1 className="sr-only">Service program</h1>
             <p>{status}</p>
           </div>
           <div className="p3-actions">

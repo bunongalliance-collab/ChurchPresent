@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { setTheme, type Theme } from "../lib/theme";
-import "./Home.css";
+import NavBar from "../components/NavBar";
+import { currentTheme, type Theme } from "../lib/theme";
 
 // Demos page (#demos): the three demo loops from the home page (public/demo/*.html), all on one page,
-// one after another, each on its own band. The demos open with ?real=1, so their app windows show the
-// real app's light colours (index.css) on any page theme. Same theme and language switch as the home page.
+// one after another, each on its own band. The shared navbar and the app's light/dark theme apply;
+// each demo window follows the page theme. Language switch as on the home page.
 
 type Lang = "en" | "vi";
 type Which = "lyric" | "scripture" | "bible";
 
-function demosTheme(): Theme {
-  try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") return t; } catch { /* storage blocked */ }
-  return "dark";
-}
 function demosLang(): Lang {
   try { const l = localStorage.getItem("homeLang"); if (l === "en" || l === "vi") return l; } catch { /* storage blocked */ }
   return "en";
@@ -27,8 +23,7 @@ const TEXT = {
       scripture: ["Scripture", "Type a passage and NauBrah lays it out as readable slides."],
       bible: ["Bible", "Share a verse from Nau Brah Ndu Ngơi, and another member opens it from Latest shared."],
     } as Record<Which, [string, string]>,
-    start: "Create Your First Slide", home: "Home", other: "Tiếng Việt", otherShort: "VI",
-    light: "☀ Light", dark: "☾ Dark", signIn: "Sign in",
+    start: "Create Your First Slide", other: "Tiếng Việt", otherShort: "VI",
   },
   vi: {
     title: "Xem thử · NauBrah",
@@ -38,8 +33,7 @@ const TEXT = {
       scripture: ["Kinh Thánh", "Gõ một đoạn Kinh Thánh, NauBrah sắp xếp thành trang chiếu dễ đọc."],
       bible: ["Nau Brah", "Chia sẻ một câu từ Nau Brah Ndu Ngơi, người khác mở ở mục Mới chia sẻ."],
     } as Record<Which, [string, string]>,
-    start: "Tạo trang chiếu đầu tiên", home: "Trang chủ", other: "English", otherShort: "EN",
-    light: "☀ Sáng", dark: "☾ Tối", signIn: "Đăng nhập",
+    start: "Tạo trang chiếu đầu tiên", other: "English", otherShort: "EN",
   },
 };
 
@@ -55,7 +49,7 @@ function DemoFrame({ which, label, theme, lang, eager }: { which: Which; label: 
   }, [which]);
   useEffect(() => { frame.current?.contentWindow?.postMessage({ demo: true, theme, lang }, location.origin); }, [theme, lang]);
   return (
-    <iframe ref={frame} title={label} src={`/demo/${which}.html?name=${which}&theme=${first.current.theme}&lang=${first.current.lang}&real=1`}
+    <iframe ref={frame} title={label} src={`/demo/${which}.html?name=${which}&theme=${first.current.theme}&lang=${first.current.lang}`}
       onLoad={() => frame.current?.contentWindow?.postMessage({ demo: true, theme, lang }, location.origin)}
       style={{ height }} loading={eager ? "eager" : "lazy"} />
   );
@@ -63,14 +57,20 @@ function DemoFrame({ which, label, theme, lang, eager }: { which: Which; label: 
 
 export default function Demos() {
   const [lang, setLangState] = useState<Lang>(demosLang);
-  const [theme, setThemeState] = useState<Theme>(demosTheme);
+  // The app's theme, kept in step with the navbar's light/dark button
+  const [theme, setThemeState] = useState<Theme>(currentTheme);
   const t = TEXT[lang];
   const toggleLang = () => {
     const next: Lang = lang === "en" ? "vi" : "en";
     try { localStorage.setItem("homeLang", next); } catch { /* storage blocked */ }
     setLangState(next);
   };
-  const toggleTheme = () => { const next: Theme = theme === "dark" ? "light" : "dark"; setTheme(next); setThemeState(next); };
+
+  useEffect(() => {
+    const obs = new MutationObserver(() => setThemeState(currentTheme()));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     const before = document.title;
@@ -81,36 +81,32 @@ export default function Demos() {
 
   const order: Which[] = ["lyric", "scripture", "bible"];
   return (
-    <div className="hm hm-helps hm-demos-page" data-hm-theme={theme} lang={lang}>
-      <div className="hm-wrap">
-        <header className="hm-nav">
-          <a className="hm-brand" href="#">NauBrah</a>
-          <a href="#">{t.home}</a>
-          <button type="button" className="hm-theme" onClick={toggleLang} aria-label={t.other} title={t.other}>{t.otherShort}</button>
-          <button type="button" className="hm-theme hm-theme-2" onClick={toggleTheme}>{theme === "dark" ? t.light : t.dark}</button>
-          <a className="hm-signin" href="#team">{t.signIn}</a>
-        </header>
+    <>
+      <NavBar />
+      <div className="dm-page" lang={lang}>
+        <div className="dm-wrap">
+          <div className="dm-head">
+            <h1 className="dm-sr">{t.eyebrow}</h1>
+            <nav className="dm-jump" aria-label={t.eyebrow}>
+              {order.map((k, i) => <a key={k} href={`#demos:${k}`} onClick={(e) => { e.preventDefault(); document.getElementById(`demo-${k}`)?.scrollIntoView({ behavior: "smooth" }); }}>{i + 1}. {t.demos[k][0]}</a>)}
+              <button type="button" className="dm-ctrl" onClick={toggleLang} aria-label={t.other} title={t.other}>{t.otherShort}</button>
+            </nav>
+          </div>
 
-        <div className="hm-demos-head">
-          <h1 className="hm-sr">{t.eyebrow}</h1>
-          <nav className="hm-demos-jump" aria-label={t.eyebrow}>
-            {order.map((k, i) => <a key={k} href={`#demos:${k}`} onClick={(e) => { e.preventDefault(); document.getElementById(`demo-${k}`)?.scrollIntoView({ behavior: "smooth" }); }}>{i + 1}. {t.demos[k][0]}</a>)}
-          </nav>
-        </div>
+          {order.map((k, i) => (
+            <section key={k} id={`demo-${k}`} className="dm-item">
+              <p className="dm-eyebrow">{String(i + 1).padStart(2, "0")}</p>
+              <h2>{t.demos[k][0]}</h2>
+              <p className="dm-sub">{t.demos[k][1]}</p>
+              <div className="dm-band"><DemoFrame which={k} label={t.demos[k][0]} theme={theme} lang={lang} eager={i === 0} /></div>
+            </section>
+          ))}
 
-        {order.map((k, i) => (
-          <section key={k} id={`demo-${k}`} className="hm-demo hm-demos-item">
-            <p className="hm-eyebrow">{String(i + 1).padStart(2, "0")}</p>
-            <h2>{t.demos[k][0]}</h2>
-            <p className="hm-demos-sub">{t.demos[k][1]}</p>
-            <div className="hm-demos-band"><DemoFrame which={k} label={t.demos[k][0]} theme={theme} lang={lang} eager={i === 0} /></div>
-          </section>
-        ))}
-
-        <div className="hm-demos-end">
-          <a className="hm-btn hm-dark hm-go" href="#lyrics-v2">{t.start}<span className="hm-arrow" aria-hidden="true">→</span></a>
+          <div className="dm-end">
+            <a className="dm-cta" href="#lyrics-v2">{t.start}<span aria-hidden="true">→</span></a>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

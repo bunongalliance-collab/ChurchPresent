@@ -13,6 +13,10 @@ import "./reader.css";
 import Reader from "./Reader";
 import { startVisitLogging } from "../lib/visits";
 import { startInstallTracking } from "./install";
+import { startAuthSync } from "../lib/authSync";
+
+// Same sign-in as the other apps on this site (no sign-in is asked here; a session started elsewhere is used)
+startAuthSync();
 
 // Nau Mpro reader: its own page (/nau-mpro/), separate from the team app
 createRoot(document.getElementById("root")!).render(

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
+import { displayNameOf } from "../lib/displayName";
 import { currentTheme, setTheme, type Theme } from "../lib/theme";
 import { readForSlides, watchForSlides } from "../lib/forSlides";
 import { usePastor } from "../lib/pastor";
@@ -32,7 +33,7 @@ const APPS = [
   { href: "/nau-brah-ndu-ngoi/", label: "Nau Brah Ndu Ngơi" },
 ];
 
-export default function NavBar() {
+export default function NavBar({ center }: { center?: ReactNode } = {}) {
   const hash = (window.location.hash || "#").split(":")[0];
   const [session, setSession] = useState<Session | null>(null);
   const [menuOpen, setMenuOpen] = useState(false); // phone menu (hamburger)
@@ -54,7 +55,8 @@ export default function NavBar() {
   }, [cur, hash]);
   // The Pastor tab: first, and only for members marked Pastor on the Team page (lib/pastor.ts)
   const pastor = usePastor();
-  const pages = pastor.isPastor ? [{ href: "#pastor", label: "Pastor" }, ...PAGES] : PAGES;
+  // The Pastor page is its own installable app (/pastor/), so installing it gives the Pastor icon and name
+  const pages = pastor.isPastor ? [{ href: "/pastor/", label: "Pastor" }, ...PAGES] : PAGES;
   // One menu open at a time: the church switcher, Apps, the account menu or the sign-in form
   const [pop, setPop] = useState<"" | "church" | "apps" | "acct" | "signin">("");
   useEffect(() => {
@@ -104,7 +106,7 @@ export default function NavBar() {
   // Phones: one row (brand, bell, menu) and a menu sheet with everything else. Approved sample: bible-pwa/sample/navbar.html
   return (
     <>
-      <div className="tn-top">
+      <div className={`tn-top${center ? " tn-top-centre" : ""}`}>
         <div className="tn-bar">
           <a className="tn-brand" href="#" title="NauBrah home">NauBrah</a>
           {cur && (
@@ -129,6 +131,13 @@ export default function NavBar() {
               </div>
             </>
           )}
+          {/* A page can put its own control in the middle of this row (the Lyric steps on phones) */}
+          {center && (
+            <>
+              <span className="tn-grow tn-center-grow" />
+              <div className="tn-center">{center}</div>
+            </>
+          )}
           <span className="tn-grow" />
           <div className="tn-popwrap tn-apps">
             <button type="button" className="tn-textbtn" aria-haspopup="menu" aria-expanded={pop === "apps"} onClick={() => setPop(pop === "apps" ? "" : "apps")}>Apps<Chevron /></button>
@@ -145,25 +154,23 @@ export default function NavBar() {
               ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
               : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>}
           </button>
-          {supabase && (
-            <div className="tn-popwrap tn-account">
+          <div className="tn-popwrap tn-account">
               {session ? (
-                <button type="button" className="tn-avatar" aria-haspopup="menu" aria-expanded={pop === "acct"} aria-label={`Account: ${session.user.email ?? ""}`} onClick={() => setPop(pop === "acct" ? "" : "acct")}>
-                  {(session.user.email ?? "?")[0].toUpperCase()}
+                <button type="button" className="tn-avatar" aria-haspopup="menu" aria-expanded={pop === "acct"} aria-label={`Account: ${displayNameOf(session.user)}`} onClick={() => setPop(pop === "acct" ? "" : "acct")}>
+                  {(displayNameOf(session.user) || "?")[0].toUpperCase()}
                 </button>
               ) : (
                 <button type="button" className="tn-signinbtn" aria-expanded={pop === "signin"} onClick={() => setPop(pop === "signin" ? "" : "signin")}>Sign in</button>
               )}
               {pop === "acct" && session && (
                 <div className="tn-pop tn-right" role="menu">
-                  <div className="tn-me"><b>{session.user.email}</b>{cur && <span>{cur.role === "admin" ? "Admin" : "Editor"} · {cur.name}</span>}</div>
+                  <div className="tn-me"><b>{displayNameOf(session.user)}</b>{displayNameOf(session.user) !== session.user.email && <span>{session.user.email}</span>}{cur &&<span>{cur.role === "admin" ? "Admin" : "Editor"} · {cur.name}</span>}</div>
                   <a href="#team" role="menuitem" onClick={() => setPop("")}>Team</a>
                   <button type="button" role="menuitem" onClick={() => { setPop(""); void supabase?.auth.signOut(); }}>Sign out</button>
                 </div>
               )}
               {pop === "signin" && !session && <div className="tn-pop tn-right tn-signinpop">{signInForm}</div>}
-            </div>
-          )}
+          </div>
           <button type="button" className="tn-icon tn-menubtn" aria-expanded={menuOpen} aria-controls="tn-sheet" aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => setMenuOpen((v) => !v)}>
             {menuOpen
               ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -196,11 +203,15 @@ export default function NavBar() {
             {pages.map((p) => <a key={p.href} href={p.href} aria-current={isCurrent(p.href) ? "page" : undefined}>{p.label}{counts(p.href)}</a>)}
             {APPS.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noopener">{a.label} <span aria-hidden="true">↗</span></a>)}
           </nav>
+          {/* On a page with its own control in the bar (the Lyric steps), the bell moves here so it still opens on phones */}
+          {center && session && (
+            <div className="tn-sheet-bell"><span>Notifications</span><NotificationBell /></div>
+          )}
           <div className="tn-sheet-foot">
             <button type="button" onClick={toggleTheme}>{theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}</button>
             {session
               ? <button type="button" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
-              : supabase && <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
+              : <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
           </div>
           {!session && pop === "signin" && signInForm}
         </div>
