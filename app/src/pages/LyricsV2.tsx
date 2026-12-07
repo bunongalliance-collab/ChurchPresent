@@ -799,6 +799,7 @@ export default function LyricsV2() {
               {/* Phones: the format card (theme and size in one sheet). Desktop keeps the row below. */}
               <FormatCard
                 label="Format lyrics"
+                barThemeSize
                 themes={LYRIC_THEMES}
                 theme={{ bg: colorBg, fg: colorText }}
                 onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }}

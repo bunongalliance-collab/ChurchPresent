@@ -34,6 +34,7 @@ export type FormatCardProps = {
   onClear?: () => void;
   onReset?: () => void;
   lists?: { active: ListKind | null; onList: (k: ListKind) => void };  // bulleted and numbered list buttons
+  barThemeSize?: boolean;              // Lyric: Theme and Size buttons on the bar, each opening its own tab
   onPresent?: () => void;              // phones: a floating Present button above the bar, within thumb reach
   presentDisabled?: boolean;
 };
@@ -56,7 +57,7 @@ function ListIcon({ kind }: { kind: ListKind }) {
   );
 }
 
-type Tab = "text" | "highlight" | "more";
+type Tab = "text" | "highlight" | "theme" | "size" | "more";
 
 const ALIGN_PATHS: Record<string, string> = {
   left: "M3 5h14M3 9h9M3 13h14",
@@ -95,6 +96,7 @@ export default function FormatCard(p: FormatCardProps) {
   const tabs: { id: Tab; label: string }[] = [
     ...(hasText ? [{ id: "text" as Tab, label: "Text" }] : []),
     ...(hasHighlight ? [{ id: "highlight" as Tab, label: "Highlight" }] : []),
+    ...(p.barThemeSize ? [{ id: "theme" as Tab, label: "Theme" }, { id: "size" as Tab, label: "Size" }] : []),
     ...(hasMore ? [{ id: "more" as Tab, label: "More" }] : []),
   ];
   const [tab, setTab] = useState<Tab>("text");
@@ -111,6 +113,19 @@ export default function FormatCard(p: FormatCardProps) {
   const toggleSheet = (t: Tab) => (open ? setOpen(null) : show(t));
   const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const sizeText = p.sizeAuto ? `Auto (${p.size} pt)` : `${p.size} pt`;
+  // The theme swatches: one list, used by the Theme tab and the More menu
+  const themeChips = (
+    <div className="fc-chips">
+      {p.themes.map((t) => {
+        const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
+        return (
+          <button key={t.name} type="button" className="fc-chip" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
+            <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <>
@@ -124,6 +139,18 @@ export default function FormatCard(p: FormatCardProps) {
           </div>
         )}
         {p.marks && <span className="fc-sep" aria-hidden="true" />}
+        {p.barThemeSize && (
+          <>
+            <button type="button" className="fc-btn fc-theme-btn" aria-label="Theme" aria-expanded={open === "theme"} aria-controls="fc-sheet"
+              onClick={() => (open === "theme" ? setOpen(null) : show("theme"))}>
+              <span className="fc-theme-dot" style={{ background: p.theme.bg, color: p.theme.fg }} aria-hidden="true">Aa</span>
+            </button>
+            <button type="button" className="fc-btn fc-size-btn" aria-label="Text size" aria-expanded={open === "size"} aria-controls="fc-sheet"
+              onClick={() => (open === "size" ? setOpen(null) : show("size"))}>Size</button>
+            <button type="button" className="fc-btn fc-step" aria-label="Smaller text" onClick={() => p.onSize(Math.max(20, p.size - 2))}>A−</button>
+            <button type="button" className="fc-btn fc-step" aria-label="Larger text" onClick={() => p.onSize(Math.min(200, p.size + 2))}>A+</button>
+          </>
+        )}
         {hasText && (
           <button type="button" className="fc-btn fc-txt" aria-label="Text colour" aria-expanded={open === "text"} aria-controls="fc-sheet"
             style={{ borderBottom: `3px solid ${p.text ?? "currentColor"}` }}
@@ -194,7 +221,11 @@ export default function FormatCard(p: FormatCardProps) {
           </div>
         )}
 
-        {tab === "more" && (
+        {tab === "theme" && p.barThemeSize && (
+          <div className="fc-pane" role="tabpanel" id="fc-p-theme">{themeChips}</div>
+        )}
+
+        {(tab === "more" || tab === "size") && (
           <div className="fc-pane" role="tabpanel" id="fc-p-layout">
             <div className="fc-label">Size</div>
             <div className="fc-slider">
@@ -228,16 +259,7 @@ export default function FormatCard(p: FormatCardProps) {
             {hasThemes && (
               <>
                 <div className="fc-label">Theme</div>
-                <div className="fc-chips">
-                  {p.themes.map((t) => {
-                    const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
-                    return (
-                      <button key={t.name} type="button" className="fc-chip" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
-                        <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                {themeChips}
               </>
             )}
             <div className="fc-list">

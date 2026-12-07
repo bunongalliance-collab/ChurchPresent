@@ -4575,6 +4575,14 @@ html body button.fc-more { width: 40px; }
 html body button.fc-btn::after { content: ""; position: absolute; inset: -2px; }
 html body button.fc-txt, html body button.fc-hl { font-weight: 700; font-size: 16px; }
 html body button.fc-hl { border-radius: 8px; }
+/* Lyric: Theme (round preview dot) and Size (text) on the bar */
+html body button.fc-theme-btn { padding: 0; min-width: 40px; }
+html body .fc-theme-dot {
+  width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong, var(--line));
+  display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; line-height: 1;
+}
+html body button.fc-size-btn { font-weight: 600; font-size: 13px; padding: 0 8px; }
+html body button.fc-step { min-width: 40px; font-weight: 600; font-size: 15px; padding: 0 6px; }
 
 html body .fc-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .25); }
 html body .fc-sheet {
