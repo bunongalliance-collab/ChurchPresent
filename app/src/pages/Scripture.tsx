@@ -888,6 +888,13 @@ export default function Scripture() {
   const fmt: FormatCardProps | null = selected ? {
     label: "Format slide",
     themes: SCRIPTURE_THEMES,
+    // Quick swatches on the desktop row: the sample's four looks
+    quickThemes: [
+      { name: "Paper", bg: "#FFFFFF", fg: "#222222" },
+      { name: "Cream", bg: "#F7F5F0", fg: "#222222" },
+      { name: "Night", bg: "#1F2933", fg: "#F5F5F5" },
+      { name: "Emerald", bg: "#1D503A", fg: "#FAF5EE" },
+    ],
     theme: { bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" },
     onTheme: (t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } }),
     textColours: TEXT_COLOR_OPTIONS.slice(0, 10),

@@ -4718,3 +4718,18 @@ html body .ct-app .sc.rl .sc-passage-row button.fetch-icon { border-radius: 10px
 html body .ct-app .sc.rl button.step-save { border-radius: 10px; }
 html body .ct-app .sc.rl .fr-row button.fr-dot { padding: 0; width: 20px; height: 20px; flex: none; }
 html body .ct-app .sc.rl .fr-row button.fr-btn { padding: 0 9px; height: 30px; font: inherit; font-size: 13px; }
+
+/* Scripture page, light mode: matches the approved sample (cream canvas, white cards, #E5E7EB lines, white toolbar buttons). Dark mode keeps its own tokens. */
+:root[data-theme="light"]:has(.sc), :root[data-theme="light"]:has(.sc) body { background: #F7F5F0; }
+:root[data-theme="light"]:has(.sc) body::before, :root[data-theme="light"]:has(.sc) body::after { content: none; }
+:root[data-theme="light"]:has(.sc) .sc .sc-col { background: #FFFFFF; border-color: #E5E7EB; }
+:root[data-theme="light"]:has(.sc) .sc input, :root[data-theme="light"]:has(.sc) .sc select, :root[data-theme="light"]:has(.sc) .sc textarea { border-color: #E5E7EB; }
+:root[data-theme="light"]:has(.sc) body .ct-app .sc.rl .fr-row { background: #F3F4F6; border: 0; }
+:root[data-theme="light"]:has(.sc) body .ct-app .sc.rl .fr-row button.fr-btn:not([aria-pressed="true"]) { background: #FFFFFF; color: #222222; border-color: #E5E7EB; }
+:root[data-theme="light"]:has(.sc) body .ct-app .sc.rl .fr-row button.fr-dot:not([aria-pressed="true"]) { border-color: #E5E7EB; }
+:root[data-theme="light"]:has(.sc) body .ct-app .sc.rl .fr-row .fr-group + .fr-group { border-color: #E5E7EB; }
+:root[data-theme="light"]:has(.sc) body .ct-app .sc.rl .fr-row .fr-colours { border-top-color: #E5E7EB; }
+html body .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; cursor: pointer; }
+html body .ct-app .sc.rl .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; }
+html body .fr-row button.fr-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent); }
+html body .fr-themes { gap: 4px; }

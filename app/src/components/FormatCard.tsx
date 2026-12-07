@@ -14,6 +14,7 @@ type Option = { v: string; label: string; path: string };
 export type FormatCardProps = {
   label: string;                       // accessible name for the whole card
   themes: FormatTheme[];
+  quickThemes?: FormatTheme[];           // the four swatches on the desktop row (defaults to the first four of themes)
   theme: { bg: string; fg: string };   // the current background and text colour
   onTheme: (t: FormatTheme) => void;
   textColours?: string[];              // shows the Text tab when given

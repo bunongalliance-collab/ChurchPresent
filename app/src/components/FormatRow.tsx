@@ -84,6 +84,19 @@ export default function FormatRow(p: FormatCardProps) {
         <button type="button" className="fr-btn" aria-label="Larger text" title="Larger" onMouseDown={keepSelection} onClick={() => p.onSize(Math.min(200, p.size + 2))}>A+</button>
       </div>
 
+      {/* Quick theme swatches (first four); the full list stays in Style */}
+      {(p.quickThemes ?? p.themes).length > 0 && (
+        <div className="fr-group fr-themes" role="group" aria-label="Theme">
+          {(p.quickThemes ?? p.themes.slice(0, 4)).map((t) => {
+            const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
+            return (
+              <button key={t.name} type="button" className="fr-swatch" aria-pressed={on} aria-label={`${t.name} theme`} title={t.name}
+                style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
+            );
+          })}
+        </div>
+      )}
+
       <button type="button" className="fr-btn fr-style" aria-expanded={menu} aria-haspopup="menu" aria-pressed={menu} onClick={() => setMenu((m) => !m)}>
         Style <span aria-hidden="true">▾</span>
       </button>
