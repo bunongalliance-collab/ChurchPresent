@@ -4584,14 +4584,25 @@ html body .fc-theme-dot {
 html body button.fc-size-btn { font-weight: 600; font-size: 13px; padding: 0 8px; }
 html body button.fc-step { min-width: 40px; font-weight: 600; font-size: 15px; padding: 0 6px; }
 
-html body .fc-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .25); }
+/* Backdrop: under the bar, so the bar stays tappable; tapping it closes the sheet */
+html body .fc-scrim { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .25); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s; }
+html body .fc-scrim.on { opacity: 1; visibility: visible; }
+/* The sheet sits right above the bar and above the keyboard. Its height is capped to the space that is really visible,
+   so no part of it can go under the keyboard. */
 html body .fc-sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 70vh; overflow: auto;
-  padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--panel);
+  position: fixed; left: 0; right: 0; z-index: 41; overflow: auto; overscroll-behavior: contain;
+  bottom: calc(var(--kb-offset, 0px) + var(--fc-bar-h, 58px));
+  height: min(440px, calc(100vh - var(--kb-offset, 0px) - var(--fc-bar-h, 58px) - 24px));
+  padding: 8px 16px 16px; background: var(--panel);
   border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 24px -12px rgb(0 0 0 / .3);
-  transform: translateY(105%); transition: transform .22s ease; visibility: hidden;
+  transform: translateY(105%); visibility: hidden;
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), visibility .25s; will-change: transform;
 }
 html body .fc-sheet.on { transform: translateY(0); visibility: visible; }
+html body button.fc-close { position: absolute; top: 4px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+html body button.fc-close:hover { background: var(--sunken); color: var(--text); }
+html body button.fc-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { html body .fc-sheet, html body .fc-scrim { transition: none; } }
 html body .fc-grab { width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: var(--line-strong, var(--line)); }
 html body .fc-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--sunken); border-radius: 12px; }
 html body .fc-seg button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -4767,9 +4778,8 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-reset { padding: 0 6px; }
 html body .ct-app .fr-row.fr-row.fr-row { padding: 8px; gap: 6px 3px; }
 
 /* Accessory bar: on phones the bar and its sheet sit on top of the keyboard while the text box is open (lib/keyboard.ts sets --kb-offset) */
-html body .fc-bar, html body .fc-sheet { bottom: var(--kb-offset, 0px); }
+html body .fc-bar { bottom: var(--kb-offset, 0px); }
 html.kb-open body .fc-bar { padding-bottom: 8px; }
-html.kb-open body .fc-sheet { padding-bottom: 12px; }
 html body [contenteditable="true"] { scroll-margin-bottom: 84px; }
 
 /* Save Study: same outlined pill as the format bar buttons */

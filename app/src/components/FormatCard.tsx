@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { contrastText } from "../lib/richtext";
 import type { ListKind } from "../lib/lists";
@@ -110,7 +110,17 @@ export default function FormatCard(p: FormatCardProps) {
   }, [open]);
 
   const show = (t: Tab) => { setTab(t); setOpen(t); };
-  const toggleSheet = (t: Tab) => (open ? setOpen(null) : show(t));
+  // The sheet sits right above the bar; the bar's height is published so the sheet never covers the bar
+  const barRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const publish = () => document.documentElement.style.setProperty("--fc-bar-h", `${bar.offsetHeight}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(bar);
+    return () => { ro.disconnect(); document.documentElement.style.removeProperty("--fc-bar-h"); };
+  }, []);
   const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const sizeText = p.sizeAuto ? `Auto (${p.size} pt)` : `${p.size} pt`;
   // The theme swatches: one list, used by the Theme tab and the More menu
@@ -130,7 +140,7 @@ export default function FormatCard(p: FormatCardProps) {
   return (
     <>
       <div className="fc-spacer" aria-hidden="true" />
-      {createPortal(<div className="fc-bar" role="toolbar" aria-label={`${p.label} controls`} onPointerDown={keepEditor}>
+      {createPortal(<div className="fc-bar" ref={barRef} role="toolbar" aria-label={`${p.label} controls`} onPointerDown={keepEditor}>
         {p.marks && (
           <div className="fc-group">
             <button type="button" className="fc-btn" aria-pressed={p.marks.b} aria-label="Bold selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("b")}><b>B</b></button>
@@ -176,7 +186,7 @@ export default function FormatCard(p: FormatCardProps) {
           </>
         )}
         {hasMore && (
-          <button type="button" className="fc-btn fc-more" aria-label="More options" aria-expanded={open === "more"} aria-controls="fc-sheet" onClick={() => toggleSheet("more")}>⋯</button>
+          <button type="button" className="fc-btn fc-more" aria-label="More options" aria-expanded={open === "more"} aria-controls="fc-sheet" onClick={() => (open === "more" ? setOpen(null) : show("more"))}>⋯</button>
         )}
       </div>, document.body)}
 
@@ -190,9 +200,10 @@ export default function FormatCard(p: FormatCardProps) {
 
       {/* The sheet and its scrim sit on the page itself, so they stay at the bottom of the screen */}
       {createPortal(<>
-      {open && <div className="fc-scrim" onClick={() => setOpen(null)} aria-hidden="true" />}
+      <div className={`fc-scrim${open ? " on" : ""}`} onClick={() => setOpen(null)} aria-hidden="true" />
       <div className={`fc-sheet${open ? " on" : ""}`} id="fc-sheet" role="dialog" aria-label={`${p.label} options`} aria-hidden={!open} onPointerDown={keepEditor}>
         <div className="fc-grab" aria-hidden="true" />
+        <button type="button" className="fc-close" aria-label="Close options" onClick={() => setOpen(null)}>×</button>
         <div className="fc-seg" role="tablist" aria-label="Format sections">
           {tabs.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`fc-p-${t.id}`} onClick={() => setTab(t.id)}>{t.label}</button>

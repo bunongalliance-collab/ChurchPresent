@@ -10,7 +10,10 @@ export function trackKeyboard(): () => void {
   const root = document.documentElement;
   const vv = window.visualViewport;
 
-  const apply = () => {
+  let wasOpen = false;
+  // Only scroll the line being typed into view when the keyboard opens or the box is focused,
+  // not on every viewport change (that scrolling made the sheet jitter)
+  const apply = (scroll = false) => {
     let offset = 0;
     if (vv && isEditor()) {
       offset = Math.round(window.innerHeight - vv.height - vv.offsetTop);
@@ -18,20 +21,22 @@ export function trackKeyboard(): () => void {
     const open = offset > KEYBOARD_MIN;
     root.style.setProperty("--kb-offset", open ? `${offset}px` : "0px");
     root.classList.toggle("kb-open", open);
-    // Keep the line being typed above the bar
-    if (open && isEditor()) (document.activeElement as HTMLElement).scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (open && isEditor() && (scroll || !wasOpen)) (document.activeElement as HTMLElement).scrollIntoView({ block: "nearest", behavior: "smooth" });
+    wasOpen = open;
   };
 
   apply();
-  vv?.addEventListener("resize", apply);
-  vv?.addEventListener("scroll", apply);
-  document.addEventListener("focusin", apply);
-  document.addEventListener("focusout", apply);
+  const onResize = () => apply();
+  const onFocus = () => apply(true);
+  vv?.addEventListener("resize", onResize);
+  vv?.addEventListener("scroll", onResize);
+  document.addEventListener("focusin", onFocus);
+  document.addEventListener("focusout", onResize);
   return () => {
-    vv?.removeEventListener("resize", apply);
-    vv?.removeEventListener("scroll", apply);
-    document.removeEventListener("focusin", apply);
-    document.removeEventListener("focusout", apply);
+    vv?.removeEventListener("resize", onResize);
+    vv?.removeEventListener("scroll", onResize);
+    document.removeEventListener("focusin", onFocus);
+    document.removeEventListener("focusout", onResize);
     root.style.removeProperty("--kb-offset");
     root.classList.remove("kb-open");
   };
