@@ -50,6 +50,8 @@ const DEFAULT_BIBLES: BibleVersion[] = [
   { id: "3034", name: "English (BSB)" },
 ];
 const BIBLES_KEY = "scriptureBibles";
+// Last item in the Bible version list: opens the version editor (not a real version id)
+const MANAGE_VERSIONS = "__manage_versions__";
 const LOOK_KEY = "scriptureLookDefaults";
 const SCRIPTURE_DRAFT = "scriptureDraft";
 
@@ -1034,8 +1036,17 @@ export default function Scripture() {
                 {selected?.kind === "passage" && (
                   <label className="sc-head-version">
                     <span>Bible version</span>
-                    <select value={selected.bible || defaultBible} onChange={(e) => update(selected.id, { bible: e.target.value })} aria-label="Bible version">
+                    <select
+                      value={selected.bible || defaultBible}
+                      onChange={(e) => {
+                        // "Manage versions" sits at the end of the list: it opens the editor instead of changing the version
+                        if (e.target.value === MANAGE_VERSIONS) setShowBibles(true);
+                        else update(selected.id, { bible: e.target.value });
+                      }}
+                      aria-label="Bible version"
+                    >
                       {versions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      <option value={MANAGE_VERSIONS}>Manage versions…</option>
                     </select>
                   </label>
                 )}
@@ -1050,26 +1061,26 @@ export default function Scripture() {
               {!selected && <p className="sc-empty">Pick a slide on the right to edit it, or add a new one.</p>}
               {selected?.kind === "passage" && (
                 <>
-                  <div className="sc-version">
-                    <button className="link small" onClick={() => setShowBibles((v) => !v)}>{showBibles ? "Close versions" : "Manage versions"}</button>
                   {showBibles && (
-                    <div className="sc-box">
-                      <ul className="bible-list">
-                        {bibles.map((b) => (
-                          <li key={b.id}>
-                            <span>{b.name} <small>({b.id})</small></span>
-                            <button className="secondary small" onClick={() => saveBibles(bibles.filter((x) => x.id !== b.id))}>Remove</button>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="grid2">
-                        <input placeholder="Bible ID (number)" value={newBibleId} onChange={(e) => setNewBibleId(e.target.value)} />
-                        <input placeholder="Name" value={newBibleName} onChange={(e) => setNewBibleName(e.target.value)} />
+                    <div className="sc-version">
+                      <div className="sc-box">
+                        <button className="link small" onClick={() => setShowBibles(false)}>Close versions</button>
+                        <ul className="bible-list">
+                          {bibles.map((b) => (
+                            <li key={b.id}>
+                              <span>{b.name} <small>({b.id})</small></span>
+                              <button className="secondary small" onClick={() => saveBibles(bibles.filter((x) => x.id !== b.id))}>Remove</button>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="grid2">
+                          <input placeholder="Bible ID (number)" value={newBibleId} onChange={(e) => setNewBibleId(e.target.value)} />
+                          <input placeholder="Name" value={newBibleName} onChange={(e) => setNewBibleName(e.target.value)} />
+                        </div>
+                        <button className="secondary small" onClick={addBible}>Add version</button>
                       </div>
-                      <button className="secondary small" onClick={addBible}>Add version</button>
                     </div>
                   )}
-                  </div>
 
                   <div className="sc-field">
                     <div className="passage-pick sc-passage-row" onKeyDown={(e) => { if (e.key === "Enter" && !busy && (e.target as HTMLElement).matches("input, select")) { e.preventDefault(); fetchPassage(); } }}>

@@ -4690,3 +4690,24 @@ html body .sc.rl .passage-pick.sc-passage-row > input { padding: 0 6px; font-siz
 html body .sc .sc-passage-row button.fetch-icon svg { width: 18px !important; height: 16px !important; min-width: 18px; flex: 0 0 auto; }
 html body .sc .sc-passage-row button.fetch-icon { background: var(--accent); color: var(--on-accent); border: 0; }
 html body .sc .sc-passage-row button.fetch-icon:hover { background: var(--accent-hover, var(--accent)); }
+
+/* Format bar buttons match the approved sample: warm strip, white pill buttons about 34px tall */
+html body .fr-row { padding: 8px 10px; gap: 6px 8px; border-radius: 14px; background: var(--sunken); border: 0; }
+html body .fr-row .fr-group + .fr-group { padding-left: 10px; border-left: 1px solid var(--line); }
+html body .fr-row button.fr-btn { height: 34px; min-width: 34px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; gap: 4px; }
+html body .fr-row button.fr-btn.fr-icon { width: 34px; min-width: 34px; padding: 0; }
+html body .fr-row button.fr-btn:hover { background: var(--panel); border-color: var(--line-strong); }
+html body .fr-row button.fr-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+html body .fr-row button.fr-dot { width: 20px; height: 20px; }
+html body .fr-row .fr-glyph { height: 34px; }
+/* Match the image: solid purple fetch button and the warm beige format strip */
+html body .sc.rl .passage-pick.sc-passage-row button.fetch.fetch-icon { background: #4f46e5; color: #fff; border: 0; border-radius: 10px; width: 40px; min-width: 40px; height: 36px; }
+html body .fr-row { background: #f5f2ee; }
+html body .sc.rl .passage-pick button.fetch-icon svg { stroke: #fff !important; fill: none !important; color: #fff; opacity: 1; visibility: visible; display: block; }
+/* Format bar: two responsive rows. Row 1: marks, lists, verse, size and Style. Row 2: the colour groups. Smaller buttons. */
+html body .fr-row .fr-colours { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+html body .fr-row button.fr-btn { height: 30px; min-width: 30px; padding: 0 9px; font-size: 13px; }
+html body .fr-row button.fr-btn.fr-icon { width: 30px; min-width: 30px; }
+html body .fr-row button.fr-btn.fr-style { margin-left: auto; }
+html body .fr-row .fr-glyph { height: 30px; }
+html body .fr-row button.fr-dot { width: 18px; height: 18px; }

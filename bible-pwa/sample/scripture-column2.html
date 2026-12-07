@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scripture column 2 sample</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --line: #d9dee8;
+    --line-strong: #b8c0cf;
+    --text: #222222;
+    --muted: #6b7280;
+    --sunken: #f5f2ee;
+    --panel: #ffffff;
+    --accent: #4f46e5;
+    --accent-soft: #e8e6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    font-family: Arial, "Helvetica Neue", sans-serif;
+    color: var(--text);
+    font-size: 14px;
+  }
+  .col {
+    width: 540px;
+    max-width: 100%;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  /* Header: number, title, Bible version select, Save */
+  .head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .num {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none;
+  }
+  .head h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .head > * { flex: none; }
+  .head select { width: 150px; }
+  .head { gap: 8px; }
+  .btn-save, .head label span { white-space: nowrap; }
+  .head .spacer { flex: 1; }
+  .head label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  select, input {
+    font: inherit; color: var(--text);
+    background: var(--accent-soft); border: 1px solid transparent;
+    border-radius: 10px; height: 34px; padding: 0 10px;
+  }
+  select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn-save {
+    height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
+  }
+
+  /* Manage versions: last item in the version list, opens the editor below */
+  .manage-open[hidden] { display: none; }
+  .manage-open {
+    margin-top: 10px; padding: 0; border: 0; background: none;
+    display: grid; gap: 8px;
+  }
+  .manage-open .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .manage-open .row input { flex: 1; min-width: 120px; background: var(--card); border: 1px solid var(--line); }
+  .manage-open .small {
+    height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--card); font: inherit; cursor: pointer;
+  }
+
+  /* Passage row: book, chapter, from, to, fetch */
+  .passage { display: flex; gap: 6px; align-items: center; margin-top: 12px; }
+  .passage select { flex: 1; min-width: 0; background: var(--accent-soft); }
+  .passage input { width: 62px; padding: 0 8px; background: var(--accent-soft); }
+  .fetch {
+    width: 40px; height: 36px; border-radius: 10px; border: 0;
+    background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; flex: none;
+  }
+  .fetch svg { display: block; width: 18px; height: 16px; stroke: #fff; }
+
+  /* Format bar: warm strip, two rows. Row 1: marks, lists, verse, size, Style. Row 2: colours. */
+  .fr-row {
+    margin-top: 12px;
+    background: var(--sunken);
+    border-radius: 14px;
+    padding: 8px 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  }
+  .fr-group { display: flex; align-items: center; gap: 4px; }
+  .fr-colours .fr-group { gap: 3px; }
+  .fr-group + .fr-group { padding-left: 8px; border-left: 1px solid var(--line); }
+  .fr-btn {
+    height: 30px; min-width: 30px; padding: 0 8px; white-space: nowrap;
+    border-radius: 14px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .fr-btn.icon { width: 30px; padding: 0; }
+  .fr-btn:hover { border-color: var(--line-strong); }
+  .fr-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fr-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .fr-btn svg { display: block; width: 18px; height: 16px; }
+  .fr-size-out { min-width: 30px; text-align: center; color: var(--muted); font-size: 13px; }
+  .fr-style { margin-left: auto; }
+  .fr-colours {
+    flex: 1 1 100%;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+    padding-top: 8px; border-top: 1px solid var(--line);
+  }
+  .fr-glyph { display: inline-flex; flex-direction: column; align-items: center; width: 22px; font-size: 13px; line-height: 1; }
+  .fr-glyph-bar { display: block; width: 18px; height: 4px; border-radius: 2px; margin-top: 2px; }
+  .fr-dot {
+    width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-strong);
+    padding: 0; cursor: pointer;
+  }
+  .fr-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+  .fr-custom {
+    width: 18px; height: 18px; border-radius: 50%; position: relative; cursor: pointer;
+    background: conic-gradient(#f44336, #ff9800, #ffeb3b, #4caf50, #2196f3, #9c27b0, #f44336);
+  }
+  .fr-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+
+  /* Text box (placeholder) */
+  .text {
+    margin-top: 12px; min-height: 260px;
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    background: var(--card); color: var(--muted);
+  }
+
+  @media (max-width: 560px) {
+    body { padding: 12px; }
+    .col { padding: 12px; }
+    .head label span { display: none; }
+  }
+</style>
+</head>
+<body>
+<section class="col" aria-label="Check the words">
+
+  <header class="head">
+    <span class="num">2</span>
+    <h2>Check the words</h2>
+    <span class="spacer"></span>
+    <label>
+      <span>Bible version</span>
+      <select id="ver" aria-label="Bible version">
+        <option>Bunong (Vietnam)</option>
+        <option>Tiếng Việt</option>
+        <option>English</option>
+        <option value="manage">Manage versions…</option>
+      </select>
+    </label>
+    <button class="btn-save" type="button">Save Study</button>
+  </header>
+
+  <!-- Shown after "Manage versions…" is picked from the list -->
+  <div class="manage-open" aria-label="Bible versions" hidden>
+        <div class="row"><span>Bunong (Vietnam) <small style="color:var(--muted)">(1234)</small></span><button class="small" type="button">Remove</button></div>
+    <div class="row"><input placeholder="Bible ID (number)" aria-label="Bible ID" /><input placeholder="Name" aria-label="Name" /><button class="small" type="button">Add version</button></div>
+  </div>
+
+  <div class="passage">
+    <select aria-label="Book"><option>John</option></select>
+    <input type="number" placeholder="Chapter" aria-label="Chapter" value="3" />
+    <input type="number" placeholder="From" aria-label="First verse" value="16" />
+    <input type="number" placeholder="To" aria-label="Last verse" value="17" />
+    <button class="fetch" type="button" aria-label="Fetch passage" title="Fetch passage">
+      <svg viewBox="0 0 22 18" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3v10M6.5 8.5 11 13l4.5-4.5M4 16h14"/></svg>
+    </button>
+  </div>
+
+  <div class="fr-row" role="toolbar" aria-label="Format controls">
+    <div class="fr-group" role="group" aria-label="Character style">
+      <button class="fr-btn" type="button" aria-label="Bold" aria-pressed="false"><b>B</b></button>
+      <button class="fr-btn" type="button" aria-label="Italic" aria-pressed="false"><i>I</i></button>
+      <button class="fr-btn" type="button" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+    </div>
+    <div class="fr-group" role="group" aria-label="Lists">
+      <button class="fr-btn icon" type="button" aria-label="Bulleted list" aria-pressed="false">
+        <svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 4h11M8 9h11M8 14h11"/><g fill="currentColor" stroke="none"><circle cx="3" cy="4" r="1.3"/><circle cx="3" cy="9" r="1.3"/><circle cx="3" cy="14" r="1.3"/></g></svg>
+      </button>
+      <button class="fr-btn icon" type="button" aria-label="Numbered list" aria-pressed="false">
+        <svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 4h11M8 9h11M8 14h11"/><g fill="currentColor" stroke="none" font-size="6.5" font-family="Arial, sans-serif"><text x="0" y="6">1</text><text x="0" y="11">2</text><text x="0" y="16">3</text></g></svg>
+      </button>
+    </div>
+    <div class="fr-group" role="group" aria-label="Verse numbers">
+      <button class="fr-btn" type="button" aria-pressed="false">Verse</button>
+      <button class="fr-btn" type="button" aria-pressed="false">Normal</button>
+    </div>
+    <button class="fr-btn fr-style" type="button" aria-haspopup="menu" aria-expanded="false">Style ▾</button>
+
+    <div class="fr-colours">
+      <div class="fr-group" role="group" aria-label="Font size">
+        <button class="fr-btn" type="button" aria-label="Smaller text">A−</button>
+        <output class="fr-size-out">58</output>
+        <button class="fr-btn" type="button" aria-label="Larger text">A+</button>
+      </div>
+      <div class="fr-group" role="group" aria-label="Text colour">
+        <span class="fr-glyph" aria-hidden="true"><span>A</span><span class="fr-glyph-bar" style="background:#222"></span></span>
+        <button class="fr-dot" type="button" aria-label="Text colour white" style="background:#ffffff"></button>
+        <button class="fr-dot" type="button" aria-label="Text colour gold" style="background:#f2c14e"></button>
+        <button class="fr-dot" type="button" aria-label="Text colour amber" style="background:#fbd46b"></button>
+        <button class="fr-dot" type="button" aria-label="Text colour blue" style="background:#7cc4e8"></button>
+        <label class="fr-custom" title="Custom text colour"><span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Custom text colour</span><input type="color" aria-label="Custom text colour" value="#222222" /></label>
+      </div>
+      <div class="fr-group" role="group" aria-label="Highlight colour">
+        <span class="fr-glyph" aria-hidden="true"><span>✎</span><span class="fr-glyph-bar" style="background:transparent;border:1px dashed var(--line-strong)"></span></span>
+        <button class="fr-dot" type="button" aria-label="Highlight yellow" style="background:#fff176"></button>
+        <button class="fr-dot" type="button" aria-label="Highlight green" style="background:#b9f6ca"></button>
+        <button class="fr-dot" type="button" aria-label="Highlight blue" style="background:#b3e5fc"></button>
+        <button class="fr-dot" type="button" aria-label="Highlight pink" style="background:#f8bbd0"></button>
+        <label class="fr-custom" title="Custom highlight colour"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Custom highlight colour</span><input type="color" aria-label="Custom highlight colour" value="#fff176" /></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="text" contenteditable="true" aria-label="Text">
+    16 For God so loved the world, that he gave his only Son...
+  </div>
+</section>
+<script>
+  // The versions editor stays hidden until "Manage versions…" is picked from the list
+  const ver = document.getElementById("ver");
+  const manage = document.querySelector(".manage-open");
+  ver.addEventListener("change", () => {
+    if (ver.value === "manage") { manage.hidden = false; ver.value = "Bunong (Vietnam)"; }
+  });
+</script>
+</body>
+</html>
