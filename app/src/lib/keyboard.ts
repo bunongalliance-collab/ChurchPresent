@@ -4,7 +4,17 @@
 
 const KEYBOARD_MIN = 80; // px: smaller changes (browser toolbars, address bar) are ignored
 
-const isEditor = () => document.activeElement?.getAttribute("contenteditable") === "true";
+// Any field that opens the keyboard: the rich-text box, the lyric textarea, or a text input
+// (search, titles). Read-only, checkbox, button and similar inputs do not open the keyboard.
+const TEXT_INPUTS = new Set(["", "text", "search", "email", "url", "tel", "number", "password"]);
+const isEditor = () => {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el) return false;
+  if (el.getAttribute("contenteditable") === "true") return true;
+  if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
+  if (el instanceof HTMLInputElement) return TEXT_INPUTS.has(el.type) && !el.readOnly && !el.disabled;
+  return false;
+};
 
 export function trackKeyboard(): () => void {
   const root = document.documentElement;

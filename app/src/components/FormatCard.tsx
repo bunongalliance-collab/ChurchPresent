@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { contrastText } from "../lib/richtext";
 import type { ListKind } from "../lib/lists";
@@ -92,7 +92,8 @@ export default function FormatCard(p: FormatCardProps) {
   const hasText = !!p.textColours?.length;
   const hasHighlight = !!p.highlights?.length;
   const hasThemes = p.themes.length > 0;
-  const hasMore = !!(p.verse || p.onClear || p.onReset || hasThemes);
+  // ⋯ is always on the rail: it holds whatever leaves the rail while the keyboard is up (see the CSS)
+  const hasMore = true;
   const tabs: { id: Tab; label: string }[] = [
     ...(hasText ? [{ id: "text" as Tab, label: "Text" }] : []),
     ...(hasHighlight ? [{ id: "highlight" as Tab, label: "Highlight" }] : []),
@@ -110,17 +111,6 @@ export default function FormatCard(p: FormatCardProps) {
   }, [open]);
 
   const show = (t: Tab) => { setTab(t); setOpen(t); };
-  // The sheet sits right above the bar; the bar's height is published so the sheet never covers the bar
-  const barRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-    const publish = () => document.documentElement.style.setProperty("--fc-bar-h", `${bar.offsetHeight}px`);
-    publish();
-    const ro = new ResizeObserver(publish);
-    ro.observe(bar);
-    return () => { ro.disconnect(); document.documentElement.style.removeProperty("--fc-bar-h"); };
-  }, []);
   const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const sizeText = p.sizeAuto ? `Auto (${p.size} pt)` : `${p.size} pt`;
   // The theme swatches: one list, used by the Theme tab and the More menu
@@ -140,23 +130,25 @@ export default function FormatCard(p: FormatCardProps) {
   return (
     <>
       <div className="fc-spacer" aria-hidden="true" />
-      {createPortal(<div className="fc-bar" ref={barRef} role="toolbar" aria-label={`${p.label} controls`} onPointerDown={keepEditor}>
+      {/* The rail: floats on the left edge of the phone. While the keyboard is up, the .fc-hide-kb controls
+          leave it (they stay in ⋯, in .fc-kb-only) and it moves above the keyboard (CSS, driven by html.kb-open). */}
+      {createPortal(<div className="fc-bar" role="toolbar" aria-orientation="vertical" aria-label={`${p.label} controls`} onPointerDown={keepEditor}>
         {p.marks && (
-          <div className="fc-group">
+          <div className="fc-group fc-hide-kb">
             <button type="button" className="fc-btn" aria-pressed={p.marks.b} aria-label="Bold selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("b")}><b>B</b></button>
             <button type="button" className="fc-btn" aria-pressed={p.marks.i} aria-label="Italic selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("i")}><i>I</i></button>
             <button type="button" className="fc-btn" aria-pressed={p.marks.u} aria-label="Underline selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("u")}><u>U</u></button>
           </div>
         )}
-        {p.marks && <span className="fc-sep" aria-hidden="true" />}
+        {p.marks && <span className="fc-sep fc-hide-kb" aria-hidden="true" />}
         {p.barThemeSize && (
           <>
             <button type="button" className="fc-btn fc-theme-btn" aria-label="Theme" aria-expanded={open === "theme"} aria-controls="fc-sheet"
               onClick={() => (open === "theme" ? setOpen(null) : show("theme"))}>
               <span className="fc-theme-dot" style={{ background: p.theme.bg, color: p.theme.fg }} aria-hidden="true">Aa</span>
             </button>
-            <button type="button" className="fc-btn fc-size-btn" aria-label="Text size" aria-expanded={open === "size"} aria-controls="fc-sheet"
-              onClick={() => (open === "size" ? setOpen(null) : show("size"))}>Size</button>
+            <button type="button" className="fc-btn fc-size-btn fc-hide-kb" aria-label="Text size" aria-expanded={open === "size"} aria-controls="fc-sheet"
+              onClick={() => (open === "size" ? setOpen(null) : show("size"))}>Sz</button>
             <button type="button" className="fc-btn fc-step" aria-label="Smaller text" onClick={() => p.onSize(Math.max(20, p.size - 2))}>A−</button>
             <button type="button" className="fc-btn fc-step" aria-label="Larger text" onClick={() => p.onSize(Math.min(200, p.size + 2))}>A+</button>
           </>
@@ -173,8 +165,8 @@ export default function FormatCard(p: FormatCardProps) {
         )}
         {p.lists && (
           <>
-            <span className="fc-sep" aria-hidden="true" />
-            <div className="fc-group">
+            <span className="fc-sep fc-hide-kb" aria-hidden="true" />
+            <div className="fc-group fc-hide-kb">
               {(["ul", "ol"] as const).map((k) => (
                 <button key={k} type="button" className="fc-btn" aria-pressed={p.lists!.active === k}
                   aria-label={k === "ul" ? "Bulleted list" : "Numbered list"} title={k === "ul" ? "Bulleted list" : "Numbered list"}
@@ -273,6 +265,33 @@ export default function FormatCard(p: FormatCardProps) {
                 {themeChips}
               </>
             )}
+            {/* With the keyboard up, B / I / U and the lists move here from the rail (CSS shows this only then) */}
+            <div className="fc-kb-only">
+              {p.marks && (
+                <>
+                  <div className="fc-label">Format</div>
+                  <div className="fc-marks">
+                    <button type="button" className="fc-btn" aria-pressed={p.marks.b} aria-label="Bold selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("b")}><b>B</b></button>
+                    <button type="button" className="fc-btn" aria-pressed={p.marks.i} aria-label="Italic selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("i")}><i>I</i></button>
+                    <button type="button" className="fc-btn" aria-pressed={p.marks.u} aria-label="Underline selected text" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("u")}><u>U</u></button>
+                  </div>
+                </>
+              )}
+              {p.lists && (
+                <>
+                  <div className="fc-label">Lists</div>
+                  <div className="fc-marks">
+                    {(["ul", "ol"] as const).map((k) => (
+                      <button key={k} type="button" className="fc-btn" aria-pressed={p.lists!.active === k}
+                        aria-label={k === "ul" ? "Bulleted list" : "Numbered list"} title={k === "ul" ? "Bulleted list" : "Numbered list"}
+                        onMouseDown={keepSelection} onClick={() => p.lists!.onList(k)}>
+                        <ListIcon kind={k} />
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <div className="fc-list">
               {p.verse && (
                 <>

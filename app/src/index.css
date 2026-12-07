@@ -4877,3 +4877,65 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-btn:not(.sc-card):not(.sc-pres
 html body .ct-app .fr-row.fr-row.fr-row button.fr-dot:not(.sc-card):not(.sc-preset) { border-radius: 50%; }
 html body .ct-app .fr-row.fr-row.fr-row button.fr-dot.fr-dot-hl:not(.sc-card):not(.sc-preset) { border-radius: 50%; }
 html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-preset) { border-radius: 50%; }
+
+/* ---- Floating rail (phones, 720px and under). The format controls float on the left edge of the screen
+   instead of across the bottom. lib/keyboard.ts sets html.kb-open and --kb-offset while a text field is being
+   typed in: the rail then sits just above the keyboard with its compact set, and the flyout follows it.
+   Heights use 100dvh where the browser has it (current Safari and Chrome on iPhone and Android), with 100vh
+   as the fallback. Left and bottom edges respect the notch and the home bar (env safe-area insets). ---- */
+@media (max-width: 720px) {
+  html body .fc-spacer { display: none; }
+  html body .fc-bar {
+    position: fixed; z-index: 30; top: 50%; bottom: auto; left: max(10px, env(safe-area-inset-left));
+    transform: translateY(-50%); width: 44px; box-sizing: border-box; flex-direction: column; align-items: center;
+    gap: 6px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+    transition: top .25s cubic-bezier(.2, .8, .2, 1), bottom .25s cubic-bezier(.2, .8, .2, 1), transform .25s cubic-bezier(.2, .8, .2, 1);
+  }
+  html body .fc-group { flex-direction: column; align-items: center; gap: 6px; }
+  html body .fc-sep { width: 24px; height: 1px; margin: 0; align-self: center; }
+  html body button.fc-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border-radius: 10px; font-size: 13px; }
+  html body button.fc-btn::after { inset: -6px; }
+  html body button.fc-theme-btn { padding: 0; }
+  html body .fc-theme-dot { width: 22px; height: 22px; font-size: 9px; }
+  html body button.fc-step { font-size: 11px; }
+  html body button.fc-size-btn { font-size: 11px; font-weight: 700; }
+  html body button.fc-txt, html body button.fc-hl { font-size: 14px; }
+  html body button.fc-hl { border-radius: 10px; }
+
+  /* Keyboard up: the rail moves above the keyboard and keeps its compact set */
+  html.kb-open body .fc-bar { top: auto; bottom: calc(var(--kb-offset, 0px) + 12px); transform: none; }
+  html.kb-open body .fc-hide-kb { display: none; }
+  html body .fc-kb-only { display: none; }
+  html.kb-open body .fc-kb-only { display: block; }
+  html body .fc-marks { display: flex; gap: 6px; justify-content: flex-start; }
+
+  /* The flyout sits beside the rail (not across the bottom). Its height is fixed so switching tabs never moves it. */
+  html body .fc-sheet {
+    top: 50%; bottom: auto; left: calc(max(10px, env(safe-area-inset-left)) + 52px); right: 10px;
+    height: min(400px, calc(100vh - 40px)); height: min(400px, calc(100dvh - 40px));
+    max-height: none; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .14); opacity: 0; transform: translate(-8px, -50%);
+    transition: opacity .2s ease, transform .25s cubic-bezier(.2, .8, .2, 1), visibility .25s;
+  }
+  html body .fc-sheet.on { opacity: 1; transform: translate(0, -50%); }
+  html.kb-open body .fc-sheet { top: auto; bottom: calc(var(--kb-offset, 0px) + 12px); transform: translate(-8px, 0); height: min(400px, calc(100vh - var(--kb-offset, 0px) - 40px)); height: min(400px, calc(100dvh - var(--kb-offset, 0px) - 40px)); }
+  html.kb-open body .fc-sheet.on { transform: translate(0, 0); }
+  html body .fc-grab { display: none; }
+  html body .fc-close { top: 4px; right: 4px; width: 32px; height: 32px; }
+  html body .fc-seg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: 28px; margin-bottom: 10px; }
+  html body .fc-seg button { font-size: 13px; padding: 0 4px; }
+  html body .fc-swatches { grid-template-columns: repeat(auto-fill, 32px); }
+  html body .fc-chips { display: grid; grid-template-columns: repeat(auto-fill, 32px); gap: 8px; }
+
+  /* Floating keys: Present / Done sit bottom-right, above the keyboard when it is up */
+  html body .fc-float { bottom: calc(var(--kb-offset, 0px) + 16px + env(safe-area-inset-bottom)); }
+
+  /* Text areas keep clear of the rail on the left */
+  html body .ct-app .lv2-lyrics-field { padding-left: 60px !important; }
+  html body .ct-app .sc.rl .sc-col.sc-edit { margin-left: 60px !important; width: calc(100% - 60px) !important; max-width: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html body .fc-bar, html body .fc-sheet { transition: none; }
+  }
+}
