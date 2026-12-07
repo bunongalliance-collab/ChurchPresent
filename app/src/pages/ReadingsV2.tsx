@@ -12,8 +12,10 @@ import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
 import { READING_BOX_H, RECOMMENDED_PT, SCRIPTURE_BOX_W, SLIDE_PAD, browserMeasure, layoutPassage, passageAutoSize } from "../lib/slides";
 import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, setVerseMode, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
+import FormatCard from "../components/FormatCard";
+import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
-import { setTextSelection, VerseTextBox } from "../components/RichTextBox";
+import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { READING_THEMES } from "./Readings";
 import { downloadDeckPptx } from "../lib/pptx";
 import type { ProjDeck, ProjSlide } from "./Projector";
@@ -42,7 +44,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 // Paragraphs are separated by blank lines. Each paragraph starts a new slide (never mixed with the next one).
 export function readingSlides(content: string, look: ReadingLook): { rows: string[]; size: number; tooWide: string[] }[] {
-  const paragraphs = content.split(/\n\s*\n/).map((p) => p.split("\n").map((l) => l.trim()).filter(Boolean)).filter((p) => p.length);
+  // List items show as "• " or "1. " on the slides
+  const paragraphs = expandLists(content).split(/\n\s*\n/).map((p) => p.split("\n").map((l) => l.trim()).filter(Boolean)).filter((p) => p.length);
   const all = paragraphs.flat();
   if (!all.length) return [];
   // One font size for the whole reading, measured in the browser; words wrap and each paragraph fills the slides it needs
@@ -315,6 +318,13 @@ export default function ReadingsV2() {
     put(content.slice(0, from) + stripMarkers(content.slice(from, to)) + content.slice(to), from, from + stripMarkers(content.slice(from, to)).length);
   }
 
+  // Bulleted or numbered list on the selected lines; pressing the same list again turns it off
+  function applyList(kind: ListKind) {
+    const at = liveSelection("rv2-content", content) ?? sel;
+    const r = toggleList(content, at.start, at.end, kind);
+    put(r.text, r.start, r.end);
+  }
+
   // ----- Slides -----
   const slides = useMemo(() => readingSlides(content, look), [content, look]);
   const size = slides[0]?.size ?? 0;
@@ -476,6 +486,27 @@ export default function ReadingsV2() {
 
             {slides.some((x) => x.tooWide.length > 0) && <p className="sc-warn" role="alert">A word is too wide for the slide at this size. Reduce the font size.</p>}
 
+                <FormatCard
+                  label="Format reading"
+                  themes={READING_THEMES.slice(0, 10)}
+                  theme={{ bg: look.bg, fg: look.fg }}
+                  onTheme={(t) => setLook({ ...look, bg: t.bg, fg: t.fg })}
+                  textColours={TEXT_COLOR_OPTIONS.slice(0, 10)}
+                  text={active().c ?? null}
+                  onText={(hex) => applyColor(hex, "text")}
+                  highlights={HIGHLIGHT_OPTIONS.slice(0, 10)}
+                  highlight={active().h ?? null}
+                  onHighlight={(hex) => applyColor(hex, "highlight")}
+                  size={look.customSize || size || 60}
+                  sizeAuto={!look.customSize}
+                  autoLabel={size ? `Automatic size: ${size} pt` : undefined}
+                  onSize={(n) => setLook({ ...look, customSize: n ?? 0 })}
+                  marks={{ b: !!active().b, i: !!active().i, u: !!active().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") }}
+                  verse={{ normal: !!active().n, verse: !!active().v, onVerse: (m) => applyVerseMode(m) }}
+                  onClear={clearFormat}
+                  lists={{ active: activeListAt(content, sel.start, sel.end), onList: applyList }}
+                  onReset={() => setContent(stripMarkers(content))}
+                />
                 <div className="sc-format-dock cmp">
                 <div className="sc-field">
                   <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
@@ -485,6 +516,8 @@ export default function ReadingsV2() {
                     <button className={`tool${active().u ? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!active().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
                     <button className={`tool${active().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!active().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
                     <button className={`tool${active().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!active().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
+                    <button className={`tool${activeListAt(content, sel.start, sel.end) === "ul" ? " on" : ""}`} onClick={() => applyList("ul")} aria-pressed={activeListAt(content, sel.start, sel.end) === "ul"} aria-label="Bulleted list" title="Bulleted list">• List</button>
+                    <button className={`tool${activeListAt(content, sel.start, sel.end) === "ol" ? " on" : ""}`} onClick={() => applyList("ol")} aria-pressed={activeListAt(content, sel.start, sel.end) === "ol"} aria-label="Numbered list" title="Numbered list">1. List</button>
                     <button className="tool" onClick={clearFormat} aria-label="Clear formatting of the selected text">Clear</button>
                     <span className="fmt-align" role="group" aria-label="Text alignment">
                       {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (

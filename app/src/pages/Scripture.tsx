@@ -21,6 +21,8 @@ import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible
 import { addForSlides, claimForSlides, passCode, readForSlides, releaseForSlides, watchForSlides, writeForSlides, type SlidePass } from "../lib/forSlides";
 import { savedBook } from "../bible/data";
 import FacebookPost, { FbMark } from "../components/FacebookPost";
+import FormatCard from "../components/FormatCard";
+import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { verseMessage } from "../lib/facebook";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
 
@@ -178,7 +180,9 @@ type SlideFormat = SlideFmt & { size?: number; bg?: string; numColor?: string };
 export interface OutSlide { label: string; ref?: string; rows: string[]; wrap?: boolean; verse: boolean; align?: "left" | "center" | "right" | "justify"; fmt?: SlideFormat; bg?: string; fg?: string; font?: string; size?: number; numColor?: string; segs?: RichSeg[][] }
 
 
-export function buildOutput(slides: StudySlide[], look: Look): { size: number; slides: OutSlide[]; warnings: string[] } {
+export function buildOutput(slideList: StudySlide[], look: Look): { size: number; slides: OutSlide[]; warnings: string[] } {
+  // List items show as "• " or "1. " on the slides
+  const slides = slideList.map((s) => ({ ...s, text: expandLists(s.text) }));
   const warnings: string[] = [];
   const all = slides.filter((s) => s.text.trim()).map((s) => s.text).join("\n");
   // Automatic size never goes above the recommended size
@@ -416,6 +420,14 @@ export default function Scripture() {
     if (sel.start === sel.end) { say("Select the text in the text box first.", true); return; }
     const r = setVerseMode(selected.text, sel.start, sel.end, mode);
     if (!r) return;
+    update(selected.id, { text: r.text });
+    requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
+  }
+  // Bulleted or numbered list on the selected lines; pressing the same list again turns it off
+  function applyList(kind: ListKind) {
+    if (!selected) return;
+    const at = liveSelection("sc-text", selected.text) ?? sel;
+    const r = toggleList(selected.text, at.start, at.end, kind);
     update(selected.id, { text: r.text });
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
@@ -1068,6 +1080,28 @@ export default function Scripture() {
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
                     )}
                   </div>
+                  <FormatCard
+                    label="Format slide"
+                    themes={SCRIPTURE_THEMES}
+                    theme={{ bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" }}
+                    onTheme={(t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } })}
+                    textColours={TEXT_COLOR_OPTIONS.slice(0, 10)}
+                    text={activeNow().c ?? null}
+                    onText={(hex) => applyColorHex(hex, "text")}
+                    highlights={HIGHLIGHT_OPTIONS.slice(0, 10)}
+                    highlight={activeNow().h ?? null}
+                    onHighlight={(hex) => applyColorHex(hex, "highlight")}
+                    size={selected.fmt?.size ?? output.size}
+                    sizeAuto={!selected.fmt?.size}
+                    autoLabel={`Automatic size: ${output.size} pt`}
+                    onSize={(n) => update(selected.id, { fmt: { ...selected.fmt, size: n ?? undefined } })}
+                    marks={{ b: !!activeNow().b, i: !!activeNow().i, u: !!activeNow().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") }}
+                    verse={{ normal: !!activeNow().n, verse: !!activeNow().v, onVerse: (m) => applyVerseMode(m) }}
+                    align={{ value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) }}
+                    onClear={clearMarkers}
+                    onReset={() => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) })}
+                    lists={{ active: activeListAt(selected.text, sel.start, sel.end), onList: applyList }}
+                  />
                   <div className="sc-format-dock cmp">
                   <div className="sc-field">
                     <div className="rv2-line"><span className="lv2-field-label">Format</span><div className="rv2-row">
@@ -1077,6 +1111,8 @@ export default function Scripture() {
                       <button className={`tool${activeNow().u? " on" : ""}`} onClick={() => applyMarker("__")} aria-pressed={!!activeNow().u} aria-label="Underline selected text" title="Underline selected text"><u>U</u></button>
                       <button className={`tool${activeNow().n ? " on" : ""}`} onClick={() => applyVerseMode("n")} aria-pressed={!!activeNow().n} title="Show the selected text as normal text, not as a verse number">Normal</button>
                       <button className={`tool${activeNow().v ? " on" : ""}`} onClick={() => applyVerseMode("v")} aria-pressed={!!activeNow().v} title="Style the selected text like a verse number"><span className="vtb-num" style={{ verticalAlign: "0.3em" }}>1</span> Verse</button>
+                      <button className={`tool${activeListAt(selected.text, sel.start, sel.end) === "ul" ? " on" : ""}`} onClick={() => applyList("ul")} aria-pressed={activeListAt(selected.text, sel.start, sel.end) === "ul"} aria-label="Bulleted list" title="Bulleted list">• List</button>
+                      <button className={`tool${activeListAt(selected.text, sel.start, sel.end) === "ol" ? " on" : ""}`} onClick={() => applyList("ol")} aria-pressed={activeListAt(selected.text, sel.start, sel.end) === "ol"} aria-label="Numbered list" title="Numbered list">1. List</button>
                       <button className="tool" onClick={clearMarkers} aria-label="Clear formatting of the selected text">Clear</button>
                       <span className="fmt-align" role="group" aria-label="Text alignment">
                         {([["left", "Left", "Align left"], ["center", "Ctr", "Align centre"], ["right", "Right", "Align right"], ["justify", "Just", "Justify"]] as const).map(([v, label, title]) => (

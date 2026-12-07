@@ -127,7 +127,7 @@ export function highlightSelection(text: string, start: number, end: number, hex
 
 // Removes every formatting marker from a text (used by Clear formatting)
 export function stripMarkers(text: string): string {
-  return text.replace(/\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}/g, "");
+  return text.replace(/\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}|\{li\}|\{ol\}/g, "");
 }
 
 // Ready-made colours for the text box

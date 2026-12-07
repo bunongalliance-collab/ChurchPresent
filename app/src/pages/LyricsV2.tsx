@@ -4,6 +4,7 @@ import PptxGenJS from "pptxgenjs";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
+import FormatCard from "../components/FormatCard";
 import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
@@ -777,6 +778,17 @@ export default function LyricsV2() {
                 </div>
               )}
 
+              {/* Phones: the format card (theme and size in one sheet). Desktop keeps the row below. */}
+              <FormatCard
+                label="Format lyrics"
+                themes={LYRIC_THEMES}
+                theme={{ bg: colorBg, fg: colorText }}
+                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }}
+                size={sizeNow}
+                sizeAuto={!customSize}
+                autoLabel={`Automatic size: ${LYRIC_PT} pt`}
+                onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
+              />
               <div className="lf-quick" role="group" aria-label="Quick theme colours and font size">
                 <div className="lf-qswatches">
                 <span className="lf-ql">Theme</span>

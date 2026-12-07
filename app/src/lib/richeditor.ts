@@ -1,9 +1,11 @@
+import { LIST_TOKEN, listKindOf, listNumbers } from "./lists";
+
 // Helpers for the formatted text editor. The stored text keeps its markers (see richtext.ts);
 // the editor shows the formatting and hides the markers. Offsets are counted two ways:
 //   marker offset  = position in the stored text (with markers)
 //   visible offset = position in what the user sees (without markers)
 
-const TOKEN_RE = /^(\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\})/;
+const TOKEN_RE = /^(\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}|\{li\}|\{ol\})/;
 
 export type Fmt = { b: boolean; i: boolean; u: boolean; c?: string; h?: string; v?: boolean; n?: boolean };
 export const NO_FMT: Fmt = { b: false, i: false, u: false };
@@ -81,8 +83,14 @@ const VERSE_RE_HTML = /(^|[\s.;:!?,])(\d{1,3})(?=\s)/g;
 // HTML for the editor: each line is a block, each run of formatted text is a span
 export function editorHtml(s: string, numbers = true): string {
   const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return s.split("\n").map((line) => {
-    if (!line) return "<div><br></div>";
+  const lines = s.split("\n");
+  const nums = listNumbers(lines);
+  return lines.map((rawLine, idx) => {
+    // A list line: the token is not shown; the list draws its own bullet or number (see .vtb-edit li rules)
+    const kind = listKindOf(rawLine);
+    const line = kind ? rawLine.slice(4) : rawLine;
+    const wrap = (inner: string) => (kind ? `<div data-list="${kind}"${kind === "ol" ? ` data-num="${nums[idx]}"` : ""}>${inner}</div>` : `<div>${inner}</div>`);
+    if (!line) return wrap("<br>");
     // parse the line into runs of (text, formatting)
     const runs: { text: string; f: Fmt }[] = [];
     let f: Fmt = { b: false, i: false, u: false };
@@ -117,7 +125,7 @@ export function editorHtml(s: string, numbers = true): string {
       const body = r.f.n || !numbers ? esc(r.text) : esc(r.text).replace(VERSE_RE_HTML, (_m, lead: string, num: string) => `${lead}<span class="vtb-num">${num}</span>`);
       return `<span ${attrs} style="${style}">${body}</span>`;
     }).join("");
-    return `<div>${html || "<br>"}</div>`;
+    return wrap(html || "<br>");
   }).join("");
 }
 
@@ -126,7 +134,9 @@ export function editorToText(root: HTMLElement): string {
   const lines = Array.from(root.children);
   if (!lines.length) return root.textContent ?? "";
   return lines.map((div) => {
-    let out = "";
+    // A list item keeps its token at the start of the line
+    const listKind = (div as HTMLElement).dataset?.list;
+    let out = listKind === "ul" || listKind === "ol" ? LIST_TOKEN[listKind] : "";
     let open: Fmt = { b: false, i: false, u: false };
     let mode = "";
     const walk = (node: Node) => {
