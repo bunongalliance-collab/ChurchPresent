@@ -1143,7 +1143,7 @@ export default function Scripture() {
               <div className="lv2-step-head sc-preview-head">
                 <span className="lv2-step-n">3</span><h2>Preview the slides</h2>
                 <div className="sc-pres-add sc-pres-inline">
-                  <label className="sc-footer-name">
+                  <label className="sc-footer-name sc-footer-name-preview">
                     <span className="sr-only">Study name</span>
                     <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Study name" />
                   </label>
@@ -1253,6 +1253,7 @@ export default function Scripture() {
           </div>
           <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
             <div className="lv2-slideshow-col">
+            <label className="sc-footer-name sc-footer-name-show"><span className="sr-only">Study name</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Study name" /></label>
             <button className={`primary lv2-add lv2-add-show${justAdded ? " flash" : ""}`} onClick={addToPresentation} disabled={busy || !user}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
             <SlideshowStrip inline extra={addedStudies.map((x) => ({ ...x, kind: "scripture" as const }))} />
             <div className="sc-actions">
