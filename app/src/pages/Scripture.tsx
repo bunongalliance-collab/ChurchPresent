@@ -1130,7 +1130,7 @@ export default function Scripture() {
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
                     )}
                   </div>
-                  {fmt && step === 1 && <FormatCard {...fmt} onPresent={present} presentDisabled={!output.slides.length} />}
+                  {fmt && step === 1 && <FormatCard {...fmt} />}
                 </>
               )}
             </section>
@@ -1248,7 +1248,7 @@ export default function Scripture() {
                   </div>
                 </details>
               {/* Phones: the floating format bar also on the preview screen; its spacer keeps the end of the screen clear of it */}
-              {fmt && step === 2 && <FormatCard {...fmt} onPresent={present} presentDisabled={!output.slides.length} />}
+              {fmt && step === 2 && <FormatCard {...fmt} />}
             </section>
           </div>
           <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
