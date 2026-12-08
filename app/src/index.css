@@ -4303,6 +4303,8 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
   html body .ct-app .sc.rl.lv2.lf.ref { padding-left: 4px; padding-right: 4px; }
   html body .ct-app .lv2.lf.ref .lv2-grid { padding-left: 4px; padding-right: 4px; }
   html body .ct-app .lv2.lf.ref .lf-stop > .sc-col { padding-left: 10px !important; padding-right: 10px !important; }
+  /* Scripture Preview screen on phones: same 10 px padding and 8 px gap as the Readings preview */
+  html body .ct-app .lv2.lf.ref .lf-s3 > .sc-preview { padding-top: 10px !important; padding-bottom: 10px !important; gap: 8px; }
   html body .ct-app .lv2.lf.ref .lf-s2 .vtb-edit, html body .ct-app .lv2.lf.ref .lf-s2 textarea { padding-left: 10px !important; padding-right: 10px !important; }
   html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { margin: 0 -10px -14px; padding-left: 10px; padding-right: 10px; }
   /* Very narrow phones (320px): the brand name gives way so the step pill and the menu button stay on screen */

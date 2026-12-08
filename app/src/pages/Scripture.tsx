@@ -1247,6 +1247,8 @@ export default function Scripture() {
                     </div>
                   </div>
                 </details>
+              {/* Phones: the floating format bar also on the preview screen; its spacer keeps the end of the screen clear of it */}
+              {fmt && step === 2 && <FormatCard {...fmt} onPresent={present} presentDisabled={!output.slides.length} />}
             </section>
           </div>
           <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
