@@ -31,7 +31,14 @@ export function trackKeyboard(): () => void {
     const open = offset > KEYBOARD_MIN;
     root.style.setProperty("--kb-offset", open ? `${offset}px` : "0px");
     root.classList.toggle("kb-open", open);
-    if (open && isEditor() && (scroll || !wasOpen)) (document.activeElement as HTMLElement).scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // Scroll only when the line being typed is actually under the keyboard (or off the top), and do it at once:
+    // no smooth glide, so the page settles instead of drifting
+    if (open && isEditor() && (scroll || !wasOpen)) {
+      const el = document.activeElement as HTMLElement;
+      const r = el.getBoundingClientRect();
+      const visibleBottom = window.innerHeight - offset;
+      if (r.bottom > visibleBottom - 16 || r.top < 0) el.scrollIntoView({ block: "nearest", behavior: "auto" });
+    }
     wasOpen = open;
   };
 
