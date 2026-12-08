@@ -4943,6 +4943,13 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
   html body .fc-close { top: 4px; right: 4px; width: 32px; height: 32px; }
   html body .fc-seg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: 28px; margin-bottom: 10px; }
   html body .fc-seg button { font-size: 13px; padding: 0 4px; }
+  /* Format sheet on phones: every button 32 px high, the same as the bar buttons */
+  html body .fc-seg button, html body button.fc-auto, html body button.fc-align, html body .fc-dot { min-height: 32px; height: 32px; }
+  html body button.fc-align, html body button.fc-theme { min-height: 32px; }
+  html body .fc-dot { width: 32px; font-size: 13px; }
+  html body .fc-seg button { min-height: 32px !important; height: 32px !important; }
+  html body button.fc-close { width: 32px !important; height: 32px !important; }
+  html body button.fc-row { min-height: 32px !important; }
   html body .fc-swatches { grid-template-columns: repeat(auto-fill, 32px); }
   html body .fc-chips { display: grid; grid-template-columns: repeat(auto-fill, 32px); gap: 8px; }
 
