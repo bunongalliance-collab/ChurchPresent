@@ -797,7 +797,7 @@ export default function LyricsV2() {
               )}
 
               {/* Phones: the format card (theme and size in one sheet). Desktop keeps the row below. */}
-              <FormatCard
+              {(step === 1 || step === 2) && <FormatCard
                 label="Format lyrics"
                 barThemeSize
                 themes={LYRIC_THEMES}
@@ -807,7 +807,7 @@ export default function LyricsV2() {
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
                 onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
-              />
+              />}
             </section>
           </div>
 
@@ -870,6 +870,7 @@ export default function LyricsV2() {
           {/* Phones: the slideshow is the fourth column of the carousel (wide screens show it on the title row) */}
           <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
             <div className="lv2-slideshow-col">
+              <button className={`primary lv2-add lv2-add-show${justAdded ? " flash" : ""}`} onClick={onAddToPresentation} disabled={!lyrics.trim()}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
               <SlideshowStrip extra={slideshowExtra}>
                 <div className="lv2-top-actions">
                   <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>

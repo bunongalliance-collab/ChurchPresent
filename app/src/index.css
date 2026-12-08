@@ -2584,6 +2584,9 @@ html body .toast .toast-x:hover { opacity: 1; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
+/* Desktop: the last-column copy is never shown */
+@media (min-width: 721px) { .lv2-add-show { display: none !important; } }
+
 /* Phones: Add to Presentation is a small round-cornered button floating at the bottom right (Lyric, Readings,
    Scripture). The heading's copy is the one that floats; the old full-width button at the bottom is hidden. */
 @media (max-width: 720px) {
@@ -2599,6 +2602,10 @@ html body .toast .toast-x:hover { opacity: 1; }
     box-shadow: none;
   }
   html body .ct-app button.primary.lv2-add-head:disabled { display: none !important; }
+  /* Phones: no floating Add to Presentation; the copy in the last (Show) column is used instead */
+  html body .ct-app button.primary.lv2-add-head,
+  html body .ct-app .sc-preview .sc-pres-inline button.primary { display: none !important; }
+  html body .ct-app button.primary.lv2-add-show { display: inline-flex !important; width: 100%; justify-content: center; align-items: center; min-height: 44px; height: auto; padding: 10px 14px; margin: 0 0 10px; border-radius: 10px; font-size: 15px; line-height: 1.2; }
 }
 @media (max-width: 720px) { html .lf .lf-quick { z-index: auto; } }
 
@@ -4380,7 +4387,7 @@ html body .ct-app .sc.lf.ref .lf-stop { background: transparent; border: 0; box-
 }
 /* Scripture Words column on phones: the top block (Save Study, Bible version, Passage, Fetch) about 25% tighter */
 @media (max-width: 767px) {
-  html body .ct-app .sc.lf.ref .lf-s2 .sc-edit { padding-top: 4px !important; gap: 6px !important; margin-top: 0 !important; }
+  html body .ct-app .sc.lf.ref .lf-s2 .sc-edit { padding-top: 8px !important; padding-bottom: 10px !important; gap: 6px !important; margin-top: 0 !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .lv2-step-head { padding: 2px 0 !important; gap: 6px !important; margin: 0 !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .sc-version summary { padding: 1px 0 !important; gap: 6px !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .sc-radios { gap: 8px !important; }
