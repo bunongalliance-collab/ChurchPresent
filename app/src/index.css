@@ -4921,15 +4921,14 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
   html body button.fc-txt, html body button.fc-hl { font-size: 14px; }
   html body button.fc-hl { border-radius: 10px; }
 
-  /* Keyboard up: the full format set becomes a row above the keyboard (wraps onto a second row when it is too wide) */
+  /* Keyboard up: the full format set stays on the left edge as a column. It starts just below the top bar, so it never
+     runs past the top of the phone; if it is too long, its lower part can sit under the keyboard. */
   html.kb-open body .fc-bar {
-    top: auto; bottom: calc(var(--kb-offset, 0px)); left: 0; right: 0; width: auto; transform: none;
-    flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px;
-    padding: 6px 8px; border-radius: 0; box-shadow: none; border-width: 1px 0 0 0;
-    max-height: 40vh; overflow-y: auto;
+    top: 60px; bottom: auto; transform: none; width: 44px; flex-direction: column; align-items: center;
+    gap: 6px; padding: 6px; border-radius: 22px; border-width: 1px; box-shadow: 0 4px 14px rgb(0 0 0 / .12);
   }
-  html.kb-open body .fc-group { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-  html.kb-open body .fc-sep { width: 1px; height: 24px; margin: 0 2px; }
+  html.kb-open body .fc-group { flex-direction: column; flex-wrap: nowrap; align-items: center; }
+  html.kb-open body .fc-sep { width: 24px; height: 1px; margin: 0; }
   /* The full set stays on the bar while the keyboard is up, so the ⋯ sheet does not repeat it */
   html body .fc-kb-only { display: none; }
   html body .fc-marks { display: flex; gap: 6px; justify-content: flex-start; }
