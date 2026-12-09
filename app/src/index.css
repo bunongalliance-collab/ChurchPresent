@@ -4921,11 +4921,17 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
   html body button.fc-txt, html body button.fc-hl { font-size: 14px; }
   html body button.fc-hl { border-radius: 10px; }
 
-  /* Keyboard up: the rail moves above the keyboard and keeps its compact set */
-  html.kb-open body .fc-bar { top: var(--kb-mid, 50%); bottom: auto; transform: translateY(-50%); }
-  html.kb-open body .fc-hide-kb { display: none; }
+  /* Keyboard up: the full format set becomes a row above the keyboard (wraps onto a second row when it is too wide) */
+  html.kb-open body .fc-bar {
+    top: auto; bottom: calc(var(--kb-offset, 0px)); left: 0; right: 0; width: auto; transform: none;
+    flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px;
+    padding: 6px 8px; border-radius: 0; box-shadow: none; border-width: 1px 0 0 0;
+    max-height: 40vh; overflow-y: auto;
+  }
+  html.kb-open body .fc-group { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  html.kb-open body .fc-sep { width: 1px; height: 24px; margin: 0 2px; }
+  /* The full set stays on the bar while the keyboard is up, so the ⋯ sheet does not repeat it */
   html body .fc-kb-only { display: none; }
-  html.kb-open body .fc-kb-only { display: block; }
   html body .fc-marks { display: flex; gap: 6px; justify-content: flex-start; }
 
   /* The flyout sits beside the rail (not across the bottom). Its height is fixed so switching tabs never moves it. */
@@ -4955,6 +4961,8 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
 
   /* Floating keys: Present / Done sit bottom-right, above the keyboard when it is up */
   html body .fc-float { bottom: calc(var(--kb-offset, 0px) + 16px + env(safe-area-inset-bottom)); }
+  /* Keyboard up: Done sits above the format row, not on top of its last button */
+  html.kb-open body .fc-float { bottom: calc(var(--kb-offset, 0px) + 60px); }
 
   /* Text areas keep clear of the rail on the left */
   html body .ct-app .lv2-lyrics-field { padding-left: 60px !important; }
