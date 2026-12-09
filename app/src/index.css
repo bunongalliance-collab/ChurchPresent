@@ -3091,7 +3091,7 @@ html body .ct-app .tn-signin input { width: 100%; min-height: 40px !important; h
 @media (max-width: 900px) {
   .tn-church, .tn-sep, .tn-apps, .tn-account, .tn-tabs { display: none; }
   .tn-top button.tn-menubtn:not(#tn-x) { display: grid; }
-  .tn-sheet { display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--sunken); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--font-ui); }
+  .tn-sheet { position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 60px); overflow-y: auto; display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--sunken); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--font-ui); }
   .tn-sheet-church { margin: 4px 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--sunken); font-weight: 700; }
   .tn-sheet-churches { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; border-bottom: 1px solid var(--sunken); margin-bottom: 6px; }
   .tn-sheet-churches button:not(#tn-x) { border: 1px solid var(--ctrl); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 0.88rem; }
@@ -4922,7 +4922,7 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
   html body button.fc-hl { border-radius: 10px; }
 
   /* Keyboard up: the rail moves above the keyboard and keeps its compact set */
-  html.kb-open body .fc-bar { top: auto; bottom: calc(var(--kb-offset, 0px) + 12px); transform: none; }
+  html.kb-open body .fc-bar { top: var(--kb-mid, 50%); bottom: auto; transform: translateY(-50%); }
   html.kb-open body .fc-hide-kb { display: none; }
   html body .fc-kb-only { display: none; }
   html.kb-open body .fc-kb-only { display: block; }
