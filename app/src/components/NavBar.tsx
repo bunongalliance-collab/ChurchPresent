@@ -177,6 +177,33 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
               : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}
           </button>
         </div>
+        {menuOpen && (
+          <div className="tn-sheet" id="tn-sheet">
+            {cur && church.churches.length > 1 && (
+              <div className="tn-sheet-churches" role="group" aria-label="Your churches">
+                {church.churches.map((c) => (
+                  <button type="button" key={c.id} aria-pressed={c.id === cur.id} onClick={() => switchChurch(c.id)}>{c.name}</button>
+                ))}
+              </div>
+            )}
+            {cur && church.churches.length <= 1 && <p className="tn-sheet-church">{cur.name}</p>}
+            <nav aria-label="Pages">
+              {pages.map((p) => <a key={p.href} href={p.href} aria-current={isCurrent(p.href) ? "page" : undefined}>{p.label}{counts(p.href)}</a>)}
+              {APPS.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noopener">{a.label} <span aria-hidden="true">↗</span></a>)}
+            </nav>
+            {/* On a page with its own control in the bar (the Lyric steps), the bell moves here so it still opens on phones */}
+            {center && session && (
+              <div className="tn-sheet-bell"><span>Notifications</span><NotificationBell /></div>
+            )}
+            <div className="tn-sheet-foot">
+              <button type="button" onClick={toggleTheme}>{theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}</button>
+              {session
+                ? <button type="button" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
+                : <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
+            </div>
+            {!session && pop === "signin" && signInForm}
+          </div>
+        )}
       </div>
 
       <nav className="tn-tabs" aria-label="Pages">
@@ -189,33 +216,6 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
         </ul>
       </nav>
 
-      {menuOpen && (
-        <div className="tn-sheet" id="tn-sheet">
-          {cur && church.churches.length > 1 && (
-            <div className="tn-sheet-churches" role="group" aria-label="Your churches">
-              {church.churches.map((c) => (
-                <button type="button" key={c.id} aria-pressed={c.id === cur.id} onClick={() => switchChurch(c.id)}>{c.name}</button>
-              ))}
-            </div>
-          )}
-          {cur && church.churches.length <= 1 && <p className="tn-sheet-church">{cur.name}</p>}
-          <nav aria-label="Pages">
-            {pages.map((p) => <a key={p.href} href={p.href} aria-current={isCurrent(p.href) ? "page" : undefined}>{p.label}{counts(p.href)}</a>)}
-            {APPS.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noopener">{a.label} <span aria-hidden="true">↗</span></a>)}
-          </nav>
-          {/* On a page with its own control in the bar (the Lyric steps), the bell moves here so it still opens on phones */}
-          {center && session && (
-            <div className="tn-sheet-bell"><span>Notifications</span><NotificationBell /></div>
-          )}
-          <div className="tn-sheet-foot">
-            <button type="button" onClick={toggleTheme}>{theme === "dark" ? "☀ Light mode" : "☾ Dark mode"}</button>
-            {session
-              ? <button type="button" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
-              : <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
-          </div>
-          {!session && pop === "signin" && signInForm}
-        </div>
-      )}
       <div className="tn-end" aria-hidden="true" />
       {session && <WelcomeBanner />}
     </>

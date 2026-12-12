@@ -2594,6 +2594,9 @@ html body .toast .toast-x:hover { opacity: 1; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
+/* Desktop: the last-column copy is never shown */
+@media (min-width: 721px) { .lv2-add-show, .sc-footer-name-show { display: none !important; } }
+
 /* Phones: Add to Presentation is a small round-cornered button floating at the bottom right (Lyric, Readings,
    Scripture). The heading's copy is the one that floats; the old full-width button at the bottom is hidden. */
 @media (max-width: 720px) {
@@ -2609,6 +2612,18 @@ html body .toast .toast-x:hover { opacity: 1; }
     box-shadow: none;
   }
   html body .ct-app button.primary.lv2-add-head:disabled { display: none !important; }
+  /* Phones: buttons in the last (Show) column look the same on Scripture, Readings and Lyric (filled accent for primary, outline for secondary) */
+  html body .ct-app .lv2.lf.ref .lf-s4 button.primary { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent); box-shadow: none; border-radius: 10px; font-size: 15px; font-weight: 500; min-height: 44px; }
+  html body .ct-app .lv2.lf.ref .lf-s4 button.secondary { background: var(--panel); border: 1px solid var(--line); color: var(--text); box-shadow: none; border-radius: 10px; font-size: 15px; font-weight: 500; min-height: 44px; }
+  html body .ct-app .lv2.lf.ref .lf-s4 button:disabled { opacity: 0.45; }
+  /* Phones: the study name sits in the last (Show) column with its Add button; the Preview copy is hidden */
+  html body .ct-app .sc-footer-name-preview { display: none !important; }
+  html body .ct-app .sc-footer-name-show { display: flex !important; width: 100%; margin: 0 0 8px; }
+  html body .ct-app .sc-footer-name-show input { width: 100%; box-sizing: border-box; min-height: 44px; }
+  /* Phones: no floating Add to Presentation; the copy in the last (Show) column is used instead */
+  html body .ct-app button.primary.lv2-add-head,
+  html body .ct-app .sc-preview .sc-pres-inline button.primary { display: none !important; }
+  html body .ct-app button.primary.lv2-add-show { display: inline-flex !important; width: 100%; justify-content: center; align-items: center; min-height: 44px; height: auto; padding: 10px 14px; margin: 0 0 10px; border-radius: 10px; font-size: 15px; line-height: 1.2; }
 }
 @media (max-width: 720px) { html .lf .lf-quick { z-index: auto; } }
 
@@ -3086,7 +3101,7 @@ html body .ct-app .tn-signin input { width: 100%; min-height: 40px !important; h
 @media (max-width: 900px) {
   .tn-church, .tn-sep, .tn-apps, .tn-account, .tn-tabs { display: none; }
   .tn-top button.tn-menubtn:not(#tn-x) { display: grid; }
-  .tn-sheet { display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--sunken); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--font-ui); }
+  .tn-sheet { position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 60px); overflow-y: auto; display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--sunken); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--font-ui); }
   .tn-sheet-church { margin: 4px 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--sunken); font-weight: 700; }
   .tn-sheet-churches { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; border-bottom: 1px solid var(--sunken); margin-bottom: 6px; }
   .tn-sheet-churches button:not(#tn-x) { border: 1px solid var(--ctrl); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 0.88rem; }
@@ -4290,8 +4305,8 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
 
   html body .ct-app .lv2.lf.ref .lv2-grid { display: flex; position: relative; align-items: stretch; gap: 10px; margin: 0; padding: 4px 12px 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   html body .ct-app .lv2.lf.ref .lv2-grid::-webkit-scrollbar { display: none; }
-  html body .ct-app .lv2.lf.ref .lf-stop { display: flex; flex: 0 0 100%; width: 100%; max-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease; }
-  html body .ct-app .lv2.lf.ref .lf-stop:not(.is-focused) { transform: scale(0.975); opacity: 0.78; }
+  /* Phones: columns slide side by side and snap into place; no scale, fade or extra transition on the columns */
+  html body .ct-app .lv2.lf.ref .lf-stop { display: flex; flex: 0 0 100%; width: 100%; max-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; transform: none; opacity: 1; transition: none; }
   html body .ct-app .lv2.lf.ref .lf-s4 { display: flex; }
   html body .ct-app .lv2.lf.ref .lv2-slideshow-col { display: flex; flex-direction: column; gap: 12px; width: 100%; }
   html body .ct-app .lv2.lf.ref .lv2-slideshow-col .lv2-show { position: static; transform: none; width: auto; max-width: none; margin: 0; padding: 14px; border-radius: 20px; box-shadow: var(--card-shadow); background: var(--panel); display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
@@ -4313,6 +4328,9 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
   html body .ct-app .sc.rl.lv2.lf.ref { padding-left: 4px; padding-right: 4px; }
   html body .ct-app .lv2.lf.ref .lv2-grid { padding-left: 4px; padding-right: 4px; }
   html body .ct-app .lv2.lf.ref .lf-stop > .sc-col { padding-left: 10px !important; padding-right: 10px !important; }
+  /* Scripture Preview screen on phones: same 10 px padding and 8 px gap as the Readings preview */
+  /* The floating Add to Presentation button sits in the bottom 64 px, so the last row (Presentation Settings) stops above it */
+  html body .ct-app .lv2.lf.ref .lf-s3 > .sc-preview { padding-top: 10px !important; padding-bottom: 84px !important; gap: 8px; }
   html body .ct-app .lv2.lf.ref .lf-s2 .vtb-edit, html body .ct-app .lv2.lf.ref .lf-s2 textarea { padding-left: 10px !important; padding-right: 10px !important; }
   html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { margin: 0 -10px -14px; padding-left: 10px; padding-right: 10px; }
   /* Very narrow phones (320px): the brand name gives way so the step pill and the menu button stay on screen */
@@ -4387,7 +4405,7 @@ html body .ct-app .sc.lf.ref .lf-stop { background: transparent; border: 0; box-
 }
 /* Scripture Words column on phones: the top block (Save Study, Bible version, Passage, Fetch) about 25% tighter */
 @media (max-width: 767px) {
-  html body .ct-app .sc.lf.ref .lf-s2 .sc-edit { padding-top: 4px !important; gap: 6px !important; margin-top: 0 !important; }
+  html body .ct-app .sc.lf.ref .lf-s2 .sc-edit { padding-top: 8px !important; padding-bottom: 10px !important; gap: 6px !important; margin-top: 0 !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .lv2-step-head { padding: 2px 0 !important; gap: 6px !important; margin: 0 !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .sc-version summary { padding: 1px 0 !important; gap: 6px !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .sc-radios { gap: 8px !important; }
@@ -4566,11 +4584,11 @@ html body .fc-spacer, html body .fc-bar { display: none; }
   html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: var(--kb-inset, 0px); z-index: 30; }
   html body .sc-format-dock.cmp, html body .rv2-dock .sc-format-dock, html body .lf-quick { display: none !important; }
 }
-html body .fc-bar { align-items: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-html body .fc-group { display: flex; gap: 4px; }
+html body .fc-bar { align-items: center; gap: 3px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+html body .fc-group { display: flex; gap: 3px; }
 html body .fc-sep { width: 1px; align-self: stretch; margin: 6px 0; background: var(--line); }
 html body button.fc-btn {
-  min-width: 44px; min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px;
+  position: relative; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel); color: var(--text); font: inherit; font-size: 16px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s, border-color .15s, color .15s;
 }
@@ -4580,16 +4598,39 @@ html body button.fc-btn[aria-pressed="true"] { background: var(--accent); border
 html body button.fc-btn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 html body button.fc-aa { flex: 1 1 0; min-width: 44px; padding: 0 2px; gap: 4px; font-weight: 700; font-size: 15px; }
 html body .fc-chev { font-size: 10px; opacity: .7; }
-html body button.fc-more { width: 44px; }
+html body button.fc-more { width: 40px; }
+/* The bar buttons look 40 px; the tap area is 44 px */
+html body button.fc-btn::after { content: ""; position: absolute; inset: -2px; }
+html body button.fc-txt, html body button.fc-hl { font-weight: 700; font-size: 16px; }
+html body button.fc-hl { border-radius: 8px; }
+/* Lyric: Theme (round preview dot) and Size (text) on the bar */
+html body button.fc-theme-btn { padding: 0; min-width: 40px; }
+html body .fc-theme-dot {
+  width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-strong, var(--line));
+  display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; line-height: 1;
+}
+html body button.fc-size-btn { font-weight: 600; font-size: 13px; padding: 0 8px; }
+html body button.fc-step { min-width: 40px; font-weight: 600; font-size: 15px; padding: 0 6px; }
 
-html body .fc-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .25); }
+/* Backdrop: under the bar, so the bar stays tappable; tapping it closes the sheet */
+html body .fc-scrim { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .25); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s; }
+html body .fc-scrim.on { opacity: 1; visibility: visible; }
+/* The sheet sits right above the bar and above the keyboard. Its height is capped to the space that is really visible,
+   so no part of it can go under the keyboard. */
 html body .fc-sheet {
-  position: fixed; left: 0; right: 0; bottom: var(--kb-inset, 0px); z-index: 41; max-height: 70vh; overflow: auto;
-  padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--panel);
+  position: fixed; left: 0; right: 0; z-index: 41; overflow: auto; overscroll-behavior: contain;
+  bottom: calc(var(--kb-offset, 0px) + var(--fc-bar-h, 58px));
+  height: min(440px, calc(100vh - var(--kb-offset, 0px) - var(--fc-bar-h, 58px) - 24px));
+  padding: 8px 16px 16px; background: var(--panel);
   border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 24px -12px rgb(0 0 0 / .3);
-  transform: translateY(105%); transition: transform .22s ease; visibility: hidden;
+  transform: translateY(105%); visibility: hidden;
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), visibility .25s; will-change: transform;
 }
 html body .fc-sheet.on { transform: translateY(0); visibility: visible; }
+html body button.fc-close { position: absolute; top: 4px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+html body button.fc-close:hover { background: var(--sunken); color: var(--text); }
+html body button.fc-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { html body .fc-sheet, html body .fc-scrim { transition: none; } }
 html body .fc-grab { width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 4px; background: var(--line-strong, var(--line)); }
 html body .fc-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--sunken); border-radius: 12px; }
 html body .fc-seg button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -4603,12 +4644,14 @@ html body .fc-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 html body .fc-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
 html body button.fc-theme { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 12px 0 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 html body button.fc-theme[aria-pressed="true"] { color: var(--text); font-weight: 700; }
-html body .fc-dot { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--line-strong, var(--line)); font-weight: 700; font-size: 17px; }
+html body .fc-dot { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--line-strong, var(--line)); font-weight: 700; font-size: 17px; }
 html body .fc-theme[aria-pressed="true"] .fc-dot { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 html body .fc-theme:focus-visible .fc-dot { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-html body .fc-swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-html body button.fc-sw { width: 100%; height: auto; aspect-ratio: 1; min-width: 0; background: var(--sunken); padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: 50%; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+html body .fc-swatches { display: grid; grid-template-columns: repeat(8, 32px); gap: 8px; justify-content: start; }
+html body button.fc-sw { position: relative; width: 32px; height: 32px; min-width: 0; background: var(--sunken); padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: 50%; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+/* The swatch looks 32 px, but the tap area is 44 px */
+html body button.fc-sw::after { content: ""; position: absolute; inset: -6px; }
 html body button.fc-sw[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 html body button.fc-sw:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -4618,7 +4661,7 @@ html body .fc-size-out { min-width: 84px; text-align: right; font-size: 14px; fo
 html body button.fc-auto { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
 html body button.fc-auto:disabled { opacity: .5; cursor: default; }
 html body .fc-aligns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-html body button.fc-align { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+html body button.fc-align { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 html body button.fc-align[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 html body .fc-align svg { width: 22px; height: 18px; }
 
@@ -4633,3 +4676,308 @@ html body .fc-slider .fc-btn { min-width: 44px; }
 .vtb-edit > div[data-list] { position: relative; padding-left: 1.7em; }
 .vtb-edit > div[data-list="ul"]::before { content: "•"; position: absolute; left: 0.35em; }
 .vtb-edit > div[data-list="ol"]::before { content: attr(data-num) "."; position: absolute; left: 0; width: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Desktop format row (components/FormatRow.tsx): the common controls in one sticky row above the text box */
+html body .fr-row { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+html body .fr-group { display: flex; align-items: center; gap: 4px; }
+html body .fr-group + .fr-group { padding-left: 8px; border-left: 1px solid var(--line); }
+html body .fr-dots { gap: 6px; }
+html body .fr-size { gap: 6px; }
+html body .fr-size-out { min-width: 84px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html body button.fr-btn { height: 28px; min-width: 28px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+html body button.fr-btn:hover { background: var(--sunken); }
+html body button.fr-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+html body button.fr-btn:disabled { opacity: 0.45; cursor: default; }
+html body button.fr-dot { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--line-strong); cursor: pointer; }
+html body button.fr-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+html body .fr-style { margin-left: auto; }
+html body button.fr-btn:focus-visible, html body button.fr-dot:focus-visible, html body button.fr-menu-item:focus-visible, html body button.fr-theme:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html body .fr-menu { position: absolute; right: 8px; top: calc(100% + 6px); width: 380px; max-height: 70vh; overflow: auto; display: grid; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgb(var(--text-rgb) / 0.18); z-index: 7; }
+html body .fr-menu-label { margin-top: 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+html body .fr-menu-swatches, html body .fr-menu-aligns, html body .fr-menu-row { display: flex; flex-wrap: wrap; gap: 6px; }
+html body button.fr-dot-bg { width: 30px; height: 30px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+html body .fr-menu-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html body button.fr-theme { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+html body button.fr-theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+html body .fr-theme-dot { display: flex; align-items: center; justify-content: center; height: 34px; border-radius: 6px; border: 1px solid var(--line); font-size: 15px; }
+html body .fr-hint { margin: 0; font-size: 12px; color: var(--muted); }
+html body .fr-menu-sep { height: 1px; margin: 4px 0; background: var(--line); }
+html body button.fr-menu-item { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+html body button.fr-menu-item:hover { background: var(--sunken); }
+html body button.fr-menu-item.fr-danger { color: var(--accent); }
+@media (max-width: 720px) {
+  html body .fr-row { display: none; }
+}
+html body button.fr-theme > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body button.fr-dot.fr-dot-hl { width: 18px; height: 18px; border-radius: 5px; }
+html body button.fr-btn.fr-icon { width: 30px; min-width: 30px; padding: 0; }
+html body .fr-row svg { display: block; width: 20px; height: 18px; flex: 0 0 auto; }
+html body .fr-row { width: 100%; box-sizing: border-box; flex-wrap: wrap; overflow: visible; }
+/* Custom colour pickers: one round control beside the built-in colours */
+html body label.fr-custom { position: relative; width: 18px; height: 18px; border-radius: 50%; border: 0; background: conic-gradient(#e11d48, #f59e0b, #facc15, #22c55e, #3b82f6, #8b5cf6, #e11d48); cursor: pointer; display: inline-block; flex: 0 0 auto; }
+html body label.fr-custom-hl { border-radius: 5px; border: 0; }
+html body .fr-row .fr-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+html body label.fr-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; padding: 0; border: 0; }
+html body .visually-hidden-fr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Colour indicators in the format row: the current colour shows as a bar under the icon */
+html body .fr-glyph { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 20px; height: 28px; padding: 0 2px; color: var(--text); line-height: 1; }
+html body .fr-glyph-a { font-weight: 700; font-size: 15px; }
+html body .fr-glyph-bar { display: block; width: 16px; height: 3px; border-radius: 2px; margin-top: 2px; }
+html body .fr-glyph svg { display: block; width: 18px; height: 16px; }
+html body button.fr-btn { border-radius: 14px; }
+
+/* Scripture column 2 header and passage row, matching the sample: version in the header, one compact passage row */
+html body .sc .sc-head-version { display: inline-flex; align-items: center; gap: 6px; margin: 0 8px 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+html body .sc .sc-head-version select { height: 30px; max-width: 200px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+html body .sc .sc-version { display: flex; justify-content: flex-end; margin: -2px 0 0; }
+html body .sc .sc-passage-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+html body .sc .sc-passage-row select { flex: 1 1 0; min-width: 0; height: 34px; }
+html body .sc .sc-passage-row input { width: 56px; height: 34px; box-sizing: border-box; padding: 0 6px; text-align: center; }
+html body .sc .sc-passage-row input[aria-label="Chapter"] { width: 64px; }
+html body .sc .sc-passage-row button.fetch-icon { width: 38px; min-width: 38px; height: 34px; padding: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
+html body .sc .sc-passage-row > input { flex: 0 0 auto; width: 56px; min-width: 56px; }
+html body .sc .sc-passage-row > input[aria-label="Chapter"] { width: 64px; min-width: 64px; }
+html body .sc .sc-passage-row > select { flex: 1 1 0; width: auto; }
+html body .sc .sc-passage-row button.fetch-icon svg { display: block; width: 18px; height: 16px; }
+html body .sc.rl .passage-pick.sc-passage-row { display: flex; grid-template-columns: none; align-items: center; gap: 6px; }
+html body .sc.rl .passage-pick.sc-passage-row > input { padding: 0 6px; font-size: 14px; }
+html body .sc .sc-passage-row button.fetch-icon svg { width: 18px !important; height: 16px !important; min-width: 18px; flex: 0 0 auto; }
+html body .sc .sc-passage-row button.fetch-icon { background: var(--accent); color: var(--on-accent); border: 0; }
+html body .sc .sc-passage-row button.fetch-icon:hover { background: var(--accent-hover, var(--accent)); }
+
+/* Format bar buttons match the approved sample: warm strip, white pill buttons about 34px tall */
+html body .fr-row { padding: 8px 10px; gap: 6px 8px; border-radius: 14px; background: var(--sunken); border: 0; }
+html body .fr-row .fr-group + .fr-group { padding-left: 10px; border-left: 1px solid var(--line); }
+html body .fr-row button.fr-btn { height: 34px; min-width: 34px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; gap: 4px; }
+html body .fr-row button.fr-btn.fr-icon { width: 34px; min-width: 34px; padding: 0; }
+html body .fr-row button.fr-btn:hover { background: var(--panel); border-color: var(--line-strong); }
+html body .fr-row button.fr-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+html body .fr-row button.fr-dot { width: 20px; height: 20px; }
+html body .fr-row .fr-glyph { height: 34px; }
+/* Match the image: solid purple fetch button and the warm beige format strip */
+html body .sc.rl .passage-pick.sc-passage-row button.fetch.fetch-icon { background: #4f46e5; color: #fff; border: 0; border-radius: 10px; width: 40px; min-width: 40px; height: 36px; }
+html body .fr-row { background: #f5f2ee; }
+html body .sc.rl .passage-pick button.fetch-icon svg { stroke: #fff !important; fill: none !important; color: #fff; opacity: 1; visibility: visible; display: block; }
+/* Format bar: two responsive rows. Row 1: marks, lists, verse, size and Style. Row 2: the colour groups. Smaller buttons. */
+html body .fr-row .fr-colours { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+html body .fr-row button.fr-btn { height: 30px; min-width: 30px; padding: 0 9px; font-size: 13px; }
+html body .fr-row button.fr-btn.fr-icon { width: 30px; min-width: 30px; }
+html body .fr-row button.fr-btn.fr-style { margin-left: auto; }
+html body .fr-row .fr-glyph { height: 30px; }
+html body .fr-row button.fr-dot { width: 18px; height: 18px; }
+/* The Scripture column's square button reset (above) must not square the format bar, the fetch button or Save Study */
+html body .ct-app .fr-row.fr-row.fr-row button.fr-btn { border-radius: 14px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-dot { border-radius: 50%; }
+html body .ct-app .sc.rl .sc-passage-row button.fetch-icon { border-radius: 10px; }
+html body .ct-app .sc.rl button.step-save { border-radius: 10px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-dot { padding: 0; width: 20px; height: 20px; flex: none; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-btn { padding: 0 9px; height: 30px; font: inherit; font-size: 13px; }
+
+/* Scripture page, light mode: matches the approved sample (cream canvas, white cards, #E5E7EB lines, white toolbar buttons). Dark mode keeps its own tokens. */
+:root[data-theme="light"]:has(.sc), :root[data-theme="light"]:has(.sc) body { background: #F7F5F0; }
+:root[data-theme="light"]:has(.sc) body::before, :root[data-theme="light"]:has(.sc) body::after { content: none; }
+:root[data-theme="light"]:has(.sc) .sc .sc-col { background: #FFFFFF; border-color: #E5E7EB; }
+:root[data-theme="light"]:has(.sc) .sc input, :root[data-theme="light"]:has(.sc) .sc select, :root[data-theme="light"]:has(.sc) .sc textarea { border-color: #E5E7EB; }
+:root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row { background: #F3F4F6; border: 0; }
+:root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row button.fr-btn:not([aria-pressed="true"]) { background: #FFFFFF; color: #222222; border-color: #E5E7EB; }
+:root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row button.fr-dot:not([aria-pressed="true"]) { border-color: #E5E7EB; }
+:root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row .fr-group + .fr-group { border-color: #E5E7EB; }
+:root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row .fr-colours { border-top-color: #E5E7EB; }
+html body .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; cursor: pointer; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; }
+html body .fr-row button.fr-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent); }
+html body .fr-themes { gap: 4px; }
+/* Font size: A− and A+ sit close together; the Reset button is visible on the row */
+html body .fr-row .fr-size { gap: 2px; }
+html body .fr-row .fr-size-out { min-width: 22px; padding: 0; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-reset { padding: 0 10px; }
+/* Two rows: tighter spacing on the editing row so Reset fits beside Style */
+html body .fr-row { gap: 6px 6px; }
+html body .ct-app .fr-row.fr-row.fr-row > .fr-group { gap: 2px; }
+html body .ct-app .fr-row.fr-row.fr-row > .fr-group + .fr-group { padding-left: 6px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-btn { padding: 0 8px; }
+/* Row 1 fits Style beside Reset at the column width */
+html body .ct-app .fr-row.fr-row.fr-row { gap: 6px 4px; }
+html body .ct-app .fr-row.fr-row.fr-row > .fr-group + .fr-group { padding-left: 4px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-btn:not(.fr-icon) { padding: 0 6px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-style { padding: 0 8px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-style { padding: 0 6px; font-size: 13px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-reset { padding: 0 6px; }
+html body .ct-app .fr-row.fr-row.fr-row { padding: 8px; gap: 6px 3px; }
+
+/* Accessory bar: on phones the bar and its sheet sit on top of the keyboard while the text box is open (lib/keyboard.ts sets --kb-offset) */
+html body .fc-bar { bottom: var(--kb-offset, 0px); }
+html.kb-open body .fc-bar { padding-bottom: 8px; }
+html body [contenteditable="true"] { scroll-margin-bottom: 84px; }
+
+/* Save Study: same outlined pill as the format bar buttons */
+html body .ct-app .sc.rl button.step-save, html body .ct-app .lv2 button.step-save { height: 30px !important; padding: 0 12px !important; border-radius: 14px !important; border: 1px solid var(--line) !important; background: var(--panel) !important; color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
+html body .ct-app .sc.rl button.step-save:hover:not(:disabled) { background: var(--sunken); border-color: var(--line-strong); color: var(--text); }
+html body .ct-app .sc.rl .sc-col button.step-save.primary { height: 30px !important; padding: 0 12px !important; border: 1px solid var(--line) !important; border-radius: 14px !important; background: var(--panel) !important; color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important; box-shadow: none !important; }
+
+/* ---- Layout audit: nothing pushes past its card or the screen (checked at 375, 768, 1024 and 1440 px) ---- */
+/* Lyric library header: one column that shrinks; search and filters wrap */
+html body .lv2-lib-head { grid-template-columns: minmax(0, 1fr); }
+html body .lv2-lib-head > *, html body .lf .lf-search-row, html body .lf .lv2-filters { min-width: 0; max-width: 100%; }
+html body .lf .lf-search-row input { min-width: 0; flex: 1 1 0; }
+html body .lf .lv2-filters select { min-width: 0; max-width: 100%; }
+/* Preview header (Readings, Scripture): the title and the Add button wrap */
+html body .lv2-preview-row, html body .lv2-preview-head .lv2-preview-row { min-width: 0; max-width: 100%; }
+html body .lv2-preview-row > * { min-width: 0; max-width: 100%; }
+html body .lv2-preview-row .lv2-add-head { white-space: normal; max-width: 100%; }
+/* Scripture passage row: fields wrap rather than running past the column */
+html body .sc .sc-field, html body .sc .sc-passage-row { min-width: 0; max-width: 100%; }
+html body .sc .sc-passage-row { flex-wrap: wrap; row-gap: 6px; }
+html body .sc .sc-passage-row > select { min-width: 0; flex: 1 1 120px; }
+/* Scripture top actions (Save, Present) wrap inside the card */
+html body .ct-app .lv2-show.lv2-show-inline .lv2-top-actions-desk { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+/* Navbar steps on narrow phones: tighter buttons so the four steps fit */
+html body .tn-top .lv2-steps { max-width: 100%; }
+@media (max-width: 420px) {
+  html body .tn-top .lv2-steps button { padding: 4px 5px; min-width: 0; }
+}
+/* Tablet width: the slideshow bar may wrap its button groups onto a second line instead of overflowing */
+@media (min-width: 768px) and (max-width: 1100px) {
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline { height: auto !important; flex-wrap: wrap !important; border-radius: 14px; row-gap: 6px; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline .lv2-top-actions-desk { margin-left: 0; flex-wrap: wrap; max-width: 100%; }
+}
+
+/* ---- Phone usability (under 768 px): touch size, focus, press feedback, floating Present and Done. Desktop is untouched. ---- */
+/* Touch: text fields and dropdowns at least 44 px tall, so they are easy to hit */
+@media (max-width: 767px) {
+  html body .ct-app select { min-height: 44px !important; height: 44px !important; }
+  html body input[type="text"], html body input[type="search"], html body input[type="number"], html body input:not([type]) { min-height: 44px !important; }
+}
+/* Focus: a clear ring for keyboard and touch, in the app's own focus colour (indigo in light and dark) */
+@media (max-width: 767px) {
+  html body button:focus-visible, html body [role="tab"]:focus-visible, html body select:focus-visible,
+  html body input:focus-visible, html body a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+}
+/* Press feedback: buttons ease down to 95% while pressed; off for people who ask for reduced motion */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html body button:not(:disabled) { transition: transform 0.12s ease; }
+  html body button:not(:disabled):active { transform: scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body button:active { transform: none !important; }
+}
+
+/* Floating keys above the phone format bar: Present (keyboard closed) and Done (keyboard open) */
+html body .fc-float { display: none; }
+@media (max-width: 720px) {
+  html body .fc-float {
+    display: flex; justify-content: flex-end; gap: 8px; position: fixed; right: 12px; z-index: 31; pointer-events: none;
+    bottom: calc(var(--kb-offset, 0px) + 68px + env(safe-area-inset-bottom));
+  }
+  html body .fc-float button { pointer-events: auto; min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 22px; font: 600 15px/1 var(--font-ui); cursor: pointer; box-shadow: 0 4px 12px rgb(0 0 0 / 0.18); }
+  html body .fc-float-present { background: var(--accent); color: var(--on-accent); border: 0; }
+  html body .fc-float-present:disabled { opacity: 0.5; box-shadow: none; }
+  html body .fc-float-done { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  html.kb-open body .fc-float-present { display: none; }
+  html:not(.kb-open) body .fc-float-done { display: none; }
+}
+/* Phone touch size for the remaining small controls: carousel step tabs, navbar icons, small buttons, passage and reading pickers, sheet tabs */
+@media (max-width: 767px) {
+  html body .lv2-steps button, html body .fc-seg button, html body .sc-pick, html body .lv2-lib-toggle,
+  html body button.secondary.small, html body button.lv2-new { min-height: 44px !important; }
+  html body .tn-icon { min-width: 44px !important; min-height: 44px !important; }
+  html body .lv2-steps button { min-width: 44px; }
+}
+@media (max-width: 767px) {
+  html body .ct-app .lv2-steps button { flex: 1 1 0; min-width: 0 !important; min-height: 44px !important; }
+  html body .ct-app button.secondary.lv2-new, html body .ct-app .lv2-new { min-height: 44px !important; }
+}
+
+/* Format sheet: themes as compact chips inside the More (⋯) menu. The swatch is 22 px; the tap area is 44 px tall. */
+html body .fc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+html body button.fc-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
+html body button.fc-chip::after { content: ""; position: absolute; inset: -6px -4px; }
+html body button.fc-chip .fc-dot { width: 22px; height: 22px; font-size: 9px; border-radius: 50%; }
+html body button.fc-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); font-weight: 700; }
+html body button.fc-chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Theme chips show the colour only (no name), so each one is a round swatch */
+html body button.fc-chip { width: 32px; height: 32px; padding: 0; border-radius: 50%; justify-content: center; gap: 0; }
+html body button.fc-chip .fc-dot { width: 28px; height: 28px; font-size: 10px; }
+html body button.fc-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+
+/* Format row on every page (Scripture, Readings): pill buttons, round colour dots. Placed last so it beats the square-corner reset. */
+html body .ct-app .fr-row.fr-row.fr-row button.fr-btn:not(.sc-card):not(.sc-preset) { border-radius: 14px; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-dot:not(.sc-card):not(.sc-preset) { border-radius: 50%; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-dot.fr-dot-hl:not(.sc-card):not(.sc-preset) { border-radius: 50%; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-preset) { border-radius: 50%; }
+
+/* ---- Floating rail (phones, 720px and under). The format controls float on the left edge of the screen
+   instead of across the bottom. lib/keyboard.ts sets html.kb-open and --kb-offset while a text field is being
+   typed in: the rail then sits just above the keyboard with its compact set, and the flyout follows it.
+   Heights use 100dvh where the browser has it (current Safari and Chrome on iPhone and Android), with 100vh
+   as the fallback. Left and bottom edges respect the notch and the home bar (env safe-area insets). ---- */
+@media (max-width: 720px) {
+  html body .fc-spacer { display: none; }
+  html body .fc-bar {
+    position: fixed; z-index: 30; top: 50%; bottom: auto; left: max(10px, env(safe-area-inset-left));
+    transform: translateY(-50%); width: 44px; box-sizing: border-box; flex-direction: column; align-items: center;
+    gap: 6px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+    transition: none; /* the rail snaps to its place: no sliding while the keyboard opens or closes */
+  }
+  html body .fc-group { flex-direction: column; align-items: center; gap: 6px; }
+  html body .fc-sep { width: 24px; height: 1px; margin: 0; align-self: center; }
+  html body button.fc-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border-radius: 10px; font-size: 13px; }
+  html body button.fc-btn::after { inset: -6px; }
+  html body button.fc-theme-btn { padding: 0; }
+  html body .fc-theme-dot { width: 22px; height: 22px; font-size: 9px; }
+  html body button.fc-step { font-size: 11px; }
+  html body button.fc-size-btn { font-size: 11px; font-weight: 700; }
+  html body button.fc-txt, html body button.fc-hl { font-size: 14px; }
+  html body button.fc-hl { border-radius: 10px; }
+
+  /* Keyboard up: the full format set stays on the left edge as a column. It starts just below the top bar, so it never
+     runs past the top of the phone; if it is too long, its lower part can sit under the keyboard. */
+  html.kb-open body .fc-bar {
+    top: calc(76px + env(safe-area-inset-top, 0px)); bottom: auto; transform: none; width: 44px; flex-direction: column; align-items: center;
+    gap: 6px; padding: 6px; border-radius: 22px; border-width: 1px; box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+  }
+  html.kb-open body .fc-group { flex-direction: column; flex-wrap: nowrap; align-items: center; }
+  html.kb-open body .fc-sep { width: 24px; height: 1px; margin: 0; }
+  /* The full set stays on the bar while the keyboard is up, so the ⋯ sheet does not repeat it */
+  html body .fc-kb-only { display: none; }
+  html body .fc-marks { display: flex; gap: 6px; justify-content: flex-start; }
+
+  /* The flyout sits beside the rail (not across the bottom). Its height is fixed so switching tabs never moves it. */
+  html body .fc-sheet {
+    top: 50%; bottom: auto; left: calc(max(10px, env(safe-area-inset-left)) + 52px); right: 10px;
+    height: min(400px, calc(100vh - 40px)); height: min(400px, calc(100dvh - 40px));
+    max-height: none; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .14); opacity: 0; transform: translate(0, -50%);
+    transition: opacity .15s ease, visibility .15s;
+  }
+  html body .fc-sheet.on { opacity: 1; transform: translate(0, -50%); }
+  html.kb-open body .fc-sheet { top: auto; bottom: calc(var(--kb-offset, 0px) + 12px); transform: translate(0, 0); height: min(400px, calc(100vh - var(--kb-offset, 0px) - 40px)); height: min(400px, calc(100dvh - var(--kb-offset, 0px) - 40px)); }
+  html.kb-open body .fc-sheet.on { transform: translate(0, 0); }
+  html body .fc-grab { display: none; }
+  html body .fc-close { top: 4px; right: 4px; width: 32px; height: 32px; }
+  html body .fc-seg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: 28px; margin-bottom: 10px; }
+  html body .fc-seg button { font-size: 13px; padding: 0 4px; }
+  /* Format sheet on phones: every button 32 px high, the same as the bar buttons */
+  html body .fc-seg button, html body button.fc-auto, html body button.fc-align, html body .fc-dot { min-height: 32px; height: 32px; }
+  html body button.fc-align, html body button.fc-theme { min-height: 32px; }
+  html body .fc-dot { width: 32px; font-size: 13px; }
+  html body .fc-seg button { min-height: 32px !important; height: 32px !important; }
+  html body button.fc-close { width: 32px !important; height: 32px !important; }
+  html body button.fc-row { min-height: 32px !important; }
+  html body .fc-swatches { grid-template-columns: repeat(auto-fill, 32px); }
+  html body .fc-chips { display: grid; grid-template-columns: repeat(auto-fill, 32px); gap: 8px; }
+
+  /* Floating keys: Present / Done sit bottom-right, above the keyboard when it is up */
+  html body .fc-float { bottom: calc(var(--kb-offset, 0px) + 16px + env(safe-area-inset-bottom)); }
+  /* Keyboard up: Done sits above the format row, not on top of its last button */
+  html.kb-open body .fc-float { bottom: calc(var(--kb-offset, 0px) + 60px); }
+
+  /* Text areas keep clear of the rail on the left */
+  html body .ct-app .lv2-lyrics-field { padding-left: 60px !important; }
+  html body .ct-app .sc.rl .sc-col.sc-edit { margin-left: 60px !important; width: calc(100% - 60px) !important; max-width: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html body .fc-sheet { transition: none; }
+  }
+}

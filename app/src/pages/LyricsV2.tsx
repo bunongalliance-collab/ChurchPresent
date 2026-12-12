@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
 import FormatCard from "../components/FormatCard";
+import FormatRow from "../components/FormatRow";
 import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
@@ -33,6 +34,12 @@ const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [
   { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
   { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
   { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
+  { name: "Ocean", bg: "#0c4a6e", fg: "#bae6fd" },
+  { name: "Plum", bg: "#3b0764", fg: "#f5d0fe" },
+  { name: "Gold", bg: "#422006", fg: "#fde68a" },
+  { name: "Slate", bg: "#1e293b", fg: "#e2e8f0" },
+  { name: "Ivory", bg: "#fffbeb", fg: "#451a03" },
+  { name: "Mint", bg: "#ecfdf5", fg: "#065f46" },
 ];
 
 // Lyric V2: the Lyrics page in the find | edit | check layout.
@@ -742,6 +749,17 @@ export default function LyricsV2() {
                 </div>
               )}
 
+              {/* Desktop: the format row sits above the lyrics, the same look as Scripture and Readings (theme and size only) */}
+              <FormatRow
+                label="Format lyrics"
+                themes={LYRIC_THEMES}
+                theme={{ bg: colorBg, fg: colorText }}
+                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }}
+                size={sizeNow}
+                sizeAuto={!customSize}
+                autoLabel={`Automatic size: ${LYRIC_PT} pt`}
+                onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
+              />
               <div className="lv2-lyrics-field">
                 <textarea
                   id="lyrics" aria-label="Lyrics"
@@ -779,8 +797,9 @@ export default function LyricsV2() {
               )}
 
               {/* Phones: the format card (theme and size in one sheet). Desktop keeps the row below. */}
-              <FormatCard
+              {(step === 1 || step === 2) && <FormatCard
                 label="Format lyrics"
+                barThemeSize
                 themes={LYRIC_THEMES}
                 theme={{ bg: colorBg, fg: colorText }}
                 onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }}
@@ -788,26 +807,7 @@ export default function LyricsV2() {
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
                 onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
-              />
-              <div className="lf-quick" role="group" aria-label="Quick theme colours and font size">
-                <div className="lf-qswatches">
-                <span className="lf-ql">Theme</span>
-                {LYRIC_THEMES.map((t) => {
-                  const on = colorBg.toLowerCase() === t.bg.toLowerCase() && colorText.toLowerCase() === t.fg.toLowerCase();
-                  return (
-                    <button key={t.name} type="button" className={`lf-q${on ? " on" : ""}`} title={t.name} aria-label={t.name} aria-pressed={on}
-                      style={{ background: t.bg, color: t.fg }} onClick={() => { setColorBg(t.bg); setColorText(t.fg); }}>Aa</button>
-                  );
-                })}
-                </div>
-                <span className="lf-qsize">
-                  <span className="lf-ql">Size</span>
-                  <button type="button" className="lf-qb" aria-label="Smaller text" onClick={() => setSizeClamped(sizeNow - 2)}>A−</button>
-                  <input type="range" min={20} max={200} step={1} value={Math.min(200, Math.max(20, sizeNow))} onChange={(e) => setSizeClamped(parseInt(e.target.value, 10))} aria-label="Font size in points" />
-                  <button type="button" className="lf-qb" aria-label="Larger text" onClick={() => setSizeClamped(sizeNow + 2)}>A+</button>
-                  <output className="lf-qo">{sizeNow} pt</output>
-                </span>
-              </div>
+              />}
             </section>
           </div>
 
@@ -870,6 +870,7 @@ export default function LyricsV2() {
           {/* Phones: the slideshow is the fourth column of the carousel (wide screens show it on the title row) */}
           <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
             <div className="lv2-slideshow-col">
+              <button className={`primary lv2-add lv2-add-show${justAdded ? " flash" : ""}`} onClick={onAddToPresentation} disabled={!lyrics.trim()}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
               <SlideshowStrip extra={slideshowExtra}>
                 <div className="lv2-top-actions">
                   <button className="secondary" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>

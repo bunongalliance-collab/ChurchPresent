@@ -131,8 +131,8 @@ export function stripMarkers(text: string): string {
 }
 
 // Ready-made colours for the text box
-export const TEXT_COLOR_OPTIONS = ["#FFFFFF", "#F2C14E", "#FFD166", "#7EC8E3", "#5FD3A8", "#FF8A80", "#E9B44C", "#B5452D", "#FFB4A2", "#D8B4FE"];
-export const HIGHLIGHT_OPTIONS = ["#FFF176", "#A7F3D0", "#BAE6FD", "#FBCFE8", "#FDE68A", "#FF6B6B", "#FDBA74", "#C4B5FD", "#FFD6A5", "#C7F9CC"];
+export const TEXT_COLOR_OPTIONS = ["#FFFFFF", "#F2C14E", "#FFD166", "#7EC8E3", "#5FD3A8", "#FF8A80", "#E9B44C", "#B5452D", "#FFB4A2", "#D8B4FE", "#A3E635", "#F472B6", "#94A3B8", "#FDE047", "#60A5FA", "#C084FC"];
+export const HIGHLIGHT_OPTIONS = ["#FFF176", "#A7F3D0", "#BAE6FD", "#FBCFE8", "#FDE68A", "#FF6B6B", "#FDBA74", "#C4B5FD", "#FFD6A5", "#C7F9CC", "#FEF08A", "#D9F99D", "#A5F3FC", "#DDD6FE", "#FECACA", "#E2E8F0"];
 
 // Removes colour markers (text colour or highlight) inside a piece of text
 export function stripColorMarkers(text: string, kind: "text" | "highlight"): string {
