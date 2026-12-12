@@ -2567,6 +2567,12 @@ html body .ct-app .sc.rl .sc-preview .sc-pres-inline button.primary { background
 html body .lv2-show.lv2-show-inline { position: static; transform: none; left: auto; bottom: auto; z-index: auto; flex: 1 1 340px; min-width: 0; width: auto; max-width: none; margin: 0; flex-wrap: nowrap; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; box-shadow: none; border: 1px solid rgb(var(--text-rgb) / 0.12); background: var(--panel); }
 html body .lv2-show.lv2-show-inline h2 { margin: 0; white-space: nowrap; flex: none; }
 html body .lv2-show.lv2-show-inline .lv2-show-items { flex: 1 1 auto; min-width: 0; max-width: none; overflow-x: auto; scrollbar-width: none; }
+/* Scripture top bar between phone and wide desktop: the slideshow strip wraps, so Download and Present stay on screen */
+@media (min-width: 721px) and (max-width: 1100px) {
+  html body .lv2-show.lv2-show-inline, html body .ct-app .lv2 .lv2-show.lv2-show-inline { flex-wrap: wrap !important; border-radius: 16px; row-gap: 8px; }
+  html body .lv2-show.lv2-show-inline .lv2-show-items { flex: 1 1 100%; order: 2; }
+  html body .lv2-show.lv2-show-inline .lv2-top-actions-desk, html body .ct-app .lv2 .lv2-top-actions-desk { margin-left: auto; flex-wrap: nowrap; }
+}
 html body .lv2-show.lv2-show-inline .lv2-show-empty { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html body .lv2-show.lv2-show-inline > button { flex: none; margin-left: auto; white-space: nowrap; }
 @media (max-width: 720px) {
