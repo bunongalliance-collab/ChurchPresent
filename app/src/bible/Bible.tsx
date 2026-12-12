@@ -11,7 +11,7 @@ import { applyPos, currentPos, readBack, readPos, writeBack, writePos, type Pos 
 import { useServiceScripture } from "./service";
 import { bookNameVi, rich, translate, useLang, type T } from "../lib/i18n";
 import FacebookPost, { FbMark } from "../components/FacebookPost";
-import { signInWithFacebook, verseMessage } from "../lib/facebook";
+import { FB_LOGIN_ENABLED, signInWithFacebook, verseMessage } from "../lib/facebook";
 import { NOTE_MAX, loadMyChurches, postShare, rememberName, rememberedName, removeShare, shareAudience, useReaderChurch, useShared, type ChurchChoice, type MyShare, type SharedData } from "./share";
 
 // ---------- Stored on this device ----------
@@ -1016,7 +1016,7 @@ function Backup({ sync, title: titleIn, intro: introIn }: { sync: PanelProps["sy
             <button type="submit" className="btn pri">{t("Sign in")}</button>
             <button type="button" className="btn" onClick={() => void signIn(true)}>{t("Create account")}</button>
           </div>
-          <button type="button" className="btn fbp-fb" onClick={() => { void signInWithFacebook().then((e) => { if (e) setMsg(t(e)); }); }}><FbMark />{t("Continue with Facebook")}</button>
+          {FB_LOGIN_ENABLED && <button type="button" className="btn fbp-fb" onClick={() => { void signInWithFacebook().then((e) => { if (e) setMsg(t(e)); }); }}><FbMark />{t("Continue with Facebook")}</button>}
           {msg && <p className="hint" role="alert">{msg}</p>}
         </form>
       )}

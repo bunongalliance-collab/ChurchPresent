@@ -92,6 +92,32 @@ export default function FormatCard(p: FormatCardProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Dock the bar (and the sheet) right on top of the on-screen keyboard, like a keyboard accessory bar.
+  // The visual viewport shrinks by the keyboard's height while the layout viewport (innerHeight) stays put,
+  // so that difference is the keyboard height. Exposed as --kb-inset on <html>; the CSS reads it for `bottom`.
+  // Works the same on iOS Safari and Android Chrome (the viewport meta's interactive-widget=resizes-visual).
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    let raf = 0;
+    const apply = () => {
+      raf = 0;
+      const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      root.style.setProperty("--kb-inset", `${inset}px`);
+    };
+    const onChange = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    vv.addEventListener("resize", onChange);
+    vv.addEventListener("scroll", onChange);
+    apply();
+    return () => {
+      vv.removeEventListener("resize", onChange);
+      vv.removeEventListener("scroll", onChange);
+      if (raf) cancelAnimationFrame(raf);
+      root.style.setProperty("--kb-inset", "0px");
+    };
+  }, []);
+
   const show = (t: Tab) => { setTab(t); setOpen(t); };
   const toggleSheet = (t: Tab) => (open ? setOpen(null) : show(t));
   const sameHex = (a?: string | null, b?: string | null) => !!a && !!b && a.toLowerCase() === b.toLowerCase();

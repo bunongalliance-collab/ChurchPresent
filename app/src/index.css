@@ -4553,7 +4553,7 @@ html body .fbp button.fbp-link:not(#tn-x):not(#tn-y):hover { color: var(--accent
 html body .fc-spacer, html body .fc-bar { display: none; }
 @media (max-width: 720px) {
   html body .fc-spacer { display: block; height: calc(64px + env(safe-area-inset-bottom)); }
-  html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; }
+  html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: var(--kb-inset, 0px); z-index: 30; }
   html body .sc-format-dock.cmp, html body .rv2-dock .sc-format-dock, html body .lf-quick { display: none !important; }
 }
 html body .fc-bar { align-items: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
@@ -4574,7 +4574,7 @@ html body button.fc-more { width: 44px; }
 
 html body .fc-scrim { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .25); }
 html body .fc-sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 70vh; overflow: auto;
+  position: fixed; left: 0; right: 0; bottom: var(--kb-inset, 0px); z-index: 41; max-height: 70vh; overflow: auto;
   padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--panel);
   border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 24px -12px rgb(0 0 0 / .3);
   transform: translateY(105%); transition: transform .22s ease; visibility: hidden;
