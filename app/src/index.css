@@ -384,6 +384,10 @@ button.small { padding: 2px 6px; font-size: 0.75rem; }
 .sc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .sc-item { display: flex; align-items: center; gap: 4px; border-radius: 8px; border: 1px solid transparent; }
 .sc-item.selected { border-color: var(--sc-accent); background: rgb(var(--accent-rgb) / 0.08); }
+/* Outline: a point is a heading; the slides below it are indented under it */
+.sc-item.sc-point { background: var(--sc-line); }
+.sc-item.sc-point .sc-pick-text strong { font-weight: 700; }
+.sc-item.sc-under { margin-left: 18px; border-left: 2px solid var(--sc-line); }
 .sc-pick { flex: 1; display: flex; gap: 8px; align-items: center; border: 0 !important; background: transparent !important; text-align: left; padding: 6px !important; }
 .sc-num { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--sc-line); font-size: 0.75rem; font-weight: 600; }
 .sc-item.selected .sc-num { background: var(--sc-accent); color: #fff; }

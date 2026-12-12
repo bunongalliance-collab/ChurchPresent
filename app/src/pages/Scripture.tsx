@@ -92,7 +92,8 @@ function parseTyped(text: string) {
 }
 
 // ---------- Study model ----------
-type Kind = "passage" | "custom" | "questions";
+// A point is an outline heading: the passage and other slides below it belong to that point. Points are not printed.
+type Kind = "passage" | "custom" | "questions" | "point";
 interface StudySlide {
   id: string;
   kind: Kind;
@@ -132,7 +133,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 function newSlide(kind: Kind): StudySlide {
   return {
     id: uid(), kind, text: "",
-    title: kind === "passage" ? "" : kind === "questions" ? "Questions" : "Custom slide",
+    title: kind === "passage" ? "" : kind === "questions" ? "Questions" : kind === "point" ? "New point" : "Custom slide",
   };
 }
 
@@ -953,13 +954,14 @@ export default function Scripture() {
                 <div className="sc-add">
                   <button className="secondary small" onClick={() => addSlide("passage")}>+ Passage</button>
                   <button className="secondary small" onClick={() => addSlide("custom")}>+ Custom</button>
+                  <button className="secondary small" onClick={() => addSlide("point")}>+ Point</button>
                 </div>
               </div>
               <ol className="sc-list">
                 {slides.map((s, i) => (
                   <li
                     key={s.id}
-                    className={`sc-item${selectedId === s.id ? " selected" : ""}${newIds.includes(s.id) ? " sc-new" : ""}${dragId === s.id ? " dragging" : ""}${dragId && dragId !== s.id && dropAt === i ? " drop-before" : ""}${dragId && dragId !== s.id && dropAt === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
+                    className={`sc-item${s.kind === "point" ? " sc-point" : slides.slice(0, i).reverse().find((x) => x.kind === "point") ? " sc-under" : ""}${selectedId === s.id ? " selected" : ""}${newIds.includes(s.id) ? " sc-new" : ""}${dragId === s.id ? " dragging" : ""}${dragId && dragId !== s.id && dropAt === i ? " drop-before" : ""}${dragId && dragId !== s.id && dropAt === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
                     draggable
                     onDragStart={(e) => { setDragId(s.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
                     onDragOver={(e) => {
@@ -976,7 +978,7 @@ export default function Scripture() {
                       <span className="sc-num">{i + 1}</span>
                       <span className="sc-pick-text">
                         <strong>{s.title || (s.kind === "passage" ? "Passage (not fetched)" : "Untitled")}</strong>
-                        <small>{s.kind === "passage" ? "Passage" : s.kind === "questions" ? "Questions" : "Custom"}{newIds.includes(s.id) && <span className="sc-new-tag"> · New</span>}</small>
+                        <small>{s.kind === "passage" ? "Passage" : s.kind === "questions" ? "Questions" : s.kind === "point" ? "Point (not printed)" : "Custom"}{newIds.includes(s.id) && <span className="sc-new-tag"> · New</span>}</small>
                       </span>
                       {/* Phones only: the open slide says where its words are */}
                       <span className="sc-next" aria-hidden="true">Words ›</span>
