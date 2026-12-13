@@ -387,6 +387,10 @@ button.small { padding: 2px 6px; font-size: 0.75rem; }
 .sc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .sc-item { display: flex; align-items: center; gap: 4px; border-radius: 8px; border: 1px solid transparent; }
 .sc-item.selected { border-color: var(--sc-accent); background: rgb(var(--accent-rgb) / 0.08); }
+/* Outline: a point is a heading; the slides below it are indented under it */
+.sc-item.sc-point { background: var(--sc-line); }
+.sc-item.sc-point .sc-pick-text strong { font-weight: 700; }
+.sc-item.sc-under { margin-left: 18px; border-left: 2px solid var(--sc-line); }
 .sc-pick { flex: 1; display: flex; gap: 8px; align-items: center; border: 0 !important; background: transparent !important; text-align: left; padding: 6px !important; }
 .sc-num { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--sc-line); font-size: 0.75rem; font-weight: 600; }
 .sc-item.selected .sc-num { background: var(--sc-accent); color: #fff; }
@@ -2589,6 +2593,12 @@ html body .ct-app .sc.rl .sc-preview .sc-pres-inline button.primary { background
 html body .lv2-show.lv2-show-inline { position: static; transform: none; left: auto; bottom: auto; z-index: auto; flex: 1 1 340px; min-width: 0; width: auto; max-width: none; margin: 0; flex-wrap: nowrap; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; box-shadow: none; border: 1px solid rgb(var(--text-rgb) / 0.12); background: var(--panel); }
 html body .lv2-show.lv2-show-inline h2 { margin: 0; white-space: nowrap; flex: none; }
 html body .lv2-show.lv2-show-inline .lv2-show-items { flex: 1 1 auto; min-width: 0; max-width: none; overflow-x: auto; scrollbar-width: none; }
+/* Scripture top bar between phone and wide desktop: the slideshow strip wraps, so Download and Present stay on screen */
+@media (min-width: 721px) and (max-width: 1100px) {
+  html body .lv2-show.lv2-show-inline, html body .ct-app .lv2 .lv2-show.lv2-show-inline { flex-wrap: wrap !important; border-radius: 16px; row-gap: 8px; }
+  html body .lv2-show.lv2-show-inline .lv2-show-items { flex: 1 1 100%; order: 2; }
+  html body .lv2-show.lv2-show-inline .lv2-top-actions-desk, html body .ct-app .lv2 .lv2-top-actions-desk { margin-left: auto; flex-wrap: nowrap; }
+}
 html body .lv2-show.lv2-show-inline .lv2-show-empty { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html body .lv2-show.lv2-show-inline > button { flex: none; margin-left: auto; white-space: nowrap; }
 @media (max-width: 720px) {
@@ -2610,6 +2620,9 @@ html body .toast .toast-x:hover { opacity: 1; }
 @keyframes toast-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 
+/* Desktop: the last-column copy is never shown */
+@media (min-width: 721px) { .lv2-add-show, .sc-footer-name-show { display: none !important; } }
+
 /* Phones: Add to Presentation is a small round-cornered button floating at the bottom right (Lyric, Readings,
    Scripture). The heading's copy is the one that floats; the old full-width button at the bottom is hidden. */
 @media (max-width: 720px) {
@@ -2625,6 +2638,18 @@ html body .toast .toast-x:hover { opacity: 1; }
     box-shadow: none;
   }
   html body .ct-app button.primary.lv2-add-head:disabled { display: none !important; }
+  /* Phones: buttons in the last (Show) column look the same on Scripture, Readings and Lyric (filled accent for primary, outline for secondary) */
+  html body .ct-app .lv2.lf.ref .lf-s4 button.primary { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent); box-shadow: none; border-radius: 10px; font-size: 15px; font-weight: 500; min-height: 44px; }
+  html body .ct-app .lv2.lf.ref .lf-s4 button.secondary { background: var(--panel); border: 1px solid var(--line); color: var(--text); box-shadow: none; border-radius: 10px; font-size: 15px; font-weight: 500; min-height: 44px; }
+  html body .ct-app .lv2.lf.ref .lf-s4 button:disabled { opacity: 0.45; }
+  /* Phones: the study name sits in the last (Show) column with its Add button; the Preview copy is hidden */
+  html body .ct-app .sc-footer-name-preview { display: none !important; }
+  html body .ct-app .sc-footer-name-show { display: flex !important; width: 100%; margin: 0 0 8px; }
+  html body .ct-app .sc-footer-name-show input { width: 100%; box-sizing: border-box; min-height: 44px; }
+  /* Phones: no floating Add to Presentation; the copy in the last (Show) column is used instead */
+  html body .ct-app button.primary.lv2-add-head,
+  html body .ct-app .sc-preview .sc-pres-inline button.primary { display: none !important; }
+  html body .ct-app button.primary.lv2-add-show { display: inline-flex !important; width: 100%; justify-content: center; align-items: center; min-height: 44px; height: auto; padding: 10px 14px; margin: 0 0 10px; border-radius: 10px; font-size: 15px; line-height: 1.2; }
 }
 @media (max-width: 720px) { html .lf .lf-quick { z-index: auto; } }
 
@@ -3102,7 +3127,7 @@ html body .ct-app .tn-signin input { width: 100%; min-height: 40px !important; h
 @media (max-width: 900px) {
   .tn-church, .tn-sep, .tn-apps, .tn-account, .tn-tabs { display: none; }
   .tn-top button.tn-menubtn:not(#tn-x) { display: grid; }
-  .tn-sheet { display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--sunken); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--font-ui); }
+  .tn-sheet { position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 60px); overflow-y: auto; display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--sunken); padding: 8px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); font-family: var(--font-ui); }
   .tn-sheet-church { margin: 4px 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--sunken); font-weight: 700; }
   .tn-sheet-churches { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; border-bottom: 1px solid var(--sunken); margin-bottom: 6px; }
   .tn-sheet-churches button:not(#tn-x) { border: 1px solid var(--ctrl); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 0.88rem; }
@@ -4306,8 +4331,8 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
 
   html body .ct-app .lv2.lf.ref .lv2-grid { display: flex; position: relative; align-items: stretch; gap: 10px; margin: 0; padding: 4px 12px 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 12px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   html body .ct-app .lv2.lf.ref .lv2-grid::-webkit-scrollbar { display: none; }
-  html body .ct-app .lv2.lf.ref .lf-stop { display: flex; flex: 0 0 100%; width: 100%; max-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease; }
-  html body .ct-app .lv2.lf.ref .lf-stop:not(.is-focused) { transform: scale(0.975); opacity: 0.78; }
+  /* Phones: columns slide side by side and snap into place; no scale, fade or extra transition on the columns */
+  html body .ct-app .lv2.lf.ref .lf-stop { display: flex; flex: 0 0 100%; width: 100%; max-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; transform: none; opacity: 1; transition: none; }
   html body .ct-app .lv2.lf.ref .lf-s4 { display: flex; }
   html body .ct-app .lv2.lf.ref .lv2-slideshow-col { display: flex; flex-direction: column; gap: 12px; width: 100%; }
   html body .ct-app .lv2.lf.ref .lv2-slideshow-col .lv2-show { position: static; transform: none; width: auto; max-width: none; margin: 0; padding: 14px; border-radius: 20px; box-shadow: var(--card-shadow); background: var(--panel); display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
@@ -4329,6 +4354,9 @@ html body .ct-app .lv2.lf.ref .lf-s4 { display: none; }
   html body .ct-app .sc.rl.lv2.lf.ref { padding-left: 4px; padding-right: 4px; }
   html body .ct-app .lv2.lf.ref .lv2-grid { padding-left: 4px; padding-right: 4px; }
   html body .ct-app .lv2.lf.ref .lf-stop > .sc-col { padding-left: 10px !important; padding-right: 10px !important; }
+  /* Scripture Preview screen on phones: same 10 px padding and 8 px gap as the Readings preview */
+  /* The floating Add to Presentation button sits in the bottom 64 px, so the last row (Presentation Settings) stops above it */
+  html body .ct-app .lv2.lf.ref .lf-s3 > .sc-preview { padding-top: 10px !important; padding-bottom: 84px !important; gap: 8px; }
   html body .ct-app .lv2.lf.ref .lf-s2 .vtb-edit, html body .ct-app .lv2.lf.ref .lf-s2 textarea { padding-left: 10px !important; padding-right: 10px !important; }
   html body .ct-app .lv2.lf.ref .lf-s2 .sc-format-dock.cmp { margin: 0 -10px -14px; padding-left: 10px; padding-right: 10px; }
   /* Very narrow phones (320px): the brand name gives way so the step pill and the menu button stay on screen */
@@ -4403,7 +4431,7 @@ html body .ct-app .sc.lf.ref .lf-stop { background: transparent; border: 0; box-
 }
 /* Scripture Words column on phones: the top block (Save Study, Bible version, Passage, Fetch) about 25% tighter */
 @media (max-width: 767px) {
-  html body .ct-app .sc.lf.ref .lf-s2 .sc-edit { padding-top: 4px !important; gap: 6px !important; margin-top: 0 !important; }
+  html body .ct-app .sc.lf.ref .lf-s2 .sc-edit { padding-top: 8px !important; padding-bottom: 10px !important; gap: 6px !important; margin-top: 0 !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .lv2-step-head { padding: 2px 0 !important; gap: 6px !important; margin: 0 !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .sc-version summary { padding: 1px 0 !important; gap: 6px !important; }
   html body .ct-app .sc.lf.ref .lf-s2 .sc-edit .sc-radios { gap: 8px !important; }
@@ -4579,7 +4607,7 @@ html body .fbp button.fbp-link:not(#tn-x):not(#tn-y):hover { color: var(--accent
 html body .fc-spacer, html body .fc-bar { display: none; }
 @media (max-width: 720px) {
   html body .fc-spacer { display: block; height: calc(64px + env(safe-area-inset-bottom)); }
-  html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; }
+  html body .fc-bar { display: flex; position: fixed; left: 0; right: 0; bottom: var(--kb-inset, 0px); z-index: 30; }
   html body .sc-format-dock.cmp, html body .rv2-dock .sc-format-dock, html body .lf-quick { display: none !important; }
 }
 html body .fc-bar { align-items: center; gap: 3px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
@@ -4642,7 +4670,7 @@ html body .fc-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 html body .fc-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
 html body button.fc-theme { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 12px 0 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 html body button.fc-theme[aria-pressed="true"] { color: var(--text); font-weight: 700; }
-html body .fc-dot { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--line-strong, var(--line)); font-weight: 700; font-size: 17px; }
+html body .fc-dot { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--line-strong, var(--line)); font-weight: 700; font-size: 17px; }
 html body .fc-theme[aria-pressed="true"] .fc-dot { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
 html body .fc-theme:focus-visible .fc-dot { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -4659,7 +4687,7 @@ html body .fc-size-out { min-width: 84px; text-align: right; font-size: 14px; fo
 html body button.fc-auto { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
 html body button.fc-auto:disabled { opacity: .5; cursor: default; }
 html body .fc-aligns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-html body button.fc-align { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+html body button.fc-align { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 html body button.fc-align[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 html body .fc-align svg { width: 22px; height: 18px; }
 
@@ -4929,11 +4957,16 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
   html body button.fc-txt, html body button.fc-hl { font-size: 14px; }
   html body button.fc-hl { border-radius: 10px; }
 
-  /* Keyboard up: the rail moves above the keyboard and keeps its compact set */
-  html.kb-open body .fc-bar { top: auto; bottom: calc(var(--kb-offset, 0px) + 12px); transform: none; }
-  html.kb-open body .fc-hide-kb { display: none; }
+  /* Keyboard up: the full format set stays on the left edge as a column. It starts just below the top bar, so it never
+     runs past the top of the phone; if it is too long, its lower part can sit under the keyboard. */
+  html.kb-open body .fc-bar {
+    top: calc(76px + env(safe-area-inset-top, 0px)); bottom: auto; transform: none; width: 44px; flex-direction: column; align-items: center;
+    gap: 6px; padding: 6px; border-radius: 22px; border-width: 1px; box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+  }
+  html.kb-open body .fc-group { flex-direction: column; flex-wrap: nowrap; align-items: center; }
+  html.kb-open body .fc-sep { width: 24px; height: 1px; margin: 0; }
+  /* The full set stays on the bar while the keyboard is up, so the ⋯ sheet does not repeat it */
   html body .fc-kb-only { display: none; }
-  html.kb-open body .fc-kb-only { display: block; }
   html body .fc-marks { display: flex; gap: 6px; justify-content: flex-start; }
 
   /* The flyout sits beside the rail (not across the bottom). Its height is fixed so switching tabs never moves it. */
@@ -4951,11 +4984,20 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
   html body .fc-close { top: 4px; right: 4px; width: 32px; height: 32px; }
   html body .fc-seg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-top: 28px; margin-bottom: 10px; }
   html body .fc-seg button { font-size: 13px; padding: 0 4px; }
+  /* Format sheet on phones: every button 32 px high, the same as the bar buttons */
+  html body .fc-seg button, html body button.fc-auto, html body button.fc-align, html body .fc-dot { min-height: 32px; height: 32px; }
+  html body button.fc-align, html body button.fc-theme { min-height: 32px; }
+  html body .fc-dot { width: 32px; font-size: 13px; }
+  html body .fc-seg button { min-height: 32px !important; height: 32px !important; }
+  html body button.fc-close { width: 32px !important; height: 32px !important; }
+  html body button.fc-row { min-height: 32px !important; }
   html body .fc-swatches { grid-template-columns: repeat(auto-fill, 32px); }
   html body .fc-chips { display: grid; grid-template-columns: repeat(auto-fill, 32px); gap: 8px; }
 
   /* Floating keys: Present / Done sit bottom-right, above the keyboard when it is up */
   html body .fc-float { bottom: calc(var(--kb-offset, 0px) + 16px + env(safe-area-inset-bottom)); }
+  /* Keyboard up: Done sits above the format row, not on top of its last button */
+  html.kb-open body .fc-float { bottom: calc(var(--kb-offset, 0px) + 60px); }
 
   /* Text areas keep clear of the rail on the left */
   html body .ct-app .lv2-lyrics-field { padding-left: 60px !important; }

@@ -511,7 +511,7 @@ export default function ReadingsV2() {
 
             {slides.some((x) => x.tooWide.length > 0) && <p className="sc-warn" role="alert">A word is too wide for the slide at this size. Reduce the font size.</p>}
 
-                <FormatCard {...fmt} onPresent={present} presentDisabled={!slides.length} />
+                {(step === 1 || step === 2) && <FormatCard {...fmt} />}
         </section>
         </div>
 
@@ -565,6 +565,7 @@ export default function ReadingsV2() {
         {/* Phones: the slideshow is the fourth column of the carousel */}
         <div className={`lf-stop lf-s4${step === 3 ? " is-focused" : ""}`}>
           <div className="lv2-slideshow-col">
+            <button className={`primary lv2-add lv2-add-show${justAdded ? " flash" : ""}`} onClick={addToPresentation} disabled={!slides.length}>{justAdded ? "✓ Added" : "+ Add to Presentation"}</button>
             <SlideshowStrip extra={slideshowExtra}>
               <div className="lv2-top-actions">
                 <button className="secondary" onClick={download} disabled={!slides.length}>Download PowerPoint</button>

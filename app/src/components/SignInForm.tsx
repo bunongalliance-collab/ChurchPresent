@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { NOT_CONNECTED, supabase } from "../lib/supabase";
 import { signUpNameData } from "../lib/displayName";
-import { signInWithFacebook } from "../lib/facebook";
+import { FB_LOGIN_ENABLED, signInWithFacebook } from "../lib/facebook";
 import { FbMark } from "./FacebookPost";
 
 // Email + password sign-in (and Create account). Used in the navbar (pop-up and phone menu) and on the Team page.
@@ -52,7 +52,7 @@ export default function SignInForm({ onDone, className = "" }: { onDone?: () => 
           ? <button type="button" disabled={busy} onClick={() => { setCreating(false); setMsg(""); }}>Back to sign in</button>
           : <button type="button" disabled={busy} onClick={() => { setCreating(true); setMsg(""); }}>Create account</button>}
       </div>
-      {!creating && (
+      {!creating && FB_LOGIN_ENABLED && (
         <button type="button" className="tn-fb fbp-fb" disabled={busy} onClick={() => { void signInWithFacebook().then((e) => { if (e) setMsg(e); }); }}>
           <FbMark />Continue with Facebook
         </button>

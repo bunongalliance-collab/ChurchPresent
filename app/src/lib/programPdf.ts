@@ -34,7 +34,7 @@ const LEAD = 1.3;
 const fontFile = (name: string) => `${import.meta.env.BASE_URL}fonts/${name}`;
 interface Fonts { serif: PDFFont; serifBold: PDFFont; serifItalic: PDFFont; sans: PDFFont; sansBold: PDFFont; sansItalic: PDFFont; orderSans: PDFFont; orderItalic: PDFFont; orderBold: PDFFont }
 
-// Today's scripture comes from the Scripture Reading item in the order of worship (its reference and text).
+// Today's scripture comes from the Today's Verse item in the order of worship (its reference and text).
 // Without one, the fallback fields on the program are used.
 export function todayScripture(d: Draft): { ref: string; text: string; cite: string; reader: string } {
   const row = d.rows.find((r) => r.kind === "scripture" && ((r.ref ?? r.detail).trim() || r.text.trim()));
@@ -176,7 +176,7 @@ export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: stri
   cy = line(p1, upper(d.coverKind), { x: cx, y: cy, width: cw, font: fonts.sansBold, size: T.cover3, color: CHARCOAL, align: "center" });
   cy = line(p1, d.tagline, { x: cx, y: cy, width: cw, font: fonts.sans, size: T.body, color: GREY, align: "center" }) + 14;
   // The cover verse sits in the same tinted box as Today's Scripture, with the same layout
-  // The cover shows today's passage (from the Scripture Reading line). The sample verse is only a fallback when there is no passage.
+  // The cover shows today's passage (from the Today's Verse line). The sample verse is only a fallback when there is no passage.
   const cText = scripture.ref ? scripture.text : (scripture.text || d.verse);
   const cRef = scripture.ref || d.verseRef;
   const bp = 12, boxW = cw * 0.82, bx = cx + (cw - boxW) / 2, inW = boxW - 2 * bp;
@@ -260,7 +260,7 @@ export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: stri
       }
     });
     if (d.orderNote.trim()) y = line(page, d.orderNote, { x: xl2, y: y + 2, width: INNER, font: fonts.sansItalic, size: 8 * K, color: DET }) + 8 * K;
-    // Today's scripture (from the Scripture Reading item), in a light tinted box. A long passage is cut with "…" so the
+    // Today's scripture (from the Today's Verse item), in a light tinted box. A long passage is cut with "…" so the
     // box ends above the bottom of the page and the order keeps its size (the panel only shrinks for a long order).
     const fixedH = 7 * K + E * LEAD + 1 + SC * LEAD + 1 + 1 + E * LEAD + (scripture.reader ? B * LEAD : 0) + 9 * K;
     const sText = clip ? clipToHeight(scripture.text, fonts.serifItalic, B, INNER, B * LEAD, bottomLimit - y - fixedH) : scripture.text;

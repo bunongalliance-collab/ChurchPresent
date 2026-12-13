@@ -11,10 +11,10 @@ export const linkOf = (ln: Line): { kind: LinkKind; id: string } | null =>
   ln.songId ? { kind: "song", id: ln.songId } : ln.readingId ? { kind: "reading", id: ln.readingId } : ln.studyId ? { kind: "scripture", id: ln.studyId } : null;
 export type Lines = Record<number, Line[]>;
 
-// The item names in the order the bulletin runs them. The app reads some of these names (Scripture Reading, Sok Nh'hor),
+// The item names in the order the bulletin runs them. The app reads some of these names (Today's Verse, Sok Nh'hor),
 // so those keep their names.
 export const ITEMS = [
-  "Prayer Requests", "Opening Prayer", "Program Leader", "Welcome", "Opening Song", "Songs of Praise", "Scripture Reading",
+  "Prayer Requests", "Opening Prayer", "Program Leader", "Welcome", "Opening Song", "Songs of Praise", "Today's Verse",
   "Children Choir", "Youth Choir", "Offering", "Sok Nh'hor", "Prayer for the Offering", "Reading",
   "Prayer before the Message", "Message", "Closing Song", "Closing Prayer", "Response & Prayer", "Announcements",
 ];
@@ -42,7 +42,8 @@ export const ITEM_BUNONG: Record<string, string> = {
   "Offering": "Sŏk Nhhơr",
   "Announcements": "Nau Mboh",
   "Sok Nh'hor": "Sŏk Nhhơr",
-  "Scripture Reading": "Nau Răk",
+  "Today's Verse": "N'kô Trong",
+  "Scripture Reading": "N'kô Trong", // legacy name kept so saved orders still show the Bunong hint
   "Prayer before the Message": "Mbơh sơm tỉng nau nti",
   "Message": "Nti Nau Brah Ndu Ngơi",
   "Closing Song": "Mprơ Haleluya",
@@ -60,7 +61,7 @@ export const emptyLines = (): Lines => Object.fromEntries(STAGES.map((_, s) => [
 export const DEFAULT_ORDER: [number, string[]][] = [
   [0, ["Prayer Requests", "Opening Prayer"]],
   [1, ["Program Leader", "Welcome", "Opening Song", "Reading", "Children Choir", "Youth Choir", "Offering", "Prayer for the Offering"]],
-  [2, ["Scripture Reading", "Prayer before the Message", "Message", "Closing Song", "Closing Prayer"]],
+  [2, ["Today's Verse", "Prayer before the Message", "Message", "Closing Song", "Closing Prayer"]],
   [3, ["Announcements"]],
 ];
 // The items of the earlier default order. A saved order that still has only these, with nothing typed under them,
@@ -101,7 +102,7 @@ export function blockOf(list: Line[], i: number): [number, number] {
 
 // What kind of sub-item an item takes: songs, passages, or free text
 export function subKind(item: string): "song" | "scripture" | "reading" | "text" {
-  if (/scripture/i.test(item)) return "scripture";
+  if (/scripture|today'?s verse/i.test(item)) return "scripture";  // "Scripture Reading" kept for saved orders; "Today's Verse" is the current name
   if (/^reading$/i.test(item.trim())) return "reading";
   if (/song|praise|choir/i.test(item)) return "song";
   return "text";

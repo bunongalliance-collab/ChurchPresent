@@ -16,6 +16,10 @@ export const FB_SCOPES = "pages_show_list,pages_read_engagement,pages_manage_pos
 export const FB_PAGE_POSTING = false;
 const signInScopes = () => (FB_PAGE_POSTING ? FB_SCOPES : "public_profile");
 
+// Facebook sign-in is temporarily turned off everywhere: the "Continue with Facebook" buttons are hidden
+// (sign-in form and the Bible reader). Set back to true to bring Facebook login back. Email sign-in is unaffected.
+export const FB_LOGIN_ENABLED = false;
+
 export interface FbPage { id: string; name: string; picture?: string | null }
 export interface FbState { connected: boolean; selected: string | null; pages: FbPage[] }
 type Answer<T> = { ok: true; data: T } | { ok: false; code: string; error: string };

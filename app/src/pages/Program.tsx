@@ -27,7 +27,7 @@ const STAGE_OF: Record<string, number> = {
   "Prelude": 0, "Opening Prayer": 0,
   "Welcome & Call to Worship": 1, "Opening Song": 1, "Songs of Praise": 1, "Children Choir": 1, "Youth Choir": 1,
   "Reading": 1, "Prayer for the Offering": 1, "Sok Nh'hor": 1,
-  "Scripture Reading": 2, "Message": 2, "Response & Prayer": 2, "Closing Song": 2, "Closing Prayer": 2,
+  "Today's Verse": 2, "Scripture Reading": 2, "Message": 2, "Response & Prayer": 2, "Closing Song": 2, "Closing Prayer": 2,
   "Offering & Announcements": 3,
 };
 interface Step { title: string; text: string }
@@ -72,7 +72,7 @@ const DEFAULT: Draft = {
     { id: uid(), item: "Songs of Praise", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Children Choir", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Youth Choir", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
-    { id: uid(), item: "Scripture Reading", kind: "scripture", detail: "Psalm 23", led: "", text: "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures. He leads me beside still waters. He restores my soul.", names: [], stage: 0 },
+    { id: uid(), item: "Today's Verse", kind: "scripture", detail: "Psalm 23", led: "", text: "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures. He leads me beside still waters. He restores my soul.", names: [], stage: 0 },
     { id: uid(), item: "Message", kind: "custom", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Response & Prayer", kind: "prayer", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Prayer for the Offering", kind: "prayer", detail: "", led: "", text: "", names: [], stage: 0 },
@@ -587,7 +587,7 @@ export default function Program() {
             <p className="pg-body pg-follow-text">{today.text}</p>
             <p className="pg-eyebrow">{today.cite}</p>
             {today.reader && <p className="pg-body">Read by {today.reader}</p>}
-            <p className="pg-hint">Taken from the Scripture Reading item in the order of worship.</p>
+            <p className="pg-hint">Taken from the Today's Verse item in the order of worship.</p>
           </div>
         </section>
 
