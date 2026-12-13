@@ -11,8 +11,31 @@ App: React + TypeScript + Vite in `app/`, Supabase backend, deployed to Vercel f
 - Never run SQL against the database. Write the migration as a file in `supabase/` and tell the user to run it in the Supabase SQL editor.
 - Never sign in for the user or enter passwords. Ask the user to sign in.
 
+## Feature process (plan the whole feature first, then build in stages)
+Every new feature or layout change is planned from start to finish before any app code changes. The build is then cut into stages from that plan, never the other way round.
+
+1. **Read first.** Read the pages and functions the feature touches. Note what they do today, and check how the app already stores similar data (browser storage, Supabase tables, uploads) so the plan follows the existing pattern.
+2. **Write the full plan** as one document, and ask the user to approve the whole plan once. It covers:
+   - **Problem and user:** who uses it, on which page, at what moment.
+   - **Behaviour:** what the user sees and does, step by step, and each state: empty, loading, error, offline, signed out, no permission, very long content.
+   - **Screens:** each affected page or control. Any visible change gets a sample first, which uses the same CSS and markup the build will use.
+   - **Data:** where it is stored, who can read and write it (`supabase/` migration file with RLS, which the user runs), and any browser key (add to the `KEYS` list in `lib/accountData.ts`).
+   - **Code map:** every file and function that changes, and what is left alone.
+   - **Defaults:** how existing songs, decks and programs look until someone uses the feature.
+   - **Risks:** what could break on the current pages, and how each risk is checked.
+   - **Tests:** unit tests, e2e specs, and browser checks at phone and desktop, light and dark.
+   - **Rollout and undo:** the order of steps, what the user must run, and how to switch it off.
+   - **Out of scope:** listed by name, so nothing is added quietly.
+3. **Build in stages from the approved plan.** Each stage ends in a working app with its checks passed. Do not add buttons, pages or layout changes that the plan does not list. If the plan turns out wrong, stop and update the plan before going on.
+4. **Verify each stage** (see "Verification before saying a change is done").
+5. **Report at the end:** what changed (files), what was tested, what was not tested, and what the user must still run or check.
+
+Example: "photo background for Lyric slides" would plan the photo setting per deck (default none), its storage (upload path chosen after checking the existing upload code), the single function that draws the slide (`renderStage`), the Slide Appearance control, the preview, thumbnails, projector and PowerPoint export, the text-fit rules left unchanged, and the tests and screenshots. Only after approval would it be built, in stages.
+
+Commit and push only when the user asks, even after the plan is approved.
+
 ## Design rules
-- Show a sample page first when the user asks for a design change. Publish samples as artifacts.
+- Show a sample page first when the user asks for a design change. Publish samples as artifacts. The sample must match the build exactly.
 - Navbar (`components/NavBar.tsx`, classes `tn-*`): two rows. Top (sticky): Church Tools, church switcher, Apps (Nau Mpro, Nau Brah Ndu Ngơi), notification bell, light/dark, account menu (or Sign in). Below: every page as a tab (Pastor first, only for members marked Pastor; Hymn/Nau Mpro, Readings, Scripture, Presentation Builder, Presentations, Program, Service Slides, Projector | Thumbnail, Prayer, Notes, Team), wrapping instead of scrolling. Phones: one row and a menu sheet. Approved sample: `bible-pwa/sample/navbar.html`. The navbar sits full width above each page, and every page uses the same width (max 1280px, same side margins), except Lyric, Readings and Scripture, which use the full window width (16px side margins).
 - Light mode is the default. Use the colour tokens in `index.css`. Don't hard-code colours in UI components. Dark mode must still work.
 - The brochure PDF is set in serif throughout, with burgundy only for headings and small accents. The PDF and the on-screen program use the same type scale.

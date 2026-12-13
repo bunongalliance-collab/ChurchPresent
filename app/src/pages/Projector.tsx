@@ -1,5 +1,6 @@
 import { LYRIC_LABEL_INSET, LYRIC_LABEL_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD } from "../lib/slides";
 import { groupParagraphs, paragraphEnds, VERSE_SPLIT } from "../lib/richtext";
+import { slideBackground } from "../lib/background";
 import { useEffect, useRef, useState } from "react";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
@@ -34,6 +35,8 @@ export interface ProjDeck {
   size: number;
   bg: string;
   fg: string;
+  photo?: string;       // a background photo (https address in the lyric-backgrounds bucket); none by default
+  scrim?: number;       // the dark layer over the photo, 0 to 0.7 (lib/background.ts)
   showLabels: boolean;
   numColor?: string;
   labelColor?: string;  // slide title / label colour
@@ -130,7 +133,7 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
   return (
     <div
       className={`stage${deck.reserve || slide.ref ? " reserve" : ""}${extraClass}`}
-      style={{ background: slide.bg ?? deck.bg, color: slide.fg ?? deck.fg, fontFamily: `${slide.font ?? deck.font}, Arial, sans-serif` }}
+      style={{ background: slideBackground(slide.bg ?? deck.bg, deck.photo, deck.scrim), color: slide.fg ?? deck.fg, fontFamily: `${slide.font ?? deck.font}, Arial, sans-serif` }}
       onClick={onClick}
     >
       <div className="text" style={{

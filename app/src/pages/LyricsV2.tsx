@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StepPill, useCarousel } from "../components/StepPill";
 import PptxGenJS from "pptxgenjs";
+import { DEFAULT_SCRIM, clampScrim, coverPhoto, safePhotoUrl, slideBackground } from "../lib/background";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
@@ -113,16 +114,19 @@ export default function LyricsV2() {
   const [customSize, setCustomSize] = useState<string>(draft?.customSize ?? "");
   const [colorBg, setColorBg] = useState<string>(draft?.colorBg ?? "#213648");
   const [colorText, setColorText] = useState<string>(draft?.colorText ?? "#f5f2ea");
+  // A background photo (none by default) and its dark layer (lib/background.ts)
+  const [photo, setPhoto] = useState<string | null>(draft?.photo ?? null);
+  const [scrim, setScrim] = useState<number>(typeof draft?.scrim === "number" ? draft.scrim : DEFAULT_SCRIM);
   const [showTitle, setShowTitle] = useState<boolean>(draft?.showTitle ?? true);
   const [showLabels, setShowLabels] = useState<boolean>(draft?.showLabels ?? true);
   const [removeRepeats, setRemoveRepeats] = useState<boolean>(draft?.removeRepeats ?? false);
   useEffect(() => {
     try {
       sessionStorage.setItem(LYRICS_DRAFT, JSON.stringify({
-        selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, showTitle, showLabels, removeRepeats,
+        selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, photo, scrim, showTitle, showLabels, removeRepeats,
       }));
     } catch { /* storage blocked */ }
-  }, [selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, showTitle, showLabels, removeRepeats]);
+  }, [selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, photo, scrim, showTitle, showLabels, removeRepeats]);
   // How many preview slides sit side by side (a smaller preview shows more slides at once)
 
   // Saved songs and account
@@ -491,16 +495,34 @@ export default function LyricsV2() {
   }
 
   // ---------- Output ----------
-  function downloadPptx() {
+  async function downloadPptx() {
     if (!slides.length) return;
     const pptx = new PptxGenJS();
     pptx.layout = "LAYOUT_WIDE";
     pptx.title = deck.title || "Lyrics";
     const bg = colorBg.replace("#", "");
     const fg = colorText.replace("#", "");
+    // With a photo: the photo is the background, under a black layer at the same strength as the preview (0 to 0.7 opacity)
+    const photoUrl = safePhotoUrl(photo);
+    const layerOpacity = clampScrim(scrim);
+    // Cropped to 16:9 first (PowerPoint would stretch the original); if that fails, the original is used
+    let photoPath = photoUrl;
+    if (photoUrl) { try { photoPath = await coverPhoto(photoUrl); } catch { /* keep the original address */ } }
     for (const lines of slides) {
       const sl = pptx.addSlide();
-      sl.background = { color: bg };
+      if (photoUrl && photoPath) {
+        // A cropped JPEG arrives as a data address (its bytes go in `data`); otherwise the library fetches the original address
+        sl.background = photoPath.startsWith("data:")
+          ? { path: "lyric-background.jpg", data: photoPath }
+          : { path: photoPath };
+        sl.addShape(pptx.ShapeType.rect, {
+          x: 0, y: 0, w: SLIDE_W_IN, h: SLIDE_H_IN,
+          fill: { color: "000000", transparency: Math.round((1 - layerOpacity) * 100) },
+          line: { type: "none" },
+        });
+      } else {
+        sl.background = { color: bg };
+      }
       if (lines.label && showLabels) {
         // The label sits small inside the bottom padding, so it never touches the lyrics
         sl.addText(lines.label, {
@@ -528,6 +550,7 @@ export default function LyricsV2() {
       size: deck.size,
       bg: colorBg,
       fg: colorText,
+      ...(photo ? { photo, scrim } : {}),
       showLabels,
       // size: a slide's own font size (a long chorus line is smaller), so the projector keeps it on the slide
       slides: slides.map((s: Slide) => ({ label: s.label || "", rows: [...s], size: s.size, lineH: s.lineH, pad: s.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(s.left ? { align: "left", top: true, lyric: true } : {}) })),
@@ -754,7 +777,7 @@ export default function LyricsV2() {
                 label="Format lyrics"
                 themes={LYRIC_THEMES}
                 theme={{ bg: colorBg, fg: colorText }}
-                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }}
+                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }} photo={photo} scrim={scrim} onPhoto={setPhoto} onScrim={setScrim}
                 size={sizeNow}
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
@@ -802,7 +825,7 @@ export default function LyricsV2() {
                 barThemeSize
                 themes={LYRIC_THEMES}
                 theme={{ bg: colorBg, fg: colorText }}
-                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }}
+                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }} photo={photo} scrim={scrim} onPhoto={setPhoto} onScrim={setScrim}
                 size={sizeNow}
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
@@ -821,7 +844,7 @@ export default function LyricsV2() {
               </div>
               <p className="lf-sub">Generated from the current lyrics</p>
               {current ? (
-                <div className="lv2-stage" style={{ background: colorBg, color: colorText, fontFamily: `${font}, sans-serif`, ...(current.left ? { padding: 0, alignItems: "flex-start", justifyContent: "flex-start" } : {}) }}>
+                <div className="lv2-stage" style={{ background: slideBackground(colorBg, photo, scrim), color: colorText, fontFamily: `${font}, sans-serif`, ...(current.left ? { padding: 0, alignItems: "flex-start", justifyContent: "flex-start" } : {}) }}>
                   <div className="lv2-stage-text" style={{ fontSize: `${((current.size || deck.size) / SLIDE_W_PT) * 100}cqw`, lineHeight: current.lineH || 1.3, padding: current.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(current.left ? { textAlign: "left" as const } : {}) }}>{current.join("\n")}</div>
                   {current.label && showLabels && <div className="lv2-stage-tag" style={current.left ? { right: LYRIC_LABEL_INSET, bottom: LYRIC_LABEL_INSET, fontSize: `${(LYRIC_LABEL_PT / SLIDE_W_PT) * 100}cqw`, lineHeight: 1 } : undefined}>{current.label}</div>}
                 </div>
@@ -854,7 +877,7 @@ export default function LyricsV2() {
               {slides.length > 0 && (
                 <div className="lv2-thumbs" role="list">
                   {slides.map((sl, i) => (
-                    <button key={i} role="listitem" className={`lv2-thumb${i === shownIdx ? " current" : ""}`} onClick={() => setPreviewIdx(i)} style={{ background: colorBg, color: colorText, fontFamily: `${font}, sans-serif`, ...(sl.left ? { padding: 0, alignItems: "flex-start", justifyContent: "flex-start", textAlign: "left" as const } : {}) }} aria-label={`Slide ${i + 1}`} aria-current={i === shownIdx ? "true" : undefined}>
+                    <button key={i} role="listitem" className={`lv2-thumb${i === shownIdx ? " current" : ""}`} onClick={() => setPreviewIdx(i)} style={{ background: slideBackground(colorBg, photo, scrim), color: colorText, fontFamily: `${font}, sans-serif`, ...(sl.left ? { padding: 0, alignItems: "flex-start", justifyContent: "flex-start", textAlign: "left" as const } : {}) }} aria-label={`Slide ${i + 1}`} aria-current={i === shownIdx ? "true" : undefined}>
                       <span className="lv2-thumb-num">{i + 1}</span>
                       <span className="lv2-thumb-text" style={{ fontSize: `${((sl.size || deck.size) / SLIDE_W_PT) * 100}cqw`, lineHeight: sl.lineH || 1.3, ...(sl.left ? { padding: LYRIC_PAD_CSS, width: "100%", whiteSpace: "pre-line" as const } : {}) }}>{sl.left ? sl.join("\n") : sl.join(" ")}</span>
                       {sl.label && showLabels && <span className="lv2-thumb-tag">{sl.label}</span>}

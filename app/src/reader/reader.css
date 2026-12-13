@@ -5,23 +5,23 @@
 @font-face { font-family: "Noto Serif"; src: url("/fonts/NotoSerif-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
 
 .nm {
-  --nm-paper: #fbf9f4;      /* warm white page */
-  --nm-panel: #f5f2ea;      /* bars and the song list */
-  --nm-sheet: #ffffff;      /* behind the scans */
-  --nm-ink: #23221d;
-  --nm-muted: #6b695e;
-  --nm-rule: #e3dfd3;
-  --nm-green: #1F5F4A;   /* the reader's accent (Pine) */
-  --nm-green-soft: #E3EEE8;
-  --nm-on-green: #fbf9f4;
-  --nm-shadow: rgb(35 34 29 / 0.14);
+  --nm-paper: #F1E4D8;      /* Paper Cream page */
+  --nm-panel: #EADACB;      /* bars and the song list */
+  --nm-sheet: #FBF6F0;      /* behind the scans */
+  --nm-ink: #3A302C;        /* Ink Taupe text */
+  --nm-muted: #6F5A4D;      /* Dust Brown labels */
+  --nm-rule: #B49A87;       /* Clay Beige borders */
+  --nm-green: #6F5A4D;      /* the reader's accent (Dust Brown) */
+  --nm-green-soft: #E6CBBE; /* selected row, a Faded Peach tint */
+  --nm-on-green: #F1E4D8;
+  --nm-shadow: rgb(58 48 44 / 0.14);
   --nm-serif: "Alegreya", "Noto Serif", Georgia, "Times New Roman", serif;
   --nm-sans: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --nm-tap: 36px;
 }
 [data-theme="dark"] .nm {
-  --nm-paper: #1b1c19; --nm-panel: #222420; --nm-sheet: #f3f0e8; --nm-ink: #e8e5da; --nm-muted: #a4a193;
-  --nm-rule: #353731; --nm-green: #7FC4A8; --nm-green-soft: #263329; --nm-on-green: #1b1c19; --nm-shadow: rgb(0 0 0 / 0.4);
+  --nm-paper: #3A302C; --nm-panel: #332A26; --nm-sheet: #F1E4D8; --nm-ink: #F1E4D8; --nm-muted: #C4AE9F;
+  --nm-rule: #5C4F48; --nm-green: #D8A99B; --nm-green-soft: #54463F; --nm-on-green: #3A302C; --nm-shadow: rgb(0 0 0 / 0.4);
 }
 
 html, body, #root { height: 100%; }
@@ -33,6 +33,8 @@ body { margin: 0; overflow: hidden; }
   padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
 }
 .nm button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* The team app's button colour (index.css, very specific) would otherwise show as navy; this default beats it, and the rules below that set their own colour use the same :not(#nm-x) to keep theirs */
+.nm button:not(#nm-x) { color: var(--nm-ink); }
 .nm button:disabled { cursor: default; opacity: 0.35; }
 .nm :focus-visible { outline: 2px solid var(--nm-green); outline-offset: 2px; }
 
@@ -42,6 +44,8 @@ body { margin: 0; overflow: hidden; }
 .nm-brand span { color: var(--nm-green); }
 .nm-search { flex: 1; min-width: 0; max-width: 360px; margin-left: auto; height: var(--nm-tap); padding: 0 10px; border-radius: 6px; border: 1px solid var(--nm-rule); background: var(--nm-paper); color: var(--nm-ink); font: inherit; font-size: 16px; }
 .nm-search::placeholder { color: var(--nm-muted); }
+/* The team app's global input rules (index.css) are more specific, so the search box's colours need !important, as the prayer form's do */
+.nm .nm-search { background: var(--nm-paper) !important; color: var(--nm-ink) !important; border-color: var(--nm-rule) !important; }
 .nm-icon { width: var(--nm-tap); height: var(--nm-tap); border-radius: 6px; flex: none; font-size: 1rem; }
 .nm-icon:hover, .nm-icon[aria-pressed="true"] { background: var(--nm-green-soft) !important; }
 /* English / Tiếng Việt switch for the app words (lib/i18n.ts) */
@@ -284,9 +288,9 @@ body { margin: 0; overflow: hidden; }
 
 /* ----- The song list's tabs: Songs | Today | Prayer ----- */
 .nm-stabs { display: flex; gap: 4px; margin: 8px 10px 2px; padding: 4px; border-radius: 12px; background: var(--nm-paper); border: 1px solid var(--nm-rule); flex: none; position: sticky; top: 0; z-index: 2; }
-.nm .nm-stabs button { flex: 1; min-height: 40px; border-radius: 9px; font-weight: 500; color: var(--nm-muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.nm .nm-stabs button[aria-selected="true"] { background: var(--nm-green-soft); color: var(--nm-green); font-weight: 700; }
-.nm .nm-stabs button:not([aria-selected="true"]):hover { color: var(--nm-ink); }
+.nm .nm-stabs button:not(#nm-x) { flex: 1; min-height: 40px; border-radius: 9px; font-weight: 500; color: var(--nm-muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.nm .nm-stabs button:not(#nm-x)[aria-selected="true"] { background: var(--nm-green-soft); color: var(--nm-green); font-weight: 700; }
+.nm .nm-stabs button:not(#nm-x):not([aria-selected="true"]):hover { color: var(--nm-ink); }
 .nm-stab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--nm-green); }
 .nm-stp { display: flex; flex-direction: column; flex: 1 0 auto; }
 .nm-today-tab { padding-bottom: 4px; }

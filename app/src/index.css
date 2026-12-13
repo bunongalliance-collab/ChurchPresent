@@ -4939,3 +4939,37 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch:not(.sc-card):not(.sc-p
     html body .fc-sheet { transition: none; }
   }
 }
+
+/* ---- Overflow fixes (desktop and tablet). Grid and flex children must be allowed to shrink, or the toolbar,
+   the editor and the slide text push their column past its track. Long words wrap instead of running off. ---- */
+@media (min-width: 721px) {
+  html body .ct-app .sc.rl .lv2-grid:has(> .sc-col) { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr) minmax(0, 1fr); }
+  html body .ct-app .sc.rl .sc-col { min-width: 0; max-width: 100%; }
+  html body .ct-app .sc.rl .sc-col .fr-row { max-width: 100%; min-width: 0; }
+  html body .ct-app .sc.rl .sc-col .fr-group { flex-wrap: wrap; min-width: 0; }
+}
+/* Long unbroken words wrap inside the editor and every slide preview */
+html body .ct-app .sc.rl [contenteditable="true"], html body .ct-app .sc.rl .sc-text, html body .ct-app .sc.rl .sc-para, html body .ct-app .sc.rl .sc-row-line,
+html body .ct-app .lv2-lyrics-field textarea, html body .ct-app .lv2-stage-text, html body .ct-app .lv2-thumb-text, html body .ct-app .rv2-stage-text {
+  overflow-wrap: anywhere; word-break: normal;
+}
+/* Text wraps instead of being cut off: the empty slideshow note and the passage name on Scripture */
+html body .ct-app .lv2-show-empty, html body .ct-app .lv2-show.lv2-show-inline .lv2-show-empty { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+html body .ct-app .sc-pick-text strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+
+/* Lyric background photo (components/PhotoBackground.tsx): a small control in the Theme group */
+.photo-bg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; flex: 1 1 100%; }
+/* Only where the photo control sits (Lyric): the theme group wraps, so the control gets its own line */
+.fr-themes:has(.photo-bg) { flex-wrap: wrap; row-gap: 6px; }
+.photo-bg-btn { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font-size: 0.85rem; }
+.photo-bg-btn:hover:not(:disabled) { border-color: var(--accent); }
+.photo-bg-btn:disabled { opacity: 0.6; cursor: default; }
+.photo-bg-strength { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
+.photo-bg-strength span { white-space: nowrap; }
+.photo-bg-strength input { width: 140px; accent-color: var(--accent); }
+.photo-bg-note { flex: 1 1 100%; margin: 0; font-size: 0.82rem; color: var(--muted); }
+/* Calm built-in backgrounds (public/backgrounds): six small previews; the pressed one has the accent ring */
+.photo-bg-builtin { display: flex; flex-wrap: wrap; gap: 6px; }
+html body .photo-bg .photo-bg-thumb { width: 44px !important; height: 30px !important; min-width: 0 !important; padding: 0 !important; border: 1px solid var(--line) !important; border-radius: 6px !important; background-color: var(--sunken) !important; background-size: cover !important; background-position: center !important; box-shadow: none !important; }
+html body .photo-bg .photo-bg-thumb:hover { border-color: var(--accent) !important; }
+html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
