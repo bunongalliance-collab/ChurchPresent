@@ -224,14 +224,14 @@ export default function ReadingsV2() {
 
   const selected = readings.find((r) => r.id === selectedId) ?? null;
   const owned = !supabase || !selected || canEdit(selected);
-  // Saving always makes a copy: the saved reading is never changed by Save (no update prompt)
-  const pendingUpdate = null as Reading | null;
+  // An edited saved reading: offer to approve the update or not
+  const pendingUpdate = selected && owned && (selected.content !== content || selected.title !== title.trim() || (selected.categoryId ?? "") !== categoryId || selected.number !== number.trim() || selected.subtitle !== subtitle.trim()) ? selected : null;
 
-  // ----- Save (always a new copy; the original stays as it is) -----
-  async function save(): Promise<Reading | null> {
+  // ----- Save: updates your own reading in place; someone else's, or copy=true, makes a new copy -----
+  async function save(copy = false): Promise<Reading | null> {
     if (!content.trim()) { say("Type or paste the reading before saving.", true); return null; }
     if (supabase && !user) { say("Sign in to save readings.", true); return null; }
-    const existing = null as Reading | null;
+    const existing = copy ? null : selected && owned ? selected : null;
     const row = { title: title.trim(), number: number.trim(), subtitle: subtitle.trim(), category_id: categoryId || null, content, look };
     if (supabase && user) {
       const id = existing ? existing.id : newId();
@@ -262,6 +262,9 @@ export default function ReadingsV2() {
     return item;
   }
 
+  async function onSaveCopy() {
+    if (await save(true)) say(supabase ? "Copy saved. The original stays as it is." : "Copy saved in this browser. The original stays as it is.");
+  }
   async function onSave() {
     if (await save()) say(supabase ? "Reading saved." : "Reading saved in this browser.");
   }
@@ -485,6 +488,7 @@ export default function ReadingsV2() {
         <section className="lv2-card lv2-editor" aria-label="Reading editor">
           <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
             <button className="primary small step-save" onClick={onSave}>Save Reading</button>
+            <button className="secondary small" onClick={onSaveCopy} title="Saves a new reading and leaves this one as it is">Save as copy</button>
           </div>
           <div className="lv2-title-row">
             <input className="lv2-title" aria-label="Reading title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Reading title" />

@@ -349,11 +349,13 @@ export default function LyricsV2() {
     say(`${field === "category" ? "Category" : "Language"} saved.`);
   }
 
-  async function saveCurrent(): Promise<SavedSong | null> {
+  // copy = true makes a new song and leaves the open one as it is
+  async function saveCurrent(copy = false): Promise<SavedSong | null> {
     if (!lyrics.trim()) return null;
     if (supabase && !user) { say("Sign in to save songs. Everyone can view them without signing in.", true); return null; }
-    // Saving always makes a copy: the saved song is never changed by Save; the original stays as it is
-    const existing = null as SavedSong | null;
+    let existing: SavedSong | null = copy ? null : songs.find((s) => s.id === selectedId) ?? null;
+    // A song someone else saved can't be changed: saving makes your own copy
+    if (supabase && existing && !canEdit(existing)) existing = null;
     const look = currentLook();
     const row = { title: songTitle.trim(), song_number: songNumber.trim(), lyrics, look, category: songCategory, language: songLanguage };
     if (supabase && user) {
@@ -405,10 +407,14 @@ export default function LyricsV2() {
   const openSong = songs.find((x) => x.id === selectedId);
   const copyable = !!supabase && !!user && !!openSong && !canEdit(openSong) && !!saveChurchId();
   async function copyToMyChurch() {
-    const copy = await saveCurrent();
+    const copy = await saveCurrent(true);
     if (copy) say(`Copied to ${church.current?.name ?? "your church"}. Your team can edit this copy; the original stays as it is.`);
   }
 
+  async function onSaveCopy() {
+    if (await saveCurrent(true)) say(supabase ? "Copy saved. The original stays as it is." : "Copy saved in this browser. The original stays as it is.");
+    else if (!lyrics.trim()) say("Paste lyrics before saving.", true);
+  }
   async function onSave() {
     if (await saveCurrent()) say(supabase ? "Song saved." : "Song saved in this browser.");
     else if (!lyrics.trim()) say("Paste lyrics before saving.", true);
@@ -715,6 +721,7 @@ export default function LyricsV2() {
             <section className="lv2-card lv2-editor" aria-label="Song editor">
               <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
                 <button className="primary small step-save" onClick={onSave}>Save Song</button>
+                <button className="secondary small" onClick={onSaveCopy} title="Saves a new song and leaves this one as it is">Save as copy</button>
               </div>
               <p className="lv2-note">
                 If the lyric is incorrect, you can make changes and then save the song.
