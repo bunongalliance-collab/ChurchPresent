@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { getRemoteCode, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
+import { getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
 
 // A slide as saved by the lyrics page (and later the scripture and builder pages).
 // rows: plain lines. segs: optional formatted segments per line (scripture decks).
@@ -209,8 +209,22 @@ export default function Projector() {
   const [connected, setConnected] = useState(true);
   const lastSeen = useRef(0);
   const chRef = useRef<BroadcastChannel | null>(null);
-  const latest = useRef({ index, blackout, waiting, logo, clear });
-  latest.current = { index, blackout, waiting, logo, clear };
+  const latest = useRef({ index, blackout, waiting, logo, clear, locked: false });
+  // Phone remote lock: while on, the screen ignores phone taps (the presenter's own keys still work). Not kept after
+  // the screen window closes, so a new service starts unlocked.
+  const [locked, setLocked] = useState(false);
+  const lockedRef = useRef(false);
+  lockedRef.current = locked;
+  latest.current = { index, blackout, waiting, logo, clear, locked };
+  // The newest phone tap acted on, and the phones heard lately (by their id) for the count in the presenter view
+  const lastCmdId = useRef(0);
+  const phoneSeen = useRef(new Map<string, number>());
+  const [phones, setPhones] = useState(0);
+  const phoneCountNow = () => {
+    const cut = Date.now() - 60000;
+    for (const [k, t] of phoneSeen.current) if (t < cut) phoneSeen.current.delete(k);
+    return phoneSeen.current.size;
+  };
   // Who sent a state message, whether that window can be seen, and when its slide last changed. Old projector tabs
   // left open in the background also answer, so listeners such as the Recorder use this to follow the right window.
   const sender = useRef({ sid: Math.random().toString(36).slice(2), changedAt: Date.now() });
@@ -264,12 +278,14 @@ export default function Projector() {
           return;
         }
         if (!presenter && m?.type === "cmd") act(m.cmd, m.index);
-        if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, ...meta() });
+        if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), ...meta() });
+        if (!presenter && m?.type === "lock") setLocked(!!m.on);
         if (presenter && m?.type === "state") {
           lastSeen.current = Date.now();
           setConnected(true);
           setIndex(m.index); setBlackout(!!m.blackout); setWaiting(!!m.waiting); setLogo(!!m.logo); setClear(!!m.clear);
           setPhoneAt(m.phoneAt ?? 0);
+          setLocked(!!m.locked); setPhones(m.phones ?? 0);
         }
       };
       if (presenter) {
@@ -337,18 +353,24 @@ export default function Projector() {
   useEffect(() => {
     if (presenter) return;
     sender.current.changedAt = Date.now();
-    chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, phoneAt, ...meta() });
-  }, [index, blackout, waiting, logo, clear, phoneAt, presenter]);
+    chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, locked, phones, phoneAt, ...meta() });
+  }, [index, blackout, waiting, logo, clear, locked, phones, phoneAt, presenter]);
   // Coming to the front or going to the background is reported straight away
   useEffect(() => {
     if (presenter) return;
-    const onVis = () => chRef.current?.postMessage({ type: "state", ...latest.current, phoneAt, ...meta() });
+    const onVis = () => chRef.current?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), phoneAt, ...meta() });
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [presenter, phoneAt]);
+  // The phone count: phones heard in the last minute (each phone says hello about every 3 seconds)
   useEffect(() => {
-    if (!presenter && deck && remoteRef.current) void remoteRef.current.send({ type: "broadcast", event: "state", payload: stateFor(deck, { index, blackout, waiting, logo, clear }) });
-  }, [index, blackout, waiting, logo, clear, presenter, deck]);
+    if (presenter) return;
+    const t = window.setInterval(() => setPhones(phoneCountNow()), 2000);
+    return () => window.clearInterval(t);
+  }, [presenter]);
+  useEffect(() => {
+    if (!presenter && deck && remoteRef.current) void remoteRef.current.send({ type: "broadcast", event: "state", payload: stateFor(deck, { index, blackout, waiting, logo, clear, locked }) });
+  }, [index, blackout, waiting, logo, clear, locked, presenter, deck]);
 
   // A new pairing code made in the presenter window reaches this window through storage
   useEffect(() => {
@@ -366,12 +388,27 @@ export default function Projector() {
     const sendState = () => void rc.send({ type: "broadcast", event: "state", payload: stateFor(deck, latest.current) });
     rc.on("broadcast", { event: "cmd" }, ({ payload }) => {
       setPhoneAt(Date.now());
-      const p = payload as { cmd?: string; index?: number };
-      if (typeof p.cmd === "string") actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
+      const p = payload as { id?: number; cmd?: string; index?: number; phone?: string };
+      if (p.phone) phoneSeen.current.set(p.phone, Date.now());
+      const id = typeof p.id === "number" ? p.id : 0;
+      // Every tap is answered, even a repeat, so the phone knows it arrived. A locked screen answers "locked" and does nothing.
+      if (lockedRef.current) {
+        void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: true } });
+        return;
+      }
+      if (typeof p.cmd === "string" && (!id || isNewerCommand(id, lastCmdId.current))) {
+        if (id) lastCmdId.current = id;
+        actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
+      }
+      void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: false } });
     });
     // A Recorder or the OBS lower third ("follower") also says hello: answer it, but it is not a phone
     rc.on("broadcast", { event: "hello" }, ({ payload }) => {
-      if ((payload as { role?: string } | undefined)?.role !== "follower") setPhoneAt(Date.now());
+      const p = payload as { role?: string; phone?: string } | undefined;
+      if (p?.role !== "follower") {
+        setPhoneAt(Date.now());
+        if (p?.phone) phoneSeen.current.set(p.phone, Date.now());
+      }
       sendState();
     });
     rc.subscribe((status) => { if (status === "SUBSCRIBED") sendState(); });
@@ -409,7 +446,9 @@ export default function Projector() {
   };
 
   if (presenter) {
-    return <Presenter deck={deck} state={{ index, blackout, waiting, logo, clear }} connected={connected} send={send} phoneAt={phoneAt} />;
+    // The lock switch and the phone count: the screen window holds them and tells this window
+    const sendLock = (on: boolean) => chRef.current?.postMessage({ type: "lock", on });
+    return <Presenter deck={deck} state={{ index, blackout, waiting, logo, clear }} connected={connected} send={send} phoneAt={phoneAt} locked={locked} phones={phones} onLock={sendLock} />;
   }
 
   if (blackout) {

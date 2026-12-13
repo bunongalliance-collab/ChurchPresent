@@ -48,11 +48,53 @@ export function qrSvg(text: string): string {
 }
 
 // What the screen window tells the phone: where it is, and the words on the current and next slide
+// A labelled section of the item on screen (V1, C …): the phone jumps to its first slide
+export interface RemoteSection { label: string; first: number }
+
 export interface RemoteState {
   index: number; total: number;
   blackout: boolean; waiting: boolean; logo: boolean; clear: boolean;
+  locked: boolean;
   now: string; next: string;
   items: DeckItem[];
+  sections: RemoteSection[];
+}
+
+// How fresh the screen's last state is: live (green), slow (amber) or gone (red)
+export type Freshness = "live" | "slow" | "gone";
+export function freshness(now: number, seenAt: number): Freshness {
+  const age = now - seenAt;
+  if (age < 10000) return "live";
+  if (age < 30000) return "slow";
+  return "gone";
+}
+
+// Each tap carries a number taken from the phone's clock. The screen acts only on a number newer than the last
+// one it acted on, so a late copy never undoes a newer tap. A resent tap has the same number, so it is not repeated.
+export const isNewerCommand = (id: number, last: number) => id > last;
+
+// A tap waits for the screen's reply. After 1 second with no reply it is sent once more; after 3 seconds it fails.
+export const TAP_RESEND_MS = 1000;
+export const TAP_FAIL_MS = 3000;
+export interface PendingTap { id: number; key: string; sentAt: number; resent: boolean }
+export function tapDue(t: PendingTap, now: number): "wait" | "resend" | "fail" {
+  const age = now - t.sentAt;
+  if (age >= TAP_FAIL_MS) return "fail";
+  if (!t.resent && age >= TAP_RESEND_MS) return "resend";
+  return "wait";
+}
+
+// The phone's identity for counting phones (kept for the browser session, so a refresh is still one phone)
+export function phoneId(): string {
+  try {
+    const have = sessionStorage.getItem("remotePhoneId");
+    if (have) return have;
+    const id = Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem("remotePhoneId", id);
+    return id;
+  } catch {
+    return Math.random().toString(36).slice(2, 10);
+  }
 }
 
 // The words on one slide as plain text (formatting and verse-number marks removed)
@@ -63,7 +105,20 @@ export function slideText(deck: ProjDeck, i: number): string {
   return rows.join(" ").replace(/[\u0001-\u0003]/g, "").replace(/\s+/g, " ").trim();
 }
 
-export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; waiting: boolean; logo: boolean; clear: boolean }): RemoteState {
+// The labelled sections of the item that holds slide `index`, in order, one entry per label (a repeated
+// chorus jumps to its first slide). Slides with no label (titles, readings) give no sections.
+export function sectionsFor(deck: ProjDeck, index: number, items: DeckItem[]): RemoteSection[] {
+  const item = items.find((it) => index >= it.first && index < it.first + it.count);
+  if (!item) return [];
+  const found = new Map<string, number>();
+  for (let i = item.first; i < item.first + item.count; i++) {
+    const label = deck.slides[i]?.label?.trim();
+    if (label && !found.has(label)) found.set(label, i);
+  }
+  return [...found].map(([label, first]) => ({ label, first }));
+}
+
+export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; waiting: boolean; logo: boolean; clear: boolean; locked?: boolean }): RemoteState {
   const items = deck.outline?.length ? deck.outline : [{ title: "Slides", first: 0, count: deck.slides.length }];
-  return { ...s, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items };
+  return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items) };
 }

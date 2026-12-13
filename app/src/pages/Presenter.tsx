@@ -24,8 +24,9 @@ function elapsed(ms: number) {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
-export default function Presenter({ deck, state, connected, send, phoneAt = 0 }: {
+export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {} }: {
   deck: ProjDeck; state: PresenterState; connected: boolean; send: (cmd: string, arg?: number) => void; phoneAt?: number;
+  locked?: boolean; phones?: number; onLock?: (on: boolean) => void;
 }) {
   const { index, blackout, waiting, logo, clear } = state;
   const total = deck.slides.length;
@@ -104,9 +105,14 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0 }:
             <p className="prv-phone-code">Pairing code <strong>{code.replace(/(.{4})/, "$1 ")}</strong></p>
             {!supabase && <p className="prv-warn">The phone remote needs the database settings, which this copy of the app does not have.</p>}
             <p className={`prv-phone-status${phoneOn ? " on" : ""}`}>{phoneOn ? "A phone is connected." : connected ? "Waiting for a phone…" : "Open the screen window first: the phone talks to it."}</p>
+            <p className="prv-phone-count">{phones === 0 ? "No phones heard in the last minute." : `${phones} phone${phones === 1 ? "" : "s"} heard in the last minute.`}</p>
             <div className="prv-phone-actions">
-              <button type="button" className="secondary small" onClick={() => { void navigator.clipboard?.writeText(link); }}>Copy link</button>
-              <button type="button" className="secondary small" onClick={() => setCode(newRemoteCode())} title="Phones paired with the old code stop working">New code</button>
+              <button type="button" className={`secondary small prv-lock${locked ? " on" : ""}`} aria-pressed={locked} onClick={() => onLock(!locked)} disabled={!connected}>{locked ? "Unlock phone remote" : "Lock phone remote"}</button>
+              <button type="button" className="secondary small" onClick={() => void navigator.clipboard?.writeText(link)}>Copy link</button>
+              <button type="button" className="secondary small" onClick={() => {
+                if (phones > 0 && !window.confirm(`${phones} phone${phones === 1 ? "" : "s"} paired with this code will stop working. Make a new code?`)) return;
+                setCode(newRemoteCode());
+              }} title="Phones paired with the old code stop working">New code</button>
               <button type="button" className="secondary small" onClick={() => setShowPhone(false)}>Close</button>
             </div>
           </div>

@@ -8,6 +8,8 @@
   --line: #E2E8F0; --line-strong: #CBD5E1; --ctrl: #CBD5E1; --text-rgb: 15 23 42;
   --accent: #4F46E5; --accent-hover: #4338CA; --accent-rgb: 79 70 229; --on-accent: #FFFFFF; --accent-soft: rgba(79, 70, 229, 0.10); --on-soft: #3730A3;
   --info: #245F86; --danger: #B42318; --danger-rgb: 180 35 24; --hint: #7A4E00; --focus: #4F46E5;
+  /* Confirmed / live (green): status dots and the phone remote's confirmed tap */
+  --ok: #15803D;
   /* QR codes stay dark-on-light in both themes so they scan */
   --qr-bg: #FFFFFF;
   /* Behind a rendered slide preview (letterbox) */
@@ -32,6 +34,7 @@
   --line: #23283D; --line-strong: #2E354F; --ctrl: #2E354F; --text-rgb: 248 250 252;
   --accent: #5B5CE6; --accent-hover: #4F46E5; --accent-rgb: 91 92 230; --on-accent: #FFFFFF; --accent-soft: rgba(99, 102, 241, 0.14); --on-soft: #C7D2FE;
   --info: #8FB3D1; --danger: #E8836F; --danger-rgb: 232 131 111; --hint: #E8BF5A; --focus: #5B5CE6;
+  --ok: #2FA35A;
   --gold: #E8BF5A;
   --recent-song: #7DB4EA; --recent-reading: #C3A6F0; --recent-scripture: #F5A640; color-scheme: dark;
   --private: #F59E5B; --private-soft: #3A2516; --on-private: #FBD3B0; --on-private-solid: #2A1406;
@@ -2499,6 +2502,29 @@ html body .rm .rm-list-toggle { width: 100%; min-height: 48px !important; backgr
 html body .rm .rm-item { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px !important; padding: 8px 12px !important; text-align: left; background: transparent; color: var(--text) !important; border: 0; }
 html body .rm .rm-item.current { background: var(--accent); color: var(--on-accent) !important; }
 .rm-item small { opacity: 0.75; white-space: nowrap; }
+/* Section buttons (V1, C …) for the song on screen: wrap onto new lines, never scroll sideways */
+.rm-sections { display: flex; flex-wrap: wrap; gap: 8px; }
+html body .rm .rm-sec { min-height: 48px !important; min-width: 64px; padding: 6px 14px !important; font-size: 1rem !important; font-weight: 600; background: var(--panel); color: var(--text) !important; border: 1px solid rgb(var(--text-rgb) / 0.2); }
+html body .rm .rm-sec.current { background: var(--accent); color: var(--on-accent) !important; border-color: var(--accent); }
+/* Phone remote status: colour and shape, not words. Live = green, slow = amber, gone = red. */
+html body .rm .rm-dot.live { background: var(--ok); }
+html body .rm .rm-dot.slow { background: var(--hint); }
+html body .rm .rm-dot.gone { background: var(--danger); }
+.rm-bar { height: 22px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex: none; }
+.rm-bar.danger { background: var(--danger); }
+.rm-stale { color: var(--muted) !important; }
+.rm-controls.off { opacity: 0.45; }
+/* Tap signals: amber dot while sending, green when the screen confirms, red outline and dot when lost */
+html body .rm .rm-tap-sending { border: 2px solid var(--hint) !important; position: relative; }
+html body .rm .rm-tap-sending::after { content: ""; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--hint); animation: rm-pulse 1s ease-in-out infinite; }
+html body .rm .rm-tap-ok { background: var(--ok) !important; color: #FFFFFF !important; border-color: var(--ok) !important; }
+html body .rm .rm-tap-fail { border: 2px solid var(--danger) !important; color: var(--danger) !important; position: relative; }
+html body .rm .rm-tap-fail::after { content: ""; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+@keyframes rm-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
+@media (prefers-reduced-motion: reduce) { html body .rm .rm-tap-sending::after { animation: none; } }
+/* Presenter panel: the lock switch and the phone count */
+.prv-lock.on { background: var(--danger); color: #FFFFFF; border-color: var(--danger); }
+.prv-phone-count { margin: 0; color: var(--muted); font-size: 0.9rem; }
 /* Phone remote, phone friendly: the page fills the screen, the words sit at the top, the order list scrolls
    in the middle, and the controls stay at the bottom where a thumb reaches them. Next is the biggest target. */
 .rm { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; font-size: 17px; gap: 12px; }
