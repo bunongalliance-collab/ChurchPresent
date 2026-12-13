@@ -2,6 +2,9 @@
 
 App: React + TypeScript + Vite in `app/`, Supabase backend, deployed to Vercel from the `main` branch of this repo.
 
+## Replies
+- Keep replies brief. Answer the question first, then only what the user needs to act on. Use short lists, not long recaps, and do not repeat earlier status.
+
 ## Git
 - Commit only when the user asks. Push only when the user asks.
 - Never commit `readings-*.txt` (the user's own files) or `supabase-config.js` (private).
