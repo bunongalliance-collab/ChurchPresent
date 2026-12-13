@@ -4,6 +4,7 @@ import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../
 import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
+import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { useChurch } from "../lib/church";
 import { captionAt, LowerThird } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
@@ -75,6 +76,17 @@ export default function Recorder() {
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
   useEffect(() => () => liveRef.current?.stop(), []);
+  const [liveNow, setLiveNow] = useState(Date.now());
+  useEffect(() => {
+    if (liveState.kind !== "live") return;
+    setLiveNow(Date.now());
+    const t = window.setInterval(() => setLiveNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [liveState.kind]);
+
+  // Sermon title: names the recording on this computer; not sent to Facebook
+  const [title, setTitleState] = useState(readTitle);
+  const setTitle = (v: string) => { const t = v.slice(0, TITLE_MAX); setTitleState(t); writeTitle(t); };
 
   // Going live and the stream key are for signed-in church admins only; the relay checks the same sign-in
   const { session, current } = useChurch();
@@ -231,7 +243,7 @@ export default function Recorder() {
     if (!canvas) return;
     setRecError(""); setSaved("");
     const fmt = pickFormat();
-    const sink = await openSink(fileName(fmt.ext), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
+    const sink = await openSink(titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
     if (!sink) return;
     const stream = canvas.captureStream(fps);
     audioStream.current?.getAudioTracks().forEach((t) => stream.addTrack(t));
@@ -301,6 +313,11 @@ export default function Recorder() {
             <h1 className="sr-only">Recorder</h1>
           </div>
           <div className="rc-actions">
+            {liveState.kind === "live" && (
+              <span className="rc-live rc-live-badge" role="timer" aria-label="Time live">
+                <span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}
+              </span>
+            )}
             {liveState.kind === "live" || liveState.kind === "connecting" ? (
               <button type="button" className="secondary rc-live-stop" onClick={endLive}>
                 {liveState.kind === "live" ? "Stop live" : "Connecting…"}
@@ -330,7 +347,15 @@ export default function Recorder() {
         {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
         {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
         {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
+        {liveConfirm && <p className="rc-msg" role="status">Going live{relay?.page ? ` on ${relay.page}` : " on Facebook"}. Check the picture below, then confirm.</p>}
         {saved && <p className="rc-msg" role="status">{saved}</p>}
+
+        <div className="rc-title">
+          <label htmlFor="rc-title">Sermon title</label>
+          <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} className="rc-code"
+            placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} />
+          <p className="rc-note">Names the recording on this computer. It is not sent to Facebook.</p>
+        </div>
 
         <div className="rc-grid">
           <section className="rc-stage" aria-label="Recording preview">

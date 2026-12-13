@@ -2693,6 +2693,10 @@ html body .lv2-show .lv2-show-items li[class^="show-"] { color: var(--text); pad
 .rc-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .rc-live { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--danger); }
 .rc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: rc-blink 1s steps(2, start) infinite; }
+.rc-live-badge { padding: 4px 10px; border: 1px solid var(--danger); border-radius: 999px; }
+.rc-title { display: grid; gap: 6px; margin: 0 0 16px; max-width: 560px; }
+.rc-title label { font-weight: 600; }
+.rc-title .rc-code { text-transform: none; letter-spacing: normal; font-size: 1rem; }
 @keyframes rc-blink { to { visibility: hidden; } }
 button.primary.rc-stop { background: var(--danger); border-color: var(--danger); }
 .rc-msg { background: var(--accent-soft); color: var(--on-soft); padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }

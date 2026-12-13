@@ -21,6 +21,8 @@ const KEYS = [
   "lyricsDeck", "projectorIndex", "userNotes", "builtInNotesAdded", "church.current",
   // The Pastor page's saved lists (prayer requests, Sunday, work, plans), kept per account and church
   "pastorCache",
+  // The Recorder's sermon title (names the recording)
+  "recorderTitle",
 ];
 
 type Saved = { local: Record<string, string>; session: Record<string, string> };
