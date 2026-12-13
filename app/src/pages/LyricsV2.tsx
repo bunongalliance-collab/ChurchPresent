@@ -352,9 +352,8 @@ export default function LyricsV2() {
   async function saveCurrent(): Promise<SavedSong | null> {
     if (!lyrics.trim()) return null;
     if (supabase && !user) { say("Sign in to save songs. Everyone can view them without signing in.", true); return null; }
-    let existing = songs.find((s) => s.id === selectedId) ?? null;
-    // A song someone else saved can't be changed: saving makes your own copy
-    if (supabase && existing && !canEdit(existing)) existing = null;
+    // Saving always makes a copy: the saved song is never changed by Save; the original stays as it is
+    const existing = null as SavedSong | null;
     const look = currentLook();
     const row = { title: songTitle.trim(), song_number: songNumber.trim(), lyrics, look, category: songCategory, language: songLanguage };
     if (supabase && user) {

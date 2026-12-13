@@ -224,14 +224,14 @@ export default function ReadingsV2() {
 
   const selected = readings.find((r) => r.id === selectedId) ?? null;
   const owned = !supabase || !selected || canEdit(selected);
-  // An edited saved reading: offer to approve the update or not
-  const pendingUpdate = selected && owned && (selected.content !== content || selected.title !== title.trim() || (selected.categoryId ?? "") !== categoryId || selected.number !== number.trim() || selected.subtitle !== subtitle.trim()) ? selected : null;
+  // Saving always makes a copy: the saved reading is never changed by Save (no update prompt)
+  const pendingUpdate = null as Reading | null;
 
-  // ----- Save (own readings update in place; someone else's is saved as a copy) -----
+  // ----- Save (always a new copy; the original stays as it is) -----
   async function save(): Promise<Reading | null> {
     if (!content.trim()) { say("Type or paste the reading before saving.", true); return null; }
     if (supabase && !user) { say("Sign in to save readings.", true); return null; }
-    const existing = selected && owned ? selected : null;
+    const existing = null as Reading | null;
     const row = { title: title.trim(), number: number.trim(), subtitle: subtitle.trim(), category_id: categoryId || null, content, look };
     if (supabase && user) {
       const id = existing ? existing.id : newId();
