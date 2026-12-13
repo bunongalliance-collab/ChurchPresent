@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { contrastText } from "../lib/richtext";
 import type { ListKind } from "../lib/lists";
 import { trackKeyboard } from "../lib/keyboard";
+import PhotoBackground from "./PhotoBackground";
+import { DEFAULT_SCRIM } from "../lib/background";
 
 // The phone format card (approved sample): one slim bar at the bottom of the editor, and one sheet
 // for everything else. Shown on phones only; the desktop format panel stays as it is.
@@ -18,6 +20,10 @@ export type FormatCardProps = {
   quickThemes?: FormatTheme[];           // the four swatches on the desktop row (defaults to the first four of themes)
   theme: { bg: string; fg: string };   // the current background and text colour
   onTheme: (t: FormatTheme) => void;
+  photo?: string | null;               // Lyric: the background photo (none by default)
+  scrim?: number;                      // its dark layer, 0 to 0.7
+  onPhoto?: (url: string | null) => void; // shows the photo control when given
+  onScrim?: (s: number) => void;
   textColours?: string[];              // shows the Text tab when given
   text?: string | null;                // the text colour at the selection, if any
   onText?: (hex: string) => void;
@@ -251,7 +257,12 @@ export default function FormatCard(p: FormatCardProps) {
         )}
 
         {tab === "theme" && p.barThemeSize && (
-          <div className="fc-pane" role="tabpanel" id="fc-p-theme">{themeChips}</div>
+          <div className="fc-pane" role="tabpanel" id="fc-p-theme">
+            {themeChips}
+            {p.onPhoto && p.onScrim && (
+              <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} />
+            )}
+          </div>
         )}
 
         {(tab === "more" || tab === "size") && (
@@ -289,6 +300,9 @@ export default function FormatCard(p: FormatCardProps) {
               <>
                 <div className="fc-label">Theme</div>
                 {themeChips}
+                {p.onPhoto && p.onScrim && !p.barThemeSize && (
+                  <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} />
+                )}
               </>
             )}
             {/* With the keyboard up, B / I / U and the lists move here from the rail (CSS shows this only then) */}

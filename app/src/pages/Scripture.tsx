@@ -14,7 +14,9 @@ import { StepPill, useCarousel } from "../components/StepPill";
 import VisSwitch from "../components/VisSwitch";
 import { buildDeck, COLOR_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, USABLE_H } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
-import { breakRow } from "../lib/pptx";
+import { applyPhotoBackground, breakRow, preparePhoto } from "../lib/pptx";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import PhotoBackground from "../components/PhotoBackground";
 import { groupParagraphs, paragraphEnds, carryFormatting, carryFormattingSlides, carryLines, setColors, markVerses, setVerseMode, VERSE_SPLIT, contrastText, HIGHLIGHT_OPTIONS, parseRich, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import { fmtAt, markerToVisible, NO_FMT, tokenLenAt, visibleToMarker } from "../lib/richeditor";
 import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible";
@@ -123,6 +125,8 @@ interface Look {
   labelColor: string;  // slide titles and labels
   customSize: number;  // font size in pt; 0 = automatic
   align: "left" | "center" | "right" | "justify"; // text alignment on every slide
+  photo?: string | null; // a background photo for every slide (replaces the slide colour); none by default
+  scrim?: number;        // its dark layer, 0 to 0.7
 }
 interface StudyData extends Look { slides: StudySlide[] }
 interface SavedStudy { id: string; title: string; reference: string; data: StudyData; owner?: string; church?: string; private?: boolean }   // private: Only me (supabase/plans-only-me.sql)
@@ -180,9 +184,16 @@ async function fetchVerse(bible: string, code: string, ch: number, v: number): P
 
 // Rows for the projector and the .pptx, using the shared engine for passage and custom text
 // A slide's own format: text formatting, plus its font size (pt) and background colour
-type SlideFormat = SlideFmt & { size?: number; bg?: string; numColor?: string };
-export interface OutSlide { label: string; ref?: string; rows: string[]; wrap?: boolean; verse: boolean; align?: "left" | "center" | "right" | "justify"; fmt?: SlideFormat; bg?: string; fg?: string; font?: string; size?: number; numColor?: string; segs?: RichSeg[][] }
+// photo: this slide's own background photo; "" means no photo on this slide (even if the page has one); unset means the page's photo
+type SlideFormat = SlideFmt & { size?: number; bg?: string; numColor?: string; photo?: string; scrim?: number };
+export interface OutSlide { label: string; ref?: string; rows: string[]; wrap?: boolean; verse: boolean; align?: "left" | "center" | "right" | "justify"; fmt?: SlideFormat; bg?: string; fg?: string; font?: string; size?: number; numColor?: string; segs?: RichSeg[][]; photo?: string; scrim?: number }
 
+
+// The photo a slide shows: its own (see SlideFormat.photo), else the page's photo. Undefined means none.
+function slidePhoto(f: SlideFormat | undefined, look: Look): string | undefined {
+  if (f?.photo !== undefined) return f.photo || undefined;
+  return look.photo || undefined;
+}
 
 export function buildOutput(slideList: StudySlide[], look: Look): { size: number; slides: OutSlide[]; warnings: string[] } {
   // List items show as "• " or "1. " on the slides
@@ -225,7 +236,7 @@ export function buildOutput(slideList: StudySlide[], look: Look): { size: number
       }
     }
   }
-  return { size, slides: pieces.map((p) => ({ ...p, label: look.showLabels ? p.label : "", align: look.align })), warnings };
+  return { size, slides: pieces.map((p) => ({ ...p, label: look.showLabels ? p.label : "", align: look.align, photo: slidePhoto(p.fmt, look), scrim: p.fmt?.scrim ?? look.scrim })), warnings };
 }
 
 // Flex alignment for a column of rows, matching the text alignment
@@ -833,11 +844,13 @@ export default function Scripture() {
     if (!output.slides.length) { say("Add some text to a slide first.", true); return; }
     const deck: ProjDeck = {
       font: look.font, size: output.size, bg: look.bg, fg: look.fg, showLabels: look.showLabels,
+      // Photos are set per slide (each slide already carries the page photo when it has none of its own)
+      scrim: look.scrim ?? DEFAULT_SCRIM,
       numColor: look.numColor, labelColor: look.labelColor,
       slides: output.slides.map((s) => ({
         align: look.align,
         ref: s.ref, pad: s.ref ? SLIDE_PAD : undefined,
-        label: s.label, rows: s.rows, verse: s.verse, fmt: s.fmt, bg: s.bg, fg: s.fg, numColor: s.numColor ?? look.numColor, size: s.size ?? output.size,
+        label: s.label, rows: s.rows, verse: s.verse, fmt: s.fmt, bg: s.photo ? undefined : s.bg, photo: s.photo, scrim: s.scrim, fg: s.fg, numColor: s.numColor ?? look.numColor, size: s.size ?? output.size,
         segs: (s.segs ?? s.rows.map((r) => parseRich(r))).map((line) => line.map((seg) => ({
           text: seg.text,
           f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null,
@@ -848,7 +861,7 @@ export default function Scripture() {
     window.open(`${import.meta.env.BASE_URL}#projector`, "_blank");
   }
 
-  function downloadPptx() {
+  async function downloadPptx() {
     if (!output.slides.length) return;
     const is43 = look.aspect === "4:3";
     const pptx = new PptxGenJS();
@@ -858,9 +871,17 @@ export default function Scripture() {
     const h = is43 ? 7.5 : SLIDE_H_IN;
     const uh = is43 ? h - 2 * MARGIN_IN : USABLE_H;
     const hex = (c: string) => c.replace("#", "");
+    // Each slide's photo, cropped to this slide shape (4:3 or 16:9), replaces the slide colour; each photo is prepared once
+    const photos = new Map<string, Promise<string | null>>();
     for (const s of output.slides) {
       const sl = pptx.addSlide();
-      sl.background = { color: hex(s.bg ?? look.bg) };
+      let photoPath: string | null = null;
+      if (s.photo) {
+        if (!photos.has(s.photo)) photos.set(s.photo, preparePhoto(s.photo, is43 ? 1440 : 1920, 1080));
+        photoPath = await photos.get(s.photo)!;
+      }
+      if (photoPath) applyPhotoBackground(pptx, sl, photoPath, s.scrim ?? DEFAULT_SCRIM, w, h);
+      else sl.background = { color: hex(s.bg ?? look.bg) };
       if (s.label) {
         sl.addText(s.label, {
           x: w - MARGIN_IN - 3, y: h - MARGIN_IN - 0.5, w: 3, h: 0.5,
@@ -925,6 +946,11 @@ export default function Scripture() {
       { name: "Gold", bg: "#FFF4D6", fg: "#5A3E00" },
     ],
     theme: { bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" },
+    // The slide's photo (same control as Readings and Lyric); a slide with no photo of its own shows the page's photo
+    photo: selected.fmt?.photo !== undefined ? selected.fmt.photo || null : look.photo ?? null,
+    scrim: selected.fmt?.scrim ?? look.scrim ?? DEFAULT_SCRIM,
+    onPhoto: (url) => update(selected.id, { fmt: { ...selected.fmt, photo: url ?? "" } }),
+    onScrim: (s) => update(selected.id, { fmt: { ...selected.fmt, scrim: s } }),
     onTheme: (t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } }),
     textColours: TEXT_COLOR_OPTIONS,
     text: activeNow().c ?? null,
@@ -1179,7 +1205,7 @@ export default function Scripture() {
                   {(() => {
                     const cur = shown[Math.min(previewIndex, shown.length - 1)];
                     return (
-                      <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: cur.bg ?? look.bg, color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
+                      <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: slideBackground(cur.bg ?? look.bg, cur.photo, cur.scrim), color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
                         <div className="sc-big-text" style={{ textAlign: look.align, padding: SLIDE_PAD, ...(cur.ref ? { paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((cur.size ?? output.size) / 960) * 100}cqw` }}>
                           {renderRows(cur.segs ?? cur.rows.map((r) => parseRich(r)), cur.numColor ?? look.numColor, "sc-big-vnum", look.align)}
                         </div>
@@ -1194,7 +1220,7 @@ export default function Scripture() {
                         key={i}
                         type="button"
                         className={`sc-card${Math.min(previewIndex, shown.length - 1) === i ? " current" : ""}${look.aspect === "4:3" ? " ratio-43" : ""}${sl.ref ? " sc-passage" : ""}`}
-                        style={{ background: sl.bg ?? look.bg, color: sl.fg ?? look.fg, fontFamily: `${sl.font ?? look.font}, sans-serif` }}
+                        style={{ background: slideBackground(sl.bg ?? look.bg, sl.photo, sl.scrim), color: sl.fg ?? look.fg, fontFamily: `${sl.font ?? look.font}, sans-serif` }}
                         onClick={() => setPreviewIndex(i)}
                         aria-label={`Slide ${i + 1}`}
                       >
@@ -1262,6 +1288,7 @@ export default function Scripture() {
                         <label>Verse number <input type="color" value={look.numColor} onChange={(e) => setLook({ ...look, numColor: e.target.value })} /></label>
                         <label>Title <input type="color" value={look.labelColor} onChange={(e) => setLook({ ...look, labelColor: e.target.value })} /></label>
                       </div>
+                      <PhotoBackground photo={look.photo ?? null} scrim={look.scrim ?? DEFAULT_SCRIM} onPhoto={(url) => setLook({ ...look, photo: url })} onScrim={(s) => setLook({ ...look, scrim: s })} />
                     </div>
                     <div className="sc-group">
                       <h3>Display</h3>

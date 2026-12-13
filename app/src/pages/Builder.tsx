@@ -15,6 +15,8 @@ import { toast } from "../lib/toast";
 import { HIDDEN_SCRIPTURES_KEY, HIDDEN_SONGS_KEY, pickRecent, readHiddenIds, readHiddenScriptureIds, RECENT_LIMIT, useAddedSongIds } from "../lib/recentSongs";
 import { programLinks } from "../lib/orderLines";
 import { StepPill, useCarousel } from "../components/StepPill";
+import PhotoBackground from "../components/PhotoBackground";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 
 // Formatted segments for the projector and preview, from the slide text
 const toSegs = (rows: string[]): Seg[][] => rows.map((r) => parseRich(r).map((seg) => ({
@@ -44,6 +46,8 @@ interface CustomItem {
   id: string;
   title: string;
   text: string;        // one line per row
+  photo?: string;      // background photo (none by default)
+  scrim?: number;
 }
 // A saved scripture study, added as one block with its slides in order
 interface ScriptureItem {
@@ -55,6 +59,8 @@ interface ScriptureItem {
   numColor: string;
   labelColor: string;
   size: number;
+  photo?: string;      // the study's background photo (from its Scripture page look)
+  scrim?: number;
 }
 interface RecentStudy { id: string; title: string; updated: string; data: Record<string, unknown>; church?: string }
 // A reading (non-song passage) added from the Readings page
@@ -68,6 +74,8 @@ interface ReadingItem {
   fg: string;
   size: number;
   slides: { rows: string[]; size: number }[];
+  photo?: string;      // background photo for every slide of this reading (none by default)
+  scrim?: number;
 }
 export type Item = SongItem | CustomItem | ScriptureItem | ReadingItem;
 
@@ -123,9 +131,9 @@ export function flatten(items: Item[], s: Settings, size: number): ProjDeck {
   for (const it of items) {
     const first = slides.length;
     if (it.kind === "reading") {
-      it.slides.forEach((sl) => slides.push({ label: "", rows: sl.rows, segs: toSegs(sl.rows), verse: false, size: sl.size || it.size, bg: it.bg, fg: it.fg, font: it.font }));
+      it.slides.forEach((sl) => slides.push({ label: "", rows: sl.rows, segs: toSegs(sl.rows), verse: false, size: sl.size || it.size, bg: it.bg, fg: it.fg, font: it.font, photo: it.photo, scrim: it.scrim }));
     } else if (it.kind === "scripture") {
-      it.slides.forEach((sl) => slides.push({ label: sl.label, ref: sl.ref, rows: sl.rows, segs: toSegs(sl.rows ?? []), verse: sl.verse, fmt: sl.fmt, numColor: sl.numColor ?? it.numColor, size: sl.size ?? it.size, bg: sl.bg, fg: sl.fg, font: sl.font }));
+      it.slides.forEach((sl) => slides.push({ label: sl.label, ref: sl.ref, rows: sl.rows, segs: toSegs(sl.rows ?? []), verse: sl.verse, fmt: sl.fmt, numColor: sl.numColor ?? it.numColor, size: sl.size ?? it.size, bg: sl.bg, fg: sl.fg, font: sl.font, photo: it.photo, scrim: it.scrim }));
     } else if (it.kind === "custom") {
       // Custom slides get the same verse-number marks as scripture
       // Text that is too long for one slide flows onto the next slides (same engine as Scripture and Lyrics)
@@ -133,7 +141,7 @@ export function flatten(items: Item[], s: Settings, size: number): ProjDeck {
       // With no size given, use the automatic size for this text (same as the rest of the deck)
       const fsize = size > 0 ? size : deckSize([lines], s.font, s.perSlide);
       for (const rows of carryFormattingSlides(flowLines(lines, s.font, fsize))) {
-        slides.push({ label: "", rows, segs: toSegs(rows), verse: true, numColor: "#f2c14e", size: fsize });
+        slides.push({ label: "", rows, segs: toSegs(rows), verse: true, numColor: "#f2c14e", size: fsize, photo: it.photo, scrim: it.scrim });
       }
     } else {
       it.slides.forEach((rows, i) => slides.push({ label: it.slideLabels[i] ?? "", rows, size: it.size, bg: it.look?.bg, fg: it.look?.fg, font: it.look?.font }));
@@ -370,6 +378,10 @@ export default function Builder() {
   function updateCustom(id: string, patch: Partial<CustomItem>) {
     setItems((cur) => cur.map((x) => (x.id === id && x.kind === "custom" ? { ...x, ...patch } : x)));
   }
+  // The background photo of one reading, scripture or custom item (every slide of that item)
+  function setItemPhoto(id: string, patch: { photo?: string; scrim?: number }) {
+    setItems((cur) => cur.map((x) => (x.id === id && (x.kind === "reading" || x.kind === "scripture" || x.kind === "custom") ? { ...x, ...patch } : x)));
+  }
 
   // Regenerate a song's slides from the current library copy (only when the user asks)
   // Go to the Lyrics page with this song open. The builder remembers the way back.
@@ -449,6 +461,8 @@ export default function Builder() {
       numColor: String(look.numColor),
       labelColor: String(look.labelColor),
       size: out.size,
+      photo: typeof d.photo === "string" ? d.photo : undefined,
+      scrim: typeof d.scrim === "number" ? d.scrim : undefined,
     };
     setItems((cur) => [...cur, item]);
     setSelectedItem(item.id);
@@ -709,7 +723,7 @@ export default function Builder() {
             {shownSlides.length ? (
               <>
                 {(() => { const cur = shownSlides[Math.min(previewIndex, shownSlides.length - 1)]; return (
-                  <div className="pv-big" style={{ background: cur.bg ?? settings.bg, color: cur.fg ?? settings.fg, fontFamily: `${cur.font ?? settings.font}, sans-serif` }}>
+                  <div className="pv-big" style={{ background: slideBackground(cur.bg ?? settings.bg, cur.photo, cur.scrim), color: cur.fg ?? settings.fg, fontFamily: `${cur.font ?? settings.font}, sans-serif` }}>
                     {pvInner(cur, Math.min(previewIndex, shownSlides.length - 1))}
                   </div>
                 ); })()}
@@ -719,7 +733,7 @@ export default function Builder() {
                       key={i}
                       type="button"
                       className={`pv-card${Math.min(previewIndex, shownSlides.length - 1) === i ? " current" : ""}`}
-                      style={{ background: sl.bg ?? settings.bg, color: sl.fg ?? settings.fg, fontFamily: `${sl.font ?? settings.font}, sans-serif` }}
+                      style={{ background: slideBackground(sl.bg ?? settings.bg, sl.photo, sl.scrim), color: sl.fg ?? settings.fg, fontFamily: `${sl.font ?? settings.font}, sans-serif` }}
                       onClick={() => setPreviewIndex(i)}
                       aria-label={`Slide ${i + 1}`}
                     >
@@ -742,6 +756,19 @@ export default function Builder() {
                 <input value={currentItem.title} onChange={(e) => updateCustom(currentItem.id, { title: e.target.value })} aria-label="Custom slide title" />
                 <textarea value={currentItem.text} onChange={(e) => updateCustom(currentItem.id, { text: e.target.value })} aria-label="Custom slide text" />
                 <p className="empty">Each line is one row on the slide. Changes here do not affect any song.</p>
+              </div>
+            )}
+
+            {(currentItem?.kind === "reading" || currentItem?.kind === "scripture" || currentItem?.kind === "custom") && (
+              <div className="editor">
+                <h3>Background photo</h3>
+                <p className="empty">The photo fills every slide of this item. Without a photo, the item&apos;s own colour is used.</p>
+                <PhotoBackground
+                  photo={currentItem.photo ?? null}
+                  scrim={currentItem.scrim ?? DEFAULT_SCRIM}
+                  onPhoto={(url) => setItemPhoto(currentItem.id, { photo: url ?? undefined })}
+                  onScrim={(s) => setItemPhoto(currentItem.id, { scrim: s })}
+                />
               </div>
             )}
 

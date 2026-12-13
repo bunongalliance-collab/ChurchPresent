@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { FormatCardProps } from "./FormatCard";
+import PhotoBackground from "./PhotoBackground";
+import { DEFAULT_SCRIM } from "../lib/background";
 
 // The desktop format row: the controls used most (marks, lists, verse, text colours, size) sit in one
 // row above the text box, one click away. The rest (highlight, theme, align, auto size, clear, reset)
@@ -216,6 +218,9 @@ export default function FormatRow(p: FormatCardProps) {
                 style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
             );
           })}
+          {p.onPhoto && p.onScrim && (
+            <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} />
+          )}
         </div>
       )}
       </div>

@@ -19,6 +19,7 @@ import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { READING_THEMES } from "./Readings";
 import { downloadDeckPptx } from "../lib/pptx";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 import type { ProjDeck, ProjSlide } from "./Projector";
 import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
 
@@ -26,7 +27,7 @@ import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
 // Readings: non-song passages (Scripture readings, responsive readings, prayers, declarations...).
 // Signed in: stored in Supabase (readings, reading_categories). Otherwise: this browser only.
 
-export interface ReadingLook { font: string; perSlide: number; customSize: number; bg: string; fg: string; align?: "left" | "center" | "right" | "justify" }
+export interface ReadingLook { font: string; perSlide: number; customSize: number; bg: string; fg: string; align?: "left" | "center" | "right" | "justify"; photo?: string | null; scrim?: number }
 export interface Reading { id: string; number: string; title: string; subtitle: string; categoryId: string | null; content: string; look: Partial<ReadingLook>; owner?: string; church?: string }
 export interface Category { id: string; name: string; sort: number }
 
@@ -226,11 +227,11 @@ export default function ReadingsV2() {
   // An edited saved reading: offer to approve the update or not
   const pendingUpdate = selected && owned && (selected.content !== content || selected.title !== title.trim() || (selected.categoryId ?? "") !== categoryId || selected.number !== number.trim() || selected.subtitle !== subtitle.trim()) ? selected : null;
 
-  // ----- Save (own readings update in place; someone else's is saved as a copy) -----
-  async function save(): Promise<Reading | null> {
+  // ----- Save: updates your own reading in place; someone else's, or copy=true, makes a new copy -----
+  async function save(copy = false): Promise<Reading | null> {
     if (!content.trim()) { say("Type or paste the reading before saving.", true); return null; }
     if (supabase && !user) { say("Sign in to save readings.", true); return null; }
-    const existing = selected && owned ? selected : null;
+    const existing = copy ? null : selected && owned ? selected : null;
     const row = { title: title.trim(), number: number.trim(), subtitle: subtitle.trim(), category_id: categoryId || null, content, look };
     if (supabase && user) {
       const id = existing ? existing.id : newId();
@@ -261,6 +262,9 @@ export default function ReadingsV2() {
     return item;
   }
 
+  async function onSaveCopy() {
+    if (await save(true)) say(supabase ? "Copy saved. The original stays as it is." : "Copy saved in this browser. The original stays as it is.");
+  }
   async function onSave() {
     if (await save()) say(supabase ? "Reading saved." : "Reading saved in this browser.");
   }
@@ -336,6 +340,7 @@ export default function ReadingsV2() {
   function buildDeck(): ProjDeck {
     return {
       font: look.font, size, bg: look.bg, fg: look.fg, showLabels: false,
+      photo: look.photo || undefined, scrim: look.scrim ?? DEFAULT_SCRIM,
       slides: slides.map((s) => ({ rows: s.rows, pad: SLIDE_PAD, top: true, align: look.align ?? "left", segs: segsOf(s.rows).map((line) => line.map((seg) => ({ text: seg.text, f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null }))), size } as ProjSlide)),
     };
   }
@@ -355,7 +360,7 @@ export default function ReadingsV2() {
   const [justAdded, setJustAdded] = useState(false);
   function addToPresentation() {
     if (!slides.length) { say("Type or paste the reading first.", true); return; }
-    const item = { kind: "reading", id: uid(), title: title.trim() || "Reading", categoryName: categoryId ? catName(categoryId) : "Other", font: look.font, bg: look.bg, fg: look.fg, size, slides: slides.map((s) => ({ rows: s.rows, size: s.size, align: look.align ?? "left" })) };
+    const item = { kind: "reading", id: uid(), title: title.trim() || "Reading", categoryName: categoryId ? catName(categoryId) : "Other", font: look.font, bg: look.bg, fg: look.fg, size, photo: look.photo || undefined, scrim: look.scrim, slides: slides.map((s) => ({ rows: s.rows, size: s.size, align: look.align ?? "left" })) };
     // Every added reading waits for the Builder (before, a second reading replaced the first)
     queueReading(item);
     recordAdded({ id: item.id, kind: "reading", label: item.title });
@@ -397,6 +402,11 @@ export default function ReadingsV2() {
     themes: READING_THEMES.slice(0, 10),
     theme: { bg: look.bg, fg: look.fg },
     onTheme: (t) => setLook({ ...look, bg: t.bg, fg: t.fg }),
+    // The page's background photo, under a dark layer (the same control as Lyric)
+    photo: look.photo ?? null,
+    scrim: look.scrim ?? DEFAULT_SCRIM,
+    onPhoto: (url) => setLook({ ...look, photo: url }),
+    onScrim: (s) => setLook({ ...look, scrim: s }),
     textColours: TEXT_COLOR_OPTIONS,
     text: active().c ?? null,
     onText: (hex) => applyColor(hex, "text"),
@@ -478,6 +488,7 @@ export default function ReadingsV2() {
         <section className="lv2-card lv2-editor" aria-label="Reading editor">
           <div className="lv2-step-head"><span className="lv2-step-n">2</span><h2>Check the words</h2>
             <button className="primary small step-save" onClick={onSave}>Save Reading</button>
+            <button className="secondary small" onClick={onSaveCopy} title="Saves a new reading and leaves this one as it is">Save as copy</button>
           </div>
           <div className="lv2-title-row">
             <input className="lv2-title" aria-label="Reading title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Reading title" />
@@ -524,7 +535,7 @@ export default function ReadingsV2() {
           </div><span className="lv2-sub">Generated from the current text</span></div>
           {slides.length ? (
             <>
-              <div className="lv2-stage" style={{ background: look.bg, color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: 0, alignItems: "flex-start" }}>
+              <div className="lv2-stage" style={{ background: slideBackground(look.bg, look.photo, look.scrim), color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: 0, alignItems: "flex-start" }}>
                 <span className="lv2-stage-num">{cur + 1}</span>
                 <div className="lv2-stage-text" style={{ fontSize: `${(size / 960) * 100}cqw`, padding: SLIDE_PAD, textAlign: look.align ?? "left" }}><RowText rows={slides[cur].rows} /></div>
               </div>
@@ -539,7 +550,7 @@ export default function ReadingsV2() {
               </div>
               <div className="lv2-thumbs" role="list">
                 {slides.map((s, i) => (
-                  <button key={i} type="button" role="listitem" className={`lv2-thumb${cur === i ? " current" : ""}`} style={{ background: look.bg, color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: 0, alignItems: "flex-start" }} onClick={() => setIndex(i)} aria-label={`Slide ${i + 1}`} aria-current={cur === i ? "true" : undefined}>
+                  <button key={i} type="button" role="listitem" className={`lv2-thumb${cur === i ? " current" : ""}`} style={{ background: slideBackground(look.bg, look.photo, look.scrim), color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: 0, alignItems: "flex-start" }} onClick={() => setIndex(i)} aria-label={`Slide ${i + 1}`} aria-current={cur === i ? "true" : undefined}>
                     <span className="lv2-thumb-num">{i + 1}</span>
                     <span className="lv2-thumb-text" style={{ fontSize: `${(s.size / 960) * 100}cqw`, padding: SLIDE_PAD, width: "100%", lineHeight: 1.3, textAlign: look.align ?? "left" }}><RowText rows={s.rows} /></span>
                   </button>
