@@ -275,42 +275,7 @@ export default function Thumbnail() {
           </label>
           {pdfName && <div className="th-file">{pdfName}</div>}
 
-          <h2>2. Pastor photo</h2>
-          <label className="th-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); handlePhoto(e.dataTransfer.files[0]); }}>
-            <strong>Drop a photo here</strong>
-            <small>JPG or PNG, face centered works best</small>
-            <input type="file" accept="image/*" onChange={(e) => handlePhoto(e.target.files?.[0])} />
-          </label>
-          {photoName && <div className="th-file">{photoName}</div>}
-
-          <h2>3. Design</h2>
-          <label>Style</label>
-          <select className="th-field" value={styleKey} onChange={(e) => pickStyle(e.target.value)}>
-            {styleKeys.map((k) => <option key={k} value={k}>{STYLES[k].label}</option>)}
-          </select>
-          <label>Photo effect</label>
-          <select className="th-field" value={photoMode} onChange={(e) => setPhotoMode(e.target.value)}>
-            <option value="">Style default</option>
-            <option value="circle">Circle with ring</option>
-            <option value="arch">Arch window</option>
-            <option value="rect">Plain rectangle</option>
-            <option value="duotone">Navy duotone, fade bottom</option>
-            <option value="fade-left">Fade into background (left edge)</option>
-            <option value="fade-bottom">Fade into background (bottom)</option>
-            <option value="fade-edges">Soft fade on all edges</option>
-          </select>
-          <label className="th-check"><input type="checkbox" checked={cinematic} onChange={(e) => setCinematic(e.target.checked)} /> Cinematic look (grade, vignette, grain, bars)</label>
-
-          <details>
-            <summary>Colors</summary>
-            <div className="th-colors">
-              <label>Background <input type="color" value={colors.bg} onChange={(e) => setColors({ ...colors, bg: e.target.value })} /></label>
-              <label>Text <input type="color" value={colors.text} onChange={(e) => setColors({ ...colors, text: e.target.value })} /></label>
-              <label>Highlight <input type="color" value={colors.hi} onChange={(e) => setColors({ ...colors, hi: e.target.value })} /></label>
-            </div>
-          </details>
-
-          <h2>4. Details</h2>
+          <h2>2. Details</h2>
           <label>Sermon title</label>
           <textarea className="th-field" rows={2} value={data.title} onChange={setField("title")} />
           <label>Scripture</label>
@@ -349,6 +314,41 @@ export default function Thumbnail() {
           <input className="th-field" value={data.pastor} placeholder="Pastor name" onChange={(e) => { setPastorChoice("custom"); setField("pastor")(e); }} />
           <label>Church name (optional)</label>
           <input className="th-field" value={data.church} placeholder="Church name" onChange={setField("church")} />
+
+          <h2>3. Pastor photo</h2>
+          <label className="th-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); handlePhoto(e.dataTransfer.files[0]); }}>
+            <strong>Drop a photo here</strong>
+            <small>JPG or PNG, face centered works best</small>
+            <input type="file" accept="image/*" onChange={(e) => handlePhoto(e.target.files?.[0])} />
+          </label>
+          {photoName && <div className="th-file">{photoName}</div>}
+
+          <h2>4. Design</h2>
+          <label>Style</label>
+          <select className="th-field" value={styleKey} onChange={(e) => pickStyle(e.target.value)}>
+            {styleKeys.map((k) => <option key={k} value={k}>{STYLES[k].label}</option>)}
+          </select>
+          <label>Photo effect</label>
+          <select className="th-field" value={photoMode} onChange={(e) => setPhotoMode(e.target.value)}>
+            <option value="">Style default</option>
+            <option value="circle">Circle with ring</option>
+            <option value="arch">Arch window</option>
+            <option value="rect">Plain rectangle</option>
+            <option value="duotone">Navy duotone, fade bottom</option>
+            <option value="fade-left">Fade into background (left edge)</option>
+            <option value="fade-bottom">Fade into background (bottom)</option>
+            <option value="fade-edges">Soft fade on all edges</option>
+          </select>
+          <label className="th-check"><input type="checkbox" checked={cinematic} onChange={(e) => setCinematic(e.target.checked)} /> Cinematic look (grade, vignette, grain, bars)</label>
+
+          <details>
+            <summary>Colors</summary>
+            <div className="th-colors">
+              <label>Background <input type="color" value={colors.bg} onChange={(e) => setColors({ ...colors, bg: e.target.value })} /></label>
+              <label>Text <input type="color" value={colors.text} onChange={(e) => setColors({ ...colors, text: e.target.value })} /></label>
+              <label>Highlight <input type="color" value={colors.hi} onChange={(e) => setColors({ ...colors, hi: e.target.value })} /></label>
+            </div>
+          </details>
 
           <h2>5. Video</h2>
           <div className="th-ad-note">The video uses the design, text, colours and photo above, at 1920 × 1080, 12 seconds, 30 fps. Each video in a batch gets a different entry style, picked at random. Everything arrives by 4.2 s, holds, leaves from 8.6 s, and fades to black at the end.</div>
