@@ -4725,7 +4725,7 @@ html body button.fr-dot-bg { width: 30px; height: 30px; border-radius: 6px; font
 html body .fr-menu-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 html body button.fr-theme { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 html body button.fr-theme[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-html body .fr-theme-dot { display: flex; align-items: center; justify-content: center; height: 34px; border-radius: 6px; border: 1px solid var(--line); font-size: 15px; }
+html body .fr-theme-dot { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; border: 1px solid var(--line); font-size: 15px; }
 html body .fr-hint { margin: 0; font-size: 12px; color: var(--muted); }
 html body .fr-menu-sep { height: 1px; margin: 4px 0; background: var(--line); }
 html body button.fr-menu-item { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }

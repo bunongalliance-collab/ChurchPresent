@@ -357,7 +357,7 @@ export default function ReadingsV2() {
   const [justAdded, setJustAdded] = useState(false);
   function addToPresentation() {
     if (!slides.length) { say("Type or paste the reading first.", true); return; }
-    const item = { kind: "reading", id: uid(), title: title.trim() || "Reading", categoryName: categoryId ? catName(categoryId) : "Other", font: look.font, bg: look.bg, fg: look.fg, size, slides: slides.map((s) => ({ rows: s.rows, size: s.size, align: look.align ?? "left" })) };
+    const item = { kind: "reading", id: uid(), title: title.trim() || "Reading", categoryName: categoryId ? catName(categoryId) : "Other", font: look.font, bg: look.bg, fg: look.fg, size, photo: look.photo || undefined, scrim: look.scrim, slides: slides.map((s) => ({ rows: s.rows, size: s.size, align: look.align ?? "left" })) };
     // Every added reading waits for the Builder (before, a second reading replaced the first)
     queueReading(item);
     recordAdded({ id: item.id, kind: "reading", label: item.title });

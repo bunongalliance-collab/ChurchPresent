@@ -14,6 +14,8 @@ export interface SlideFmt { bold?: boolean; italic?: boolean; underline?: boolea
 export interface ProjSlide {
   ref?: string;        // passage reference, shown bottom-right on every slide of the passage
   bg?: string;          // this slide's background (falls back to the deck's)
+  photo?: string;       // this slide's background photo (falls back to the deck's); set per item in the Builder
+  scrim?: number;       // the dark layer over this slide's photo
   fg?: string;          // this slide's text colour
   font?: string;        // this slide's font
   fmt?: SlideFmt;       // whole-slide text formatting
@@ -133,7 +135,7 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
   return (
     <div
       className={`stage${deck.reserve || slide.ref ? " reserve" : ""}${extraClass}`}
-      style={{ background: slideBackground(slide.bg ?? deck.bg, deck.photo, deck.scrim), color: slide.fg ?? deck.fg, fontFamily: `${slide.font ?? deck.font}, Arial, sans-serif` }}
+      style={{ background: slideBackground(slide.bg ?? deck.bg, slide.photo ?? deck.photo, slide.photo ? slide.scrim : deck.scrim), color: slide.fg ?? deck.fg, fontFamily: `${slide.font ?? deck.font}, Arial, sans-serif` }}
       onClick={onClick}
     >
       <div className="text" style={{

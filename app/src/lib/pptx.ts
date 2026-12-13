@@ -45,12 +45,18 @@ export async function downloadDeckPptx(deck: ProjDeck, title: string) {
   const deckFg = hex(deck.fg);
   const numColor = hex(deck.numColor || "#f2c14e");
   const labelColor = hex(deck.labelColor || deck.fg);
-  // A photo replaces each slide's own colour (the page's look is one photo); the text colour stays as chosen
-  const photoPath = await preparePhoto(deck.photo);
-
+  // A photo replaces each slide's own colour; each slide may have its own photo (Builder items), else the deck's.
+  // Each photo is prepared once, however many slides use it.
+  const photos = new Map<string, Promise<string | null>>();
   for (const s of deck.slides) {
     const sl = pptx.addSlide();
-    if (photoPath) applyPhotoBackground(pptx, sl, photoPath, deck.scrim ?? 0.45);
+    const url = s.photo ?? deck.photo;
+    let photoPath: string | null = null;
+    if (url) {
+      if (!photos.has(url)) photos.set(url, preparePhoto(url));
+      photoPath = await photos.get(url)!;
+    }
+    if (photoPath) applyPhotoBackground(pptx, sl, photoPath, (s.photo ? s.scrim : deck.scrim) ?? 0.45);
     else sl.background = { color: hex(s.bg ?? deck.bg) };
     if (s.label && deck.showLabels) {
       sl.addText(s.label, {
