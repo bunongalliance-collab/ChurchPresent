@@ -1,2 +1,4 @@
 .env
+stream-config.json
+stream-config.json.tmp
 node_modules/

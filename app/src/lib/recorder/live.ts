@@ -1,17 +1,19 @@
 // Go Live for the Recorder: sends the Recorder's picture and sound to the church computer's relay (relay/server.mjs),
-// which passes them on to Facebook Live. The browser never sees the stream key.
-
-export const RELAY_URL = "ws://127.0.0.1:8787";
+// which passes them on to Facebook Live. The browser never sees the stream key. Only a signed-in church admin
+// gets through: the relay checks the sign-in token it is sent.
+import { RELAY_WS } from "./relay";
 
 export type LiveState =
   | { kind: "idle" }
   | { kind: "connecting" }
-  | { kind: "live"; since: number }
+  | { kind: "live"; since: number; page: string }
   | { kind: "error"; message: string };
 
 export interface LiveHandle { stop(): void }
+export interface LiveAuth { token: string; church: string }
 
 const LIVE_TYPES = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"];
+const NOT_RUNNING = "The relay could not be reached. Check that it is running on the church computer.";
 
 export function liveMime(): string {
   return LIVE_TYPES.find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)) ?? "";
@@ -24,6 +26,7 @@ export function startLive(
   audio: MediaStreamTrack[],
   fps: number,
   videoBps: number,
+  auth: LiveAuth,
   onState: (s: LiveState) => void,
 ): LiveHandle {
   let ws: WebSocket | null = null;
@@ -32,7 +35,7 @@ export function startLive(
   let stopped = false;
 
   const cleanup = () => {
-    try { mr?.state !== "inactive" && mr?.stop(); } catch { /* already stopped */ }
+    try { if (mr && mr.state !== "inactive") mr.stop(); } catch { /* already stopped */ }
     stream?.getVideoTracks().forEach((t) => t.stop());
     mr = null; stream = null;
   };
@@ -47,9 +50,10 @@ export function startLive(
 
   onState({ kind: "connecting" });
   try {
-    ws = new WebSocket(RELAY_URL);
+    const q = `church=${encodeURIComponent(auth.church)}&token=${encodeURIComponent(auth.token)}`;
+    ws = new WebSocket(`${RELAY_WS}/live?${q}`);
   } catch {
-    fail("The relay could not be reached. Check that it is running on the church computer.");
+    fail(NOT_RUNNING);
     return { stop: () => {} };
   }
   ws.binaryType = "arraybuffer";
@@ -71,14 +75,15 @@ export function startLive(
   };
 
   ws.onmessage = (ev) => {
-    let msg: { type: string; message?: string; reason?: string };
+    let msg: { type: string; message?: string; reason?: string; page?: string };
     try { msg = JSON.parse(String(ev.data)); } catch { return; }
-    if (msg.type === "live") onState({ kind: "live", since: Date.now() });
+    if (msg.type === "live") onState({ kind: "live", since: Date.now(), page: msg.page || "" });
     else if (msg.type === "error") fail(msg.message || "The relay refused the stream.");
     else if (msg.type === "ended") fail(msg.reason ? `The stream stopped: ${msg.reason}.` : "The stream stopped.");
   };
 
-  ws.onerror = () => fail("The relay could not be reached. Check that it is running on the church computer.");
+  // A refused connection (wrong account or not an admin) closes without a message: say so plainly
+  ws.onerror = () => fail(NOT_RUNNING + " If it is running, sign in as a church admin and try again.");
   ws.onclose = () => { if (!stopped) fail("The stream stopped. Check the relay and the internet connection."); };
 
   return {

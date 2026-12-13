@@ -3,6 +3,8 @@ import NavBar from "../components/NavBar";
 import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../lib/recorder/follow";
 import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
+import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
+import { useChurch } from "../lib/church";
 import { captionAt, LowerThird } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
@@ -73,6 +75,35 @@ export default function Recorder() {
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
   useEffect(() => () => liveRef.current?.stop(), []);
+
+  // Going live and the stream key are for signed-in church admins only; the relay checks the same sign-in
+  const { session, current } = useChurch();
+  const token = session?.access_token ?? "";
+  const churchId = current?.id ?? "";
+  const isAdmin = !!session && !!current && current.status === "active" && current.role === "admin";
+  const [relay, setRelay] = useState<RelaySettings | null>(null);
+  const [relayErr, setRelayErr] = useState("");
+  const [keyDraft, setKeyDraft] = useState("");
+  const [pageDraft, setPageDraft] = useState("");
+  const [savingRelay, setSavingRelay] = useState(false);
+  useEffect(() => {
+    if (!isAdmin) { setRelay(null); return; }
+    let cancelled = false;
+    void relayGet(token, churchId).then((r) => {
+      if (cancelled) return;
+      if (r.ok) { setRelay(r.value); setPageDraft(r.value.page); setRelayErr(""); }
+      else { setRelay(null); setRelayErr(r.message); }
+    });
+    return () => { cancelled = true; };
+  }, [isAdmin, token, churchId]);
+
+  async function saveRelay() {
+    setSavingRelay(true);
+    const r = await relaySave(token, churchId, { key: keyDraft, page: pageDraft });
+    setSavingRelay(false);
+    if (r.ok) { setRelay(r.value); setKeyDraft(""); setRelayErr(""); }
+    else setRelayErr(r.message);
+  }
 
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
@@ -240,7 +271,7 @@ export default function Recorder() {
     if (!canvas) return;
     setLiveConfirm(false);
     liveRef.current?.stop();
-    liveRef.current = startLive(canvas, audioStream.current?.getAudioTracks() ?? [], fps, q.videoBps, setLiveState);
+    liveRef.current = startLive(canvas, audioStream.current?.getAudioTracks() ?? [], fps, q.videoBps, { token, church: churchId }, setLiveState);
   }
 
   function endLive() {
@@ -279,6 +310,10 @@ export default function Recorder() {
                 <button type="button" className="primary" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
                 <button type="button" className="secondary" onClick={() => setLiveConfirm(false)}>Cancel</button>
               </>
+            ) : !session ? (
+              <span className="rc-note">Sign in to go live</span>
+            ) : !isAdmin ? (
+              <span className="rc-note">Only church admins can go live</span>
             ) : (
               <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
             )}
@@ -294,7 +329,7 @@ export default function Recorder() {
         </header>
         {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
         {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
-        {liveState.kind === "live" && <p className="rc-msg" role="status">Live on Facebook.</p>}
+        {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
         {saved && <p className="rc-msg" role="status">{saved}</p>}
 
         <div className="rc-grid">
@@ -370,6 +405,26 @@ export default function Recorder() {
               <button type="button" className="secondary" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
               <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
             </div>
+
+            {isAdmin && (
+              <div className="rc-card">
+                <h2>Facebook live</h2>
+                <p className="rc-note">{relay?.hasKey ? "A stream key is saved on this computer." : "No stream key is saved yet."}</p>
+                <label htmlFor="rc-fbkey">Stream key</label>
+                <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
+                  onChange={(e) => setKeyDraft(e.target.value)} className="rc-code"
+                  placeholder={relay?.hasKey ? "Paste a new key to replace it" : "Paste the persistent stream key"} />
+                <label htmlFor="rc-fbpage">Facebook Page name</label>
+                <input id="rc-fbpage" type="text" value={pageDraft} maxLength={100}
+                  onChange={(e) => setPageDraft(e.target.value)} className="rc-code" />
+                <button type="button" className="secondary" onClick={() => void saveRelay()}
+                  disabled={savingRelay || (!keyDraft && pageDraft === (relay?.page ?? ""))}>
+                  {savingRelay ? "Saving…" : "Save"}
+                </button>
+                {relayErr && <p className="rc-note rc-warn" role="alert">{relayErr}</p>}
+                <p className="rc-note">The key is kept only on this computer, in the relay. It is never shown again.</p>
+              </div>
+            )}
 
             <div className="rc-card">
               <h2>Using OBS instead</h2>
