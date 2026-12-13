@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StepPill, useCarousel } from "../components/StepPill";
 import PptxGenJS from "pptxgenjs";
-import { DEFAULT_SCRIM, clampScrim, coverPhoto, safePhotoUrl, slideBackground } from "../lib/background";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import { applyPhotoBackground, preparePhoto } from "../lib/pptx";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
@@ -502,27 +503,12 @@ export default function LyricsV2() {
     pptx.title = deck.title || "Lyrics";
     const bg = colorBg.replace("#", "");
     const fg = colorText.replace("#", "");
-    // With a photo: the photo is the background, under a black layer at the same strength as the preview (0 to 0.7 opacity)
-    const photoUrl = safePhotoUrl(photo);
-    const layerOpacity = clampScrim(scrim);
-    // Cropped to 16:9 first (PowerPoint would stretch the original); if that fails, the original is used
-    let photoPath = photoUrl;
-    if (photoUrl) { try { photoPath = await coverPhoto(photoUrl); } catch { /* keep the original address */ } }
+    // With a photo: the photo is the background, under a dark layer at the same strength as the preview
+    const photoPath = await preparePhoto(photo);
     for (const lines of slides) {
       const sl = pptx.addSlide();
-      if (photoUrl && photoPath) {
-        // A cropped JPEG arrives as a data address (its bytes go in `data`); otherwise the library fetches the original address
-        sl.background = photoPath.startsWith("data:")
-          ? { path: "lyric-background.jpg", data: photoPath }
-          : { path: photoPath };
-        sl.addShape(pptx.ShapeType.rect, {
-          x: 0, y: 0, w: SLIDE_W_IN, h: SLIDE_H_IN,
-          fill: { color: "000000", transparency: Math.round((1 - layerOpacity) * 100) },
-          line: { type: "none" },
-        });
-      } else {
-        sl.background = { color: bg };
-      }
+      if (photoPath) applyPhotoBackground(pptx, sl, photoPath, scrim);
+      else sl.background = { color: bg };
       if (lines.label && showLabels) {
         // The label sits small inside the bottom padding, so it never touches the lyrics
         sl.addText(lines.label, {

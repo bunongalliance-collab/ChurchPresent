@@ -12,10 +12,32 @@ export function breakRow(runs: { text: string; options: Record<string, unknown> 
   else runs[runs.length - 1].text += " ";
 }
 import type { ProjDeck } from "../pages/Projector";
+import { clampScrim, coverPhoto, safePhotoUrl } from "./background";
 
 const hex = (c: string) => c.replace("#", "");
 
-export function downloadDeckPptx(deck: ProjDeck, title: string) {
+// The photo for a PowerPoint background, cropped to 16:9 first (PowerPoint would stretch the original).
+// If the crop fails, the original address is used. Returns null when there is no photo.
+export async function preparePhoto(photo: string | null | undefined, w = 1920, h = 1080): Promise<string | null> {
+  const url = safePhotoUrl(photo);
+  if (!url) return null;
+  try { return await coverPhoto(url, w, h); } catch { return url; }
+}
+
+// Sets a slide's background to the photo, with a black layer at the given strength (0 to 0.7 opacity).
+// A cropped JPEG arrives as a data address (its bytes go in `data`); otherwise the library fetches the address.
+export function applyPhotoBackground(pptx: PptxGenJS, sl: ReturnType<PptxGenJS["addSlide"]>, path: string, scrim: number, w = SLIDE_W_IN, h = SLIDE_H_IN) {
+  sl.background = path.startsWith("data:")
+    ? { path: "lyric-background.jpg", data: path }
+    : { path };
+  sl.addShape(pptx.ShapeType.rect, {
+    x: 0, y: 0, w, h,
+    fill: { color: "000000", transparency: Math.round((1 - clampScrim(scrim)) * 100) },
+    line: { type: "none" },
+  });
+}
+
+export async function downloadDeckPptx(deck: ProjDeck, title: string) {
   if (!deck.slides.length) return;
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
@@ -23,10 +45,13 @@ export function downloadDeckPptx(deck: ProjDeck, title: string) {
   const deckFg = hex(deck.fg);
   const numColor = hex(deck.numColor || "#f2c14e");
   const labelColor = hex(deck.labelColor || deck.fg);
+  // A photo replaces each slide's own colour (the page's look is one photo); the text colour stays as chosen
+  const photoPath = await preparePhoto(deck.photo);
 
   for (const s of deck.slides) {
     const sl = pptx.addSlide();
-    sl.background = { color: hex(s.bg ?? deck.bg) };
+    if (photoPath) applyPhotoBackground(pptx, sl, photoPath, deck.scrim ?? 0.45);
+    else sl.background = { color: hex(s.bg ?? deck.bg) };
     if (s.label && deck.showLabels) {
       sl.addText(s.label, {
         x: SLIDE_W_IN - MARGIN_IN - 3, y: SLIDE_H_IN - MARGIN_IN - 0.5, w: 3, h: 0.5,

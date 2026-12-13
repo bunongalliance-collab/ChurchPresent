@@ -14,7 +14,9 @@ import { StepPill, useCarousel } from "../components/StepPill";
 import VisSwitch from "../components/VisSwitch";
 import { buildDeck, COLOR_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, USABLE_H } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
-import { breakRow } from "../lib/pptx";
+import { applyPhotoBackground, breakRow, preparePhoto } from "../lib/pptx";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import PhotoBackground from "../components/PhotoBackground";
 import { groupParagraphs, paragraphEnds, carryFormatting, carryFormattingSlides, carryLines, setColors, markVerses, setVerseMode, VERSE_SPLIT, contrastText, HIGHLIGHT_OPTIONS, parseRich, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import { fmtAt, markerToVisible, NO_FMT, tokenLenAt, visibleToMarker } from "../lib/richeditor";
 import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible";
@@ -123,6 +125,8 @@ interface Look {
   labelColor: string;  // slide titles and labels
   customSize: number;  // font size in pt; 0 = automatic
   align: "left" | "center" | "right" | "justify"; // text alignment on every slide
+  photo?: string | null; // a background photo for every slide (replaces the slide colour); none by default
+  scrim?: number;        // its dark layer, 0 to 0.7
 }
 interface StudyData extends Look { slides: StudySlide[] }
 interface SavedStudy { id: string; title: string; reference: string; data: StudyData; owner?: string; church?: string; private?: boolean }   // private: Only me (supabase/plans-only-me.sql)
@@ -811,11 +815,12 @@ export default function Scripture() {
     if (!output.slides.length) { say("Add some text to a slide first.", true); return; }
     const deck: ProjDeck = {
       font: look.font, size: output.size, bg: look.bg, fg: look.fg, showLabels: look.showLabels,
+      photo: look.photo || undefined, scrim: look.scrim ?? DEFAULT_SCRIM,
       numColor: look.numColor, labelColor: look.labelColor,
       slides: output.slides.map((s) => ({
         align: look.align,
         ref: s.ref, pad: s.ref ? SLIDE_PAD : undefined,
-        label: s.label, rows: s.rows, verse: s.verse, fmt: s.fmt, bg: s.bg, fg: s.fg, numColor: s.numColor ?? look.numColor, size: s.size ?? output.size,
+        label: s.label, rows: s.rows, verse: s.verse, fmt: s.fmt, bg: look.photo ? undefined : s.bg, fg: s.fg, numColor: s.numColor ?? look.numColor, size: s.size ?? output.size,
         segs: (s.segs ?? s.rows.map((r) => parseRich(r))).map((line) => line.map((seg) => ({
           text: seg.text,
           f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null,
@@ -826,7 +831,7 @@ export default function Scripture() {
     window.open(`${import.meta.env.BASE_URL}#projector`, "_blank");
   }
 
-  function downloadPptx() {
+  async function downloadPptx() {
     if (!output.slides.length) return;
     const is43 = look.aspect === "4:3";
     const pptx = new PptxGenJS();
@@ -836,9 +841,12 @@ export default function Scripture() {
     const h = is43 ? 7.5 : SLIDE_H_IN;
     const uh = is43 ? h - 2 * MARGIN_IN : USABLE_H;
     const hex = (c: string) => c.replace("#", "");
+    // The photo, cropped to this slide shape (4:3 or 16:9), replaces each slide colour
+    const photoPath = await preparePhoto(look.photo, is43 ? 1440 : 1920, 1080);
     for (const s of output.slides) {
       const sl = pptx.addSlide();
-      sl.background = { color: hex(s.bg ?? look.bg) };
+      if (photoPath) applyPhotoBackground(pptx, sl, photoPath, look.scrim ?? DEFAULT_SCRIM, w, h);
+      else sl.background = { color: hex(s.bg ?? look.bg) };
       if (s.label) {
         sl.addText(s.label, {
           x: w - MARGIN_IN - 3, y: h - MARGIN_IN - 0.5, w: 3, h: 0.5,
@@ -1157,7 +1165,7 @@ export default function Scripture() {
                   {(() => {
                     const cur = shown[Math.min(previewIndex, shown.length - 1)];
                     return (
-                      <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: cur.bg ?? look.bg, color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
+                      <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: look.photo ? slideBackground(look.bg, look.photo, look.scrim) : cur.bg ?? look.bg, color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
                         <div className="sc-big-text" style={{ textAlign: look.align, padding: SLIDE_PAD, ...(cur.ref ? { paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((cur.size ?? output.size) / 960) * 100}cqw` }}>
                           {renderRows(cur.segs ?? cur.rows.map((r) => parseRich(r)), cur.numColor ?? look.numColor, "sc-big-vnum", look.align)}
                         </div>
@@ -1172,7 +1180,7 @@ export default function Scripture() {
                         key={i}
                         type="button"
                         className={`sc-card${Math.min(previewIndex, shown.length - 1) === i ? " current" : ""}${look.aspect === "4:3" ? " ratio-43" : ""}${sl.ref ? " sc-passage" : ""}`}
-                        style={{ background: sl.bg ?? look.bg, color: sl.fg ?? look.fg, fontFamily: `${sl.font ?? look.font}, sans-serif` }}
+                        style={{ background: look.photo ? slideBackground(look.bg, look.photo, look.scrim) : sl.bg ?? look.bg, color: sl.fg ?? look.fg, fontFamily: `${sl.font ?? look.font}, sans-serif` }}
                         onClick={() => setPreviewIndex(i)}
                         aria-label={`Slide ${i + 1}`}
                       >
@@ -1240,6 +1248,7 @@ export default function Scripture() {
                         <label>Verse number <input type="color" value={look.numColor} onChange={(e) => setLook({ ...look, numColor: e.target.value })} /></label>
                         <label>Title <input type="color" value={look.labelColor} onChange={(e) => setLook({ ...look, labelColor: e.target.value })} /></label>
                       </div>
+                      <PhotoBackground photo={look.photo ?? null} scrim={look.scrim ?? DEFAULT_SCRIM} onPhoto={(url) => setLook({ ...look, photo: url })} onScrim={(s) => setLook({ ...look, scrim: s })} />
                     </div>
                     <div className="sc-group">
                       <h3>Display</h3>
