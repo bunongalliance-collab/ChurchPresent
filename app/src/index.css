@@ -1575,6 +1575,13 @@ textarea.th-field { resize: vertical; }
 .th-gallery-label { font-size: 0.8rem; color: var(--muted); }
 .th-gallery { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
 @media (min-width: 620px) { .th-gallery { grid-template-columns: repeat(4, 1fr); } }
+.th-ad-canvas { width: 100%; height: auto; display: block; border-radius: 8px; background: #000; }
+.th-scrub { width: 100%; margin: 8px 0 4px; }
+.th-ad-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.th-ad-row .th-field { width: auto; min-width: 140px; flex: 1 1 140px; }
+.th-ad-row .th-btn { flex: 1 1 180px; }
+.th-btn:disabled { opacity: 0.5; cursor: default; }
+.th-ad-note { font-size: 0.8rem; color: var(--muted); margin: 4px 0; }
 .th-mini { background: none; border: 2px solid var(--line); border-radius: 10px; padding: 6px; color: var(--text); font: inherit; font-size: 0.75rem; text-align: left; cursor: pointer; }
 .th-mini canvas { width: 100%; height: auto; border-radius: 6px; display: block; margin-bottom: 6px; }
 .th-mini.active { border-color: var(--accent); }

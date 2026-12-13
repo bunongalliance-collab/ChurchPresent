@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "../lib/toast";
 import NavBar from "../components/NavBar";
 import { STYLES, renderTo, extractFromPdf, parseProgram, W, H } from "../lib/thumbnail";
+import { VW, VH, buildScene, drawVideoFrame, loadAdFonts, adMime, recordVideo, animsFor } from "../lib/adVideo";
+import { AD_SECONDS, AD_STYLES, AD_STYLE_LABEL, pickBatchStyles, type AdStyle } from "../lib/adVideoTiming";
 import { todayScripture } from "../lib/programPdf";
 import type { Draft } from "./Program";
 import { supabase } from "../lib/supabase";
@@ -19,7 +21,8 @@ function loadProgramDraft(): Draft | null {
 }
 
 // Sermon thumbnail maker: upload the program PDF, the details are read automatically,
-// pick a design and a photo, then download the image.
+// pick a design and a photo, then download the image. It also makes a 10-second ad video
+// (1920x1080, 30 fps) from the text in section 5, one entry style per video.
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
 const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -70,6 +73,30 @@ export default function Thumbnail() {
   const listedStudies = studies.filter((st) => shownInChurch(st.church, churchId));   // the chosen church's
   const [scripture, setScripture] = useState<string>(() => (loadProgramDraft() ? "program" : "custom"));
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Video: uses this page's text, design, colours and photo. Options and preview:
+  const [batchCount, setBatchCount] = useState(1);
+  const [previewStyle, setPreviewStyle] = useState<AdStyle>("slide");
+  const [scrub, setScrub] = useState(0);
+  // Autoplay: the preview plays through once when the page opens and when the style changes
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => { setScrub(0); setPlaying(true); }, [previewStyle]);
+  useEffect(() => {
+    if (!playing) return;
+    const start = performance.now() - scrub * 1000;
+    let frame = 0;
+    const tick = () => {
+      const t = Math.min(AD_SECONDS, (performance.now() - start) / 1000);
+      setScrub(t);
+      if (t >= AD_SECONDS) { setPlaying(false); return; }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing]);
+  const [adBusy, setAdBusy] = useState(false);
+  const adCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // Opening the page fills in today's scripture and its reader from the program
   useEffect(() => {
@@ -127,6 +154,55 @@ export default function Thumbnail() {
     })();
     return () => { cancelled = true; };
   }, [data, styleKey, colors, effectiveMode, cinematic, photo, styleKeys]);
+
+  // The video input: the same text, design, colours, cinematic setting and photo as the PNG
+  const videoInput = { data, styleKey, colors, mode: effectiveMode, cine: cinematic, photo };
+
+  // Video preview: the frame at the chosen time
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await loadAdFonts();
+      const cv = adCanvasRef.current;
+      if (cancelled || !cv) return;
+      cv.width = VW; cv.height = VH;
+      const c = cv.getContext("2d");
+      if (!c) return;
+      const scene = buildScene(c, videoInput);
+      drawVideoFrame(c, scene, animsFor(previewStyle, scene.ids), scrub);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, styleKey, colors, effectiveMode, cinematic, photo, previewStyle, scrub]);
+
+  // One video per style in the batch. Each is recorded in real time (12 s) and downloaded.
+  async function downloadAdVideos() {
+    if (adBusy) return;
+    const mime = adMime();
+    if (!mime) { setStatus("This browser cannot record video. Try Chrome, Edge or Firefox."); return; }
+    const styles = pickBatchStyles(batchCount);
+    const slug = (data.title.trim() || "sermon").slice(0, 40).replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "sermon";
+    const ext = mime.startsWith("video/mp4") ? "mp4" : "webm";
+    setAdBusy(true);
+    try {
+      for (let i = 0; i < styles.length; i++) {
+        setStatus(`Recording video ${i + 1} of ${styles.length}: ${AD_STYLE_LABEL[styles[i]]} (${AD_SECONDS} seconds)`);
+        const blob = await recordVideo(videoInput, styles[i], mime);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `video-${slug}-${styles[i]}.${ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      setStatus(`Done: ${styles.length} video${styles.length > 1 ? "s" : ""} downloaded (${styles.map((s) => AD_STYLE_LABEL[s]).join(", ")}).`);
+    } catch (err) {
+      console.error(err);
+      setStatus("Could not record the video. Keep this tab open and try again.");
+    } finally {
+      setAdBusy(false);
+    }
+  }
 
   function pickStyle(key: string) {
     setStyleKey(key);
@@ -273,6 +349,9 @@ export default function Thumbnail() {
           <input className="th-field" value={data.pastor} placeholder="Pastor name" onChange={(e) => { setPastorChoice("custom"); setField("pastor")(e); }} />
           <label>Church name (optional)</label>
           <input className="th-field" value={data.church} placeholder="Church name" onChange={setField("church")} />
+
+          <h2>5. Video</h2>
+          <div className="th-ad-note">The video uses the design, text, colours and photo above, at 1920 × 1080, 12 seconds, 30 fps. Each video in a batch gets a different entry style, picked at random. Everything arrives by 4.2 s, holds, leaves from 8.6 s, and fades to black at the end.</div>
         </section>
 
         <section className="th-card th-preview">
@@ -291,6 +370,28 @@ export default function Thumbnail() {
               </button>
             ))}
           </div>
+
+          <h2>Video ad preview (1920 × 1080)</h2>
+          <canvas className="th-ad-canvas" ref={adCanvasRef} width={VW} height={VH} />
+          <input className="th-scrub" type="range" min={0} max={AD_SECONDS} step={0.1} value={scrub} onChange={(e) => { setPlaying(false); setScrub(Number(e.target.value)); }} aria-label="Preview time" />
+          <div className="th-ad-row">
+            <button className="th-btn secondary" onClick={() => { if (!playing && scrub >= AD_SECONDS) setScrub(0); setPlaying(!playing); }}>
+              {playing ? "Pause" : scrub >= AD_SECONDS ? "Replay" : "Play"}
+            </button>
+            <span className="th-ad-note">{scrub.toFixed(1)} s</span>
+            <select className="th-field" value={previewStyle} onChange={(e) => setPreviewStyle(e.target.value as AdStyle)} aria-label="Preview entry style">
+              {AD_STYLES.map((k) => <option key={k} value={k}>{AD_STYLE_LABEL[k]}</option>)}
+            </select>
+          </div>
+          <div className="th-ad-row">
+            <select className="th-field" value={batchCount} onChange={(e) => setBatchCount(Number(e.target.value))} aria-label="Number of videos">
+              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} video{n > 1 ? "s" : ""}</option>)}
+            </select>
+            <button className="th-btn" disabled={adBusy} onClick={downloadAdVideos}>
+              {adBusy ? "Recording…" : batchCount > 1 ? `Download ${batchCount} videos` : "Download video"}
+            </button>
+          </div>
+          <div className="th-ad-note">Each video records in real time (12 seconds). Keep this tab open and visible while the batch records.</div>
         </section>
       </div>
     </div>

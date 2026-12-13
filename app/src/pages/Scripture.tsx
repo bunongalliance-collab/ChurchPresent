@@ -557,10 +557,11 @@ export default function Scripture() {
   async function save(): Promise<string | null> {
     if (!supabase) { say("Saving needs the Supabase settings in app/.env.local.", true); return null; }
     if (!user) { say("Sign in above to save studies to your account.", true); return null; }
-    if (!title.trim()) { say("Give the study a title first.", true); return null; }
+    const name = presentationName();
+    if (name !== title) setTitle(name);
     const data: StudyData = { ...look, slides };
     const reference = slides.find((s) => s.kind === "passage" && s.title)?.title ?? "";
-    const row = { study_title: title.trim(), reference, data };
+    const row = { study_title: name, reference, data };
     setBusy(true);
     const id = currentId || newId();
     const r = currentId
@@ -572,8 +573,28 @@ export default function Scripture() {
     setCurrentId(id);
     if (r.status === "queued") { say(QUEUED_NOTE); return id; }
     await loadSaved();
-    say(`Saved "${title.trim()}".`);
+    say(`Saved "${name}".`);
     return id;
+  }
+
+  // The study's name when it has none of its own: the passages it holds, e.g. "John 3:16, Romans 8:28"
+  function autoStudyName(): string {
+    const refs = [...new Set(slides.filter((s) => s.kind === "passage" && s.title?.trim()).map((s) => s.title.trim()))];
+    return refs.length ? refs.join(", ") : "Scripture study";
+  }
+  // Keep the name box in step with the passages while the name is still automatic (empty, the default,
+  // or the last automatic name). A name the user typed is kept.
+  const lastAutoName = useRef("Scripture study");
+  useEffect(() => {
+    const auto = autoStudyName();
+    setTitle((cur) => (!cur.trim() || cur === "Scripture study" || cur === lastAutoName.current ? auto : cur));
+    lastAutoName.current = auto;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slides]);
+
+  // The name used on save and on Add to Presentation: the typed name, or the passages when the name is empty or the default
+  function presentationName(): string {
+    return !title.trim() || title === "Scripture study" ? autoStudyName() : title.trim();
   }
 
   // Save the study, then open the Presentation Builder, where it is at the top of Recent scriptures.
@@ -582,15 +603,16 @@ export default function Scripture() {
   const [addedStudies, setAddedStudies] = useState<{ id: string; label: string }[]>([]);
   const [justAdded, setJustAdded] = useState(false);
   async function addToPresentation() {
+    const name = presentationName();
     const id = await save();
     if (!id) return;
-    try { if (title.trim()) sessionStorage.setItem("pendingBuilderTitle", title.trim()); } catch { /* blocked */ }
-    setAddedStudies((cur) => [...cur.filter((x) => x.id !== id), { id, label: title.trim() || "Scripture study" }]);
+    try { sessionStorage.setItem("pendingBuilderTitle", name); } catch { /* blocked */ }
+    setAddedStudies((cur) => [...cur.filter((x) => x.id !== id), { id, label: name }]);
     queueBuilderEntry({ kind: "scripture", id });
-    recordAdded({ id, kind: "scripture", label: title.trim() || "Scripture study" });
+    recordAdded({ id, kind: "scripture", label: name });
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 2500);
-    say(`✓ Added "${title.trim() || "Scripture study"}" to the presentation. Open the Presentation Builder to arrange it.`);
+    say(`✓ Added "${name}" to the presentation. Open the Presentation Builder to arrange it.`);
   }
 
   // Favourite and recently used studies (this browser). Search covers the title, the reference and the passage labels.

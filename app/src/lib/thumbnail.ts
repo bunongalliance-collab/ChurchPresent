@@ -570,8 +570,23 @@ export function layoutBlocks(c, d, L, k) {
     add(t.lines, `${tw} ${t.size}px ${tf}`, "title", t.lh, 26 * k);
   }
   if (d.verseText) {
-    const v = fitText(c, `“${d.verseText}”`, L.width, 150 * k, SERIF, 500, 40 * k, "italic");
-    add(v.lines, `italic 500 ${v.size}px ${SERIF}`, "verse", v.lh, 18 * k);
+    // The verse is always 40 px (scaled with k) and holds at most the lines that fit in 150 px.
+    // Longer text is cut at the last whole word that fits, and "..." is added.
+    const size = 40 * k;
+    const lh = size * 1.15;
+    const maxLines = Math.max(1, Math.floor((150 * k) / lh));
+    const verseFont = `italic 500 ${size}px ${SERIF}`;
+    c.font = verseFont;
+    let lines = wrapText(c, `“${d.verseText}”`, L.width);
+    if (lines.length > maxLines) {
+      const words = d.verseText.split(/\s+/);
+      lines = [];
+      for (let n = words.length - 1; n > 0; n--) {
+        lines = wrapText(c, `“${words.slice(0, n).join(" ")}...”`, L.width);
+        if (lines.length <= maxLines) break;
+      }
+    }
+    add(lines, verseFont, "verse", lh, 18 * k);
   }
   if (d.verseRef) add([d.verseRef.toUpperCase()], `800 ${30 * k}px ${FAM}`, "hi", 36 * k, 14 * k);
   if (d.dateText) blocks.push({ badge: true, text: d.dateText, font: `800 ${26 * k}px ${FAM}`, h: 56 * k, gap: 18 * k });
