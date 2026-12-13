@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import NavBar from "../components/NavBar";
 import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../lib/recorder/follow";
 import { getRemoteCode } from "../lib/remote";
+import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
 import { captionAt, LowerThird } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
@@ -66,6 +67,12 @@ export default function Recorder() {
   const [bytes, setBytes] = useState(0);
   const [saved, setSaved] = useState("");
   const [recError, setRecError] = useState("");
+
+  // Go Live: sends the picture to the church computer's relay, which sends it to Facebook
+  const liveRef = useRef<LiveHandle | null>(null);
+  const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
+  const [liveConfirm, setLiveConfirm] = useState(false);
+  useEffect(() => () => liveRef.current?.stop(), []);
 
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
@@ -228,6 +235,19 @@ export default function Recorder() {
     if (recRef.current?.state !== "inactive") recRef.current?.stop();
   }
 
+  function goLive() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setLiveConfirm(false);
+    liveRef.current?.stop();
+    liveRef.current = startLive(canvas, audioStream.current?.getAudioTracks() ?? [], fps, q.videoBps, setLiveState);
+  }
+
+  function endLive() {
+    liveRef.current?.stop();
+    liveRef.current = null;
+  }
+
   const label = (d: MediaDeviceInfo, i: number, what: string) => d.label || `${what} ${i + 1}`;
   // Warnings about the picture: the camera sending a smaller size or fewer frames than the recording, or the computer falling behind
   const lowRes = mode && mode.height < H;
@@ -250,6 +270,18 @@ export default function Recorder() {
             <h1 className="sr-only">Recorder</h1>
           </div>
           <div className="rc-actions">
+            {liveState.kind === "live" || liveState.kind === "connecting" ? (
+              <button type="button" className="secondary rc-live-stop" onClick={endLive}>
+                {liveState.kind === "live" ? "Stop live" : "Connecting…"}
+              </button>
+            ) : liveConfirm ? (
+              <>
+                <button type="button" className="primary" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
+                <button type="button" className="secondary" onClick={() => setLiveConfirm(false)}>Cancel</button>
+              </>
+            ) : (
+              <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
+            )}
             {rec ? (
               <>
                 <span className="rc-live" role="status"><span className="rc-dot" aria-hidden="true" />REC {clock(now - rec.start)} · {size(bytes)}</span>
@@ -261,6 +293,8 @@ export default function Recorder() {
           </div>
         </header>
         {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
+        {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
+        {liveState.kind === "live" && <p className="rc-msg" role="status">Live on Facebook.</p>}
         {saved && <p className="rc-msg" role="status">{saved}</p>}
 
         <div className="rc-grid">
