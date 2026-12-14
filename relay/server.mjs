@@ -20,6 +20,8 @@ const CONFIG_FILE = path.join(HERE, "stream-config.json");
 const PORT = Number(process.env.RELAY_PORT || 8787);
 const HOST = "127.0.0.1";
 const FB_URL = process.env.FB_RTMP_URL || "rtmps://live-api-s.facebook.com:443/rtmp/";
+// The Windows kit ships ffmpeg.exe next to the relay; otherwise use ffmpeg on PATH
+const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5174")
@@ -166,7 +168,7 @@ async function startStream(ws) {
     return fail("The stream key is not set. Save it in the Facebook live box on the Recorder page.");
   }
 
-  const ff = spawn("ffmpeg", [
+  const ff = spawn(FFMPEG, [
     "-loglevel", "warning",
     "-i", "pipe:0",                       // WebM pieces from the browser
     "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",

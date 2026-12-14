@@ -39,11 +39,9 @@ if (Test-Path (Join-Path $InstallDir ".git")) {
 $RelayDir = Join-Path $InstallDir "relay"
 
 # Write the env file once, with the shared values
-@"
-SUPABASE_URL=$SupabaseUrl
-SUPABASE_ANON_KEY=$SupabaseAnonKey
-ALLOWED_ORIGINS=$AllowedOrigins
-"@ | Set-Content -Path (Join-Path $RelayDir ".env") -Encoding UTF8
+# Written without a byte-order mark: a BOM would hide SUPABASE_URL on the first line
+$envText = "SUPABASE_URL=$SupabaseUrl`nSUPABASE_ANON_KEY=$SupabaseAnonKey`nALLOWED_ORIGINS=$AllowedOrigins`n"
+[System.IO.File]::WriteAllText((Join-Path $RelayDir ".env"), $envText, (New-Object System.Text.UTF8Encoding $false))
 
 Set-Location $RelayDir
 npm install --no-audit --no-fund
