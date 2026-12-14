@@ -6,9 +6,9 @@ $RepoUrl = "https://github.com/bunongalliance-collab/ChurchPresent.git"
 $InstallDir = Join-Path $env:USERPROFILE "ChurchPresent"
 
 # Fill these in ONCE here. Every computer then uses the same values.
-$SupabaseUrl = "PASTE_SUPABASE_URL_HERE"
-$SupabaseAnonKey = "PASTE_SUPABASE_ANON_KEY_HERE"
-$AllowedOrigins = "PASTE_APP_ORIGIN_HERE,http://localhost:5174"
+$SupabaseUrl = "https://zknjbexlwsevmbjbzrhp.supabase.co"
+$SupabaseAnonKey = "sb_publishable_lB6xi7lRA6WlQiJg-4Y65Q_J_W52OU6"
+$AllowedOrigins = "https://churchpresentation-kappa.vercel.app,http://localhost:5174"
 
 function Has($cmd) { return [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 
