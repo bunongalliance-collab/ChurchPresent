@@ -10,7 +10,8 @@ export type LiveState =
   | { kind: "error"; message: string };
 
 export interface LiveHandle { stop(): void }
-export interface LiveAuth { token: string; church: string }
+// keyId: which saved key to stream with (its name is shown on the Recorder; the key itself stays on the relay)
+export interface LiveAuth { token: string; church: string; keyId?: string }
 
 const LIVE_TYPES = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"];
 const NOT_RUNNING = "The relay could not be reached. Check that it is running on the church computer.";
@@ -50,7 +51,8 @@ export function startLive(
 
   onState({ kind: "connecting" });
   try {
-    const q = `church=${encodeURIComponent(auth.church)}&token=${encodeURIComponent(auth.token)}`;
+    const q = `church=${encodeURIComponent(auth.church)}&token=${encodeURIComponent(auth.token)}`
+      + (auth.keyId ? `&key=${encodeURIComponent(auth.keyId)}` : "");
     ws = new WebSocket(`${RELAY_WS}/live?${q}`);
   } catch {
     fail(NOT_RUNNING);

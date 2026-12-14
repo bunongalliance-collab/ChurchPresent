@@ -96,6 +96,7 @@ export default function Recorder() {
   const [relay, setRelay] = useState<RelaySettings | null>(null);
   const [relayErr, setRelayErr] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
   const [pageDraft, setPageDraft] = useState("");
   const [savingRelay, setSavingRelay] = useState(false);
   useEffect(() => {
@@ -111,11 +112,21 @@ export default function Recorder() {
 
   async function saveRelay() {
     setSavingRelay(true);
-    const r = await relaySave(token, churchId, { key: keyDraft, page: pageDraft });
+    const r = await relaySave(token, churchId, { key: keyDraft, name: nameDraft, page: pageDraft });
     setSavingRelay(false);
-    if (r.ok) { setRelay(r.value); setKeyDraft(""); setRelayErr(""); }
+    if (r.ok) { setRelay(r.value); setKeyDraft(""); setNameDraft(""); setRelayErr(""); }
     else setRelayErr(r.message);
   }
+
+  // Picks the key used for the next go-live, or removes the one in use
+  async function changeKey(patch: { select?: string; remove?: string }) {
+    setSavingRelay(true);
+    const r = await relaySave(token, churchId, patch);
+    setSavingRelay(false);
+    if (r.ok) { setRelay(r.value); setRelayErr(""); }
+    else setRelayErr(r.message);
+  }
+  const keyInUse = relay?.keys.find((k) => k.selected);
 
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
@@ -283,7 +294,8 @@ export default function Recorder() {
     if (!canvas) return;
     setLiveConfirm(false);
     liveRef.current?.stop();
-    liveRef.current = startLive(canvas, audioStream.current?.getAudioTracks() ?? [], fps, q.videoBps, { token, church: churchId }, setLiveState);
+    liveRef.current = startLive(canvas, audioStream.current?.getAudioTracks() ?? [], fps, q.videoBps,
+      { token, church: churchId, keyId: keyInUse?.id }, setLiveState);
   }
 
   function endLive() {
@@ -440,11 +452,26 @@ export default function Recorder() {
               <div className="rc-card">
                 <h2>Facebook live</h2>
                 <p className="rc-note"><a href="https://www.facebook.com/live/producer/v2/1556160436331940/stream_setup" target="_blank" rel="noopener noreferrer">Open Live Producer</a></p>
-                <p className="rc-note">{relay?.hasKey ? "A stream key is saved on this computer." : "No stream key is saved yet."}</p>
-                <label htmlFor="rc-fbkey">Stream key</label>
+                {relay && relay.keys.length > 0 ? (
+                  <>
+                    <label htmlFor="rc-keypick">Key in use for going live</label>
+                    <select id="rc-keypick" className="rc-name" value={keyInUse?.id ?? ""} disabled={savingRelay}
+                      onChange={(e) => void changeKey({ select: e.target.value })}>
+                      {relay.keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                    </select>
+                    <button type="button" className="secondary" onClick={() => void changeKey({ remove: keyInUse?.id })}
+                      disabled={savingRelay || !keyInUse}>Remove this key</button>
+                  </>
+                ) : (
+                  <p className="rc-note">No stream key is saved yet.</p>
+                )}
+                <label htmlFor="rc-keyname">Name for the new key</label>
+                <input id="rc-keyname" type="text" maxLength={60} value={nameDraft} placeholder="e.g. Sunday main"
+                  onChange={(e) => setNameDraft(e.target.value)} className="rc-name" />
+                <label htmlFor="rc-fbkey">Add a stream key</label>
                 <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
                   onChange={(e) => setKeyDraft(e.target.value)} className="rc-code"
-                  placeholder={relay?.hasKey ? "Paste a new key to replace it" : "Paste the persistent stream key"} />
+                  placeholder="Paste the persistent stream key" />
                 <label htmlFor="rc-fbpage">Facebook Page name</label>
                 <input id="rc-fbpage" type="text" value={pageDraft} maxLength={100}
                   onChange={(e) => setPageDraft(e.target.value)} className="rc-code" />

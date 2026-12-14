@@ -2730,6 +2730,7 @@ button.primary.rc-stop { background: var(--danger); border-color: var(--danger);
 .rc-mode { border: 0; padding: 0; margin: 0 0 8px; display: flex; gap: 16px; flex-wrap: wrap; }
 .rc-mode legend { font-size: 0.85rem; color: var(--muted); padding: 0; margin-bottom: 4px; }
 .rc-code { font: 600 1.15rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.18em; text-transform: uppercase; }
+.rc-name { font-family: inherit; font-size: 1rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 .rc-url { font: 0.8rem/1.3 ui-monospace, Menlo, monospace; }
 .rc-follow { margin-top: 10px; }
 /* Lower-third overlay for OBS (#lowerthird): nothing but the bar, on a transparent page */

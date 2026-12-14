@@ -4,7 +4,9 @@
 export const RELAY_HTTP = "http://127.0.0.1:8787";
 export const RELAY_WS = "ws://127.0.0.1:8787";
 
-export interface RelaySettings { hasKey: boolean; page: string }
+// Saved keys are shown by name only. "selected" is the key used when going live.
+export interface SavedKey { id: string; name: string; selected: boolean }
+export interface RelaySettings { keys: SavedKey[]; page: string }
 export type RelayResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
 const NOT_RUNNING = "The relay is not running on this computer. Start it, then try again.";
@@ -21,11 +23,12 @@ async function call(path: string, token: string, church: string, init?: RequestI
   }
   const body = (await res.json().catch(() => ({}))) as Partial<RelaySettings> & { error?: string };
   if (!res.ok) return { ok: false, message: body.error || "The relay refused the request." };
-  return { ok: true, value: { hasKey: !!body.hasKey, page: body.page ?? "" } };
+  return { ok: true, value: { keys: Array.isArray(body.keys) ? body.keys : [], page: body.page ?? "" } };
 }
 
 export const relayGet = (token: string, church: string) => call("/settings", token, church);
 
-// Saves the key and/or the Page name. Pass only what changed; an empty key leaves the saved key alone.
-export const relaySave = (token: string, church: string, patch: { key?: string; page?: string }) =>
+// Each call changes one thing. Keys go one way only: they are sent to the relay and never come back.
+export interface RelayPatch { key?: string; name?: string; select?: string; remove?: string; page?: string }
+export const relaySave = (token: string, church: string, patch: RelayPatch) =>
   call("/settings", token, church, { method: "POST", body: JSON.stringify(patch) });

@@ -13,10 +13,12 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG_FILE = path.join(HERE, "stream-config.json");
+// The Windows kit sets RELAY_CONFIG to a fixed folder, so the saved key survives re-extracting the kit
+const CONFIG_FILE = process.env.RELAY_CONFIG || path.join(HERE, "stream-config.json");
 const PORT = Number(process.env.RELAY_PORT || 8787);
 const HOST = "127.0.0.1";
 const FB_URL = process.env.FB_RTMP_URL || "rtmps://live-api-s.facebook.com:443/rtmp/";
@@ -33,19 +35,33 @@ async function readConfig() {
   try { return JSON.parse(await fs.readFile(CONFIG_FILE, "utf8")); } catch { return {}; }
 }
 
+const keyUsable = (key) => !!key && key !== PLACEHOLDER;
+const MAX_KEYS = 20;
+
+// Keys: [{ id, name, key }], plus the id of the key in use and the Page name.
+// A single key saved by an older version becomes the first entry.
 async function loadSettings() {
   const saved = await readConfig();
-  return {
-    key: String(saved.key ?? process.env.FB_STREAM_KEY ?? "").trim(),
-    page: String(saved.page ?? process.env.FB_PAGE_NAME ?? "").trim(),
-  };
+  let keys = Array.isArray(saved.keys) ? saved.keys : [];
+  let selected = saved.selected ?? null;
+  if (!keys.length && !Array.isArray(saved.keys)) {
+    const old = String(saved.key ?? process.env.FB_STREAM_KEY ?? "").trim();
+    if (keyUsable(old)) { keys = [{ id: "k1", name: "Stream key 1", key: old }]; selected = "k1"; }
+  }
+  keys = keys.filter((k) => keyUsable(k.key));
+  if (!keys.some((k) => k.id === selected)) selected = keys[0]?.id ?? null;
+  return { keys, selected, page: String(saved.page ?? process.env.FB_PAGE_NAME ?? "").trim() };
 }
 
-const keyUsable = (key) => !!key && key !== PLACEHOLDER;
+// What the browser may see: names and which one is in use, never the keys
+const publicSettings = (s) => ({
+  keys: s.keys.map((k) => ({ id: k.id, name: k.name, selected: k.id === s.selected })),
+  page: s.page,
+});
 
-async function saveConfig(patch) {
-  const next = { ...(await readConfig()), ...patch };
+async function writeConfig(next) {
   const tmp = `${CONFIG_FILE}.tmp`;
+  await fs.mkdir(path.dirname(CONFIG_FILE), { recursive: true });
   await fs.writeFile(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
   await fs.rename(tmp, CONFIG_FILE);
 }
@@ -110,8 +126,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET") {
-    const s = await loadSettings();
-    return send(200, { hasKey: keyUsable(s.key), page: s.page });
+    return send(200, publicSettings(await loadSettings()));
   }
 
   if (req.method === "POST") {
@@ -123,18 +138,32 @@ const server = http.createServer(async (req, res) => {
     let data;
     try { data = JSON.parse(body || "{}"); } catch { return send(400, { error: "Bad request" }); }
 
-    const patch = {};
+    const wanted = ["key", "select", "remove", "page"].filter((f) => data[f] !== undefined);
+    if (!wanted.length) return send(400, { error: "Nothing to save." });
+
+    const s = await loadSettings();
+    let { keys, selected, page } = s;
     if (typeof data.key === "string" && data.key.trim()) {
       const k = data.key.trim();
       if (!/^\S{8,500}$/.test(k)) return send(400, { error: "That does not look like a stream key. Copy the whole key again." });
-      patch.key = k;
+      if (keys.length >= MAX_KEYS) return send(400, { error: `You can save up to ${MAX_KEYS} keys. Remove one first.` });
+      const name = (typeof data.name === "string" && data.name.trim().slice(0, 60)) || `Stream key ${keys.length + 1}`;
+      const id = randomUUID().slice(0, 8);
+      keys = [...keys, { id, name, key: k }];
+      selected = selected ?? id;
     }
-    if (typeof data.page === "string") patch.page = data.page.trim().slice(0, 100);
-    if (!Object.keys(patch).length) return send(400, { error: "Nothing to save." });
+    if (typeof data.select === "string") {
+      if (!keys.some((k) => k.id === data.select)) return send(400, { error: "That key is not saved." });
+      selected = data.select;
+    }
+    if (typeof data.remove === "string") {
+      keys = keys.filter((k) => k.id !== data.remove);
+      if (selected === data.remove) selected = keys[0]?.id ?? null;
+    }
+    if (typeof data.page === "string") page = data.page.trim().slice(0, 100);
 
-    await saveConfig(patch);
-    const s = await loadSettings();
-    return send(200, { hasKey: keyUsable(s.key), page: s.page });
+    await writeConfig({ keys, selected, page });
+    return send(200, publicSettings(await loadSettings()));
   }
 
   send(405, { error: "Method not allowed" });
@@ -151,10 +180,11 @@ server.on("upgrade", async (req, socket, head) => {
   if (url.pathname !== "/live" || !ORIGINS.includes(origin)) return deny("403 Forbidden");
   const ok = await verifyAdmin(url.searchParams.get("token") || "", url.searchParams.get("church") || "");
   if (!ok) return deny("403 Forbidden");
-  wss.handleUpgrade(req, socket, head, (ws) => startStream(ws));
+  const keyId = url.searchParams.get("key") || "";
+  wss.handleUpgrade(req, socket, head, (ws) => startStream(ws, keyId));
 });
 
-async function startStream(ws) {
+async function startStream(ws, keyId) {
   const fail = (message) => {
     try { ws.send(JSON.stringify({ type: "error", message })); } catch { /* closed */ }
     ws.close();
@@ -162,11 +192,14 @@ async function startStream(ws) {
   if (streamActive) return fail("Another stream is already running on this computer.");
   streamActive = true;
 
-  const { key, page } = await loadSettings();
-  if (!keyUsable(key)) {
+  const s = await loadSettings();
+  const chosen = s.keys.find((k) => k.id === (keyId || s.selected));
+  if (!chosen) {
     streamActive = false;
-    return fail("The stream key is not set. Save it in the Facebook live box on the Recorder page.");
+    return fail("No stream key is saved. Save one in the Facebook live box on the Recorder page.");
   }
+  const { key } = chosen;
+  const { page } = s;
 
   const ff = spawn(FFMPEG, [
     "-loglevel", "warning",
