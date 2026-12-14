@@ -431,11 +431,15 @@ export default function Recorder() {
               <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
             </div>
 
+            <div className="rc-card">
+              <h2>Live stream setup</h2>
+              <p className="rc-note"><a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
+            </div>
+
             {isAdmin && (
               <div className="rc-card">
                 <h2>Facebook live</h2>
                 <p className="rc-note"><a href="https://www.facebook.com/live/producer/v2/1556160436331940/stream_setup" target="_blank" rel="noopener noreferrer">Open Live Producer</a></p>
-                <p className="rc-note">Relay for the computer that streams: <a href="/relay-download/server.mjs" download>server.mjs</a>, <a href="/relay-download/package.json" download>package.json</a>, <a href="/relay-download/package-lock.json" download>package-lock.json</a>, <a href="/relay-download/.env.example" download>.env.example</a>, <a href="/relay-download/SETUP.txt" download>SETUP.txt</a></p>
                 <p className="rc-note">{relay?.hasKey ? "A stream key is saved on this computer." : "No stream key is saved yet."}</p>
                 <label htmlFor="rc-fbkey">Stream key</label>
                 <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
