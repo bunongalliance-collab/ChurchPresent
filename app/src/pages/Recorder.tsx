@@ -6,7 +6,7 @@ import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { useChurch } from "../lib/church";
-import { captionAt, LowerThird } from "../lib/recorder/lowerThird";
+import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
 // Recorder: the camera (a camcorder through a capture card, or a webcam) with the current Program Order item as a
@@ -75,6 +75,10 @@ export default function Recorder() {
   const liveRef = useRef<LiveHandle | null>(null);
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
+  // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
+  const [lowerStyle, setLowerStyle] = useState<LowerStyle>("classic");
+  const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
+  useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
   const [liveNow, setLiveNow] = useState(Date.now());
   useEffect(() => {
@@ -235,7 +239,7 @@ export default function Recorder() {
         ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
       }
       lt.set(live.current, t);
-      lt.draw(ctx, W, H, t);
+      lt.draw(ctx, W, H, t, lookRef.current);
     });
     return () => { stopTicker(); window.clearInterval(count); };
   }, [W, H, fps]);
@@ -439,6 +443,10 @@ export default function Recorder() {
                 <span className="rc-now-k">On screen now</span>
                 {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
               </div>
+              <label htmlFor="rc-lowerstyle">Style</label>
+              <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
+                {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
               <button type="button" className="secondary" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
               <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
             </div>

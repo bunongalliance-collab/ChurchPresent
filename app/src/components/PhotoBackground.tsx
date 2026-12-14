@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { currentChurchId } from "../lib/church";
-import { BUILT_IN_BACKGROUNDS, MAX_SCRIM, builtInPath, clampScrim } from "../lib/background";
+import { BACKGROUND_GROUPS, MAX_SCRIM, builtInPath, clampScrim } from "../lib/background";
 
 // The lyric background photo: pick a photo, see its dark layer strength, or remove it.
 // Photos go to the church's folder in the shared 'lyric-backgrounds' bucket (supabase/lyric-backgrounds.sql),
@@ -51,13 +51,20 @@ export default function PhotoBackground({ photo, scrim, onPhoto, onScrim }: Phot
   return (
     <div className="photo-bg" role="group" aria-label="Background photo">
       <div className="photo-bg-builtin" role="group" aria-label="Calm backgrounds">
-        {BUILT_IN_BACKGROUNDS.map((b) => {
-          const path = builtInPath(b.id);
-          return (
-            <button key={b.id} type="button" className="photo-bg-thumb" aria-label={`${b.label} background`} aria-pressed={photo === path}
-              title={b.label} style={{ backgroundImage: `url(${path})` }} onClick={() => onPhoto(path)} />
-          );
-        })}
+        {BACKGROUND_GROUPS.map((g) => (
+          <div key={g.label} className="photo-bg-group" role="group" aria-label={g.label}>
+            <span className="photo-bg-group-title">{g.label}</span>
+            <div className="photo-bg-group-thumbs">
+              {g.items.map((b) => {
+                const path = builtInPath(b.id);
+                return (
+                  <button key={b.id} type="button" className="photo-bg-thumb" aria-label={`${b.label} background`} aria-pressed={photo === path}
+                    title={b.label} style={{ backgroundImage: `url(${path})` }} onClick={() => onPhoto(path)} />
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
       {photo ? (
         <>

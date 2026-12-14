@@ -4,26 +4,51 @@
 export const DEFAULT_SCRIM = 0.45; // the dark layer's strength: 0 (none) to 0.7 (strong)
 export const MAX_SCRIM = 0.7;
 
-// The calm built-in backgrounds, shipped with the app in public/backgrounds (no upload needed)
-export const BUILT_IN_BACKGROUNDS = [
-  { id: "crimson-satin", label: "Crimson satin" },
-  { id: "green-satin", label: "Green satin" },
-  { id: "crimson-velvet", label: "Crimson velvet" },
-  { id: "wine-velvet", label: "Wine velvet" },
-  { id: "dawn", label: "Dawn" },
-  { id: "sage", label: "Sage" },
-  { id: "linen", label: "Linen" },
-  { id: "mist", label: "Mist" },
-  { id: "dusk", label: "Dusk" },
-  { id: "night", label: "Night" },
-] as const;
+// The calm built-in backgrounds, shipped with the app in public/backgrounds (no upload needed).
+// The picker shows them in these groups, in this order. The first group is the newest.
+export const BACKGROUND_GROUPS: { label: string; items: { id: string; label: string }[] }[] = [
+  { label: "Satin waves", items: [
+    { id: "satin-navy", label: "Navy satin" },
+    { id: "satin-burgundy", label: "Burgundy satin" },
+    { id: "satin-teal", label: "Teal satin" },
+    { id: "satin-green", label: "Green satin waves" },
+    { id: "satin-charcoal", label: "Charcoal satin waves" },
+    { id: "satin-brown", label: "Brown satin waves" },
+  ] },
+  { label: "Matte waves", items: [
+    { id: "matte-navy", label: "Navy matte" },
+    { id: "matte-burgundy", label: "Burgundy matte" },
+    { id: "matte-teal", label: "Teal matte" },
+  ] },
+  { label: "Dark and subtle", items: [
+    { id: "deep-green-light", label: "Green light" },
+    { id: "charcoal-shade", label: "Charcoal shade" },
+    { id: "brown-band", label: "Brown band" },
+    { id: "deep-green", label: "Deep green" },
+    { id: "charcoal-grain", label: "Charcoal grain" },
+    { id: "warm-brown", label: "Warm brown" },
+  ] },
+  { label: "Velvet and satin photos", items: [
+    { id: "crimson-satin", label: "Crimson satin" },
+    { id: "green-satin", label: "Green satin" },
+    { id: "crimson-velvet", label: "Crimson velvet" },
+    { id: "wine-velvet", label: "Wine velvet" },
+  ] },
+  { label: "Plain", items: [
+    { id: "linen", label: "Linen" },
+    { id: "night", label: "Night" },
+  ] },
+];
+export const BUILT_IN_BACKGROUNDS = BACKGROUND_GROUPS.flatMap((g) => g.items);
+// Taken out of the picker, but their files stay, so slides that already use them still show them
+const RETIRED_IDS = ["dawn", "dusk", "mist", "sage"];
 export const builtInPath = (id: string) => `/backgrounds/${id}.jpg`;
 
 // Only a web address (our Supabase photo bucket) or one of the built-in backgrounds is allowed into the CSS.
 // Anything else falls back to the colour.
 export function safePhotoUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  if (BUILT_IN_BACKGROUNDS.some((b) => builtInPath(b.id) === url)) return url;
+  if ([...BUILT_IN_BACKGROUNDS.map((b) => b.id), ...RETIRED_IDS].some((id) => builtInPath(id) === url)) return url;
   if (!/^https:\/\//i.test(url)) return null;
   if (/["'()\\\s<>]/.test(url)) return null;
   return url;

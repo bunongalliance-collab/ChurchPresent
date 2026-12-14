@@ -17,7 +17,20 @@ export const sameCaption = (a: Caption | null, b: Caption | null) =>
   a === b || (!!a && !!b && a.title === b.title && a.subtitle === b.subtitle);
 
 // The bar's look. These are video graphics burned into the recording, so they are fixed colours, not theme tokens.
-export interface LowerThirdLook { panel: string; accent: string; title: string; subtitle: string; font: string }
+// classic uses the colours in the look; the other styles have fixed colours of their own.
+export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps";
+export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
+  { id: "classic", label: "Classic (current)" },
+  { id: "glass", label: "Frosted glass" },
+  { id: "serif", label: "Serif cinematic" },
+  { id: "cream", label: "Cream card" },
+  { id: "bare", label: "Bare text, gold underline" },
+  { id: "caps", label: "Spaced capitals" },
+];
+const SERIF = 'Georgia, "Times New Roman", serif';
+const SANS = "Nunito, Arial, sans-serif";
+
+export interface LowerThirdLook { panel: string; accent: string; title: string; subtitle: string; font: string; style?: LowerStyle }
 export const DEFAULT_LOOK: LowerThirdLook = {
   panel: "rgba(18, 46, 37, 0.88)", accent: "#F2C14E", title: "#FFFFFF", subtitle: "#D3E7DB", font: "Nunito, Arial, sans-serif",
 };
@@ -60,41 +73,115 @@ export class LowerThird {
     const p = this.progress(now);
     const cap = this.shown;
     if (!cap || p <= 0) return;
+    const style = look.style ?? "classic";
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
     const margin = 80 * s;
-    const titlePx = 56 * s;
-    const subPx = 36 * s;
-    const padX = 34 * s;
-    const accentW = 14 * s;
+    // The new styles sit closer to the bottom edge, with more room inside the box around the text
+    const bottom = style === "classic" ? margin : 56 * s;
+    const serif = style === "serif" || style === "cream" || style === "bare";
+    const fam = serif ? SERIF : style === "classic" ? look.font : SANS;
+    const titlePx = (serif ? 60 : 56) * s;
+    const subPx = (serif ? 34 : style === "caps" ? 26 : 36) * s;
+    const padX = (style === "classic" ? 34 : style === "glass" ? 44 : style === "bare" ? 8 : style === "caps" ? 48 : 48) * s;
+    const accentW = style === "classic" ? 14 * s : 0;
     const maxText = W - 2 * margin - accentW - 2 * padX;
     ctx.save();
     ctx.textBaseline = "alphabetic";
-    ctx.font = `700 ${titlePx}px ${look.font}`;
+    ctx.font = `700 ${titlePx}px ${fam}`;
     const title = fit(ctx, cap.title, maxText);
     const tw = ctx.measureText(title).width;
-    ctx.font = `400 ${subPx}px ${look.font}`;
-    const sub = cap.subtitle ? fit(ctx, cap.subtitle, maxText) : "";
+    const spaced = style === "caps" && "letterSpacing" in ctx;
+    if (spaced) ctx.letterSpacing = `${3 * s}px`;
+    ctx.font = `400 ${subPx}px ${fam}`;
+    const sub = cap.subtitle ? fit(ctx, style === "caps" ? cap.subtitle.toUpperCase() : cap.subtitle, maxText) : "";
     const sw = sub ? ctx.measureText(sub).width : 0;
+    if (spaced) ctx.letterSpacing = "0px";
     const boxW = accentW + 2 * padX + Math.max(tw, sw);
-    const boxH = (sub ? 150 : 104) * s;
+    const boxH = style === "classic" ? (sub ? 150 : 104) * s
+      : style === "bare" ? (sub ? 140 : 100) * s
+      : style === "caps" ? (sub ? 170 : 120) * s
+      : (sub ? 196 : 132) * s;
     const x = margin - (1 - p) * (boxW * 0.35);
-    const y = H - margin - boxH;
+    const y = H - bottom - boxH;
     ctx.globalAlpha = p;
-    ctx.fillStyle = look.panel;
-    ctx.fillRect(x, y, boxW, boxH);
-    ctx.fillStyle = look.accent;
-    ctx.fillRect(x, y, accentW, boxH);
     const tx = x + accentW + padX;
-    ctx.fillStyle = look.title;
-    ctx.font = `700 ${titlePx}px ${look.font}`;
-    ctx.fillText(title, tx, y + (sub ? 70 : 72) * s);
+    const titleY = y + (style === "classic" ? (sub ? 70 : 72)
+      : style === "bare" ? 64
+      : style === "caps" ? 74
+      : style === "cream" ? (sub ? 84 : 88)
+      : (sub ? 84 : 88)) * s;
+    const subY = y + (style === "classic" ? 122 : style === "bare" ? 128 : style === "caps" ? 130 : style === "cream" ? 150 : 150) * s;
+
+    if (style === "classic") {
+      ctx.fillStyle = look.panel;
+      ctx.fillRect(x, y, boxW, boxH);
+      ctx.fillStyle = look.accent;
+      ctx.fillRect(x, y, accentW, boxH);
+    } else if (style === "glass") {
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = 36 * s; ctx.shadowOffsetY = 10 * s;
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 12 * s); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 2 * s;
+      ctx.beginPath(); ctx.roundRect(x, y, boxW, boxH, 12 * s); ctx.stroke();
+      if (sub) { ctx.fillStyle = "#F2C14E"; ctx.fillRect(tx, y + 106 * s, 56 * s, 3 * s); }
+    } else if (style === "serif") {
+      // soft dark fade at the bottom of the frame, then the panel and a thin gold frame inside it
+      fadeBottom(ctx, W, H, s);
+      const pg = ctx.createLinearGradient(x, y, x, y + boxH);
+      pg.addColorStop(0, "rgba(20, 50, 41, 0.95)"); pg.addColorStop(1, "rgba(8, 26, 21, 0.92)");
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 30 * s; ctx.shadowOffsetY = 8 * s;
+      ctx.fillStyle = pg; ctx.fillRect(x, y, boxW, boxH);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(226, 194, 122, 0.7)"; ctx.lineWidth = 1.5 * s;
+      ctx.strokeRect(x + 10 * s, y + 10 * s, boxW - 20 * s, boxH - 20 * s);
+    } else if (style === "cream") {
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.4)"; ctx.shadowBlur = 30 * s; ctx.shadowOffsetY = 8 * s;
+      ctx.fillStyle = "#F7EFD9"; ctx.fillRect(x, y, boxW, boxH);
+      ctx.restore();
+      ctx.fillStyle = "#C9A24E"; ctx.fillRect(x, y + boxH - 6 * s, boxW, 6 * s);
+    } else if (style === "bare") {
+      // no panel: the text sits on the picture, with a soft shadow for legibility
+      fadeBottom(ctx, W, H, s);
+      ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = 18 * s; ctx.shadowOffsetY = 3 * s;
+      ctx.fillStyle = "#F2C14E"; ctx.fillRect(tx, y + 88 * s, 180 * s, 4 * s);
+    } else {
+      // spaced capitals on a deep green bar, with a gold line fading along its base
+      const pg = ctx.createLinearGradient(x, y, x + boxW, y);
+      pg.addColorStop(0, "rgba(16, 42, 34, 0.94)"); pg.addColorStop(1, "rgba(16, 42, 34, 0.78)");
+      ctx.fillStyle = pg; ctx.fillRect(x, y, boxW, boxH);
+      const gl = ctx.createLinearGradient(x, 0, x + boxW, 0);
+      gl.addColorStop(0, "rgba(242, 193, 78, 1)"); gl.addColorStop(1, "rgba(242, 193, 78, 0)");
+      ctx.fillStyle = gl; ctx.fillRect(x, y + boxH - 4 * s, boxW, 4 * s);
+    }
+
+    const titleColor = style === "classic" ? look.title
+      : style === "glass" ? "#FFFFFF" : style === "cream" ? "#1D503A"
+      : style === "caps" ? "#FFFFFF" : "#FFFFFF";
+    const subColor = style === "classic" ? look.subtitle
+      : style === "glass" ? "rgba(235,244,238,0.92)" : style === "serif" ? "#E2C27A"
+      : style === "cream" ? "#6B5A2E" : style === "bare" ? "#EDE6D3" : "#F2C14E";
+    ctx.fillStyle = titleColor;
+    ctx.font = `700 ${titlePx}px ${fam}`;
+    ctx.fillText(title, tx, titleY);
     if (sub) {
-      ctx.fillStyle = look.subtitle;
-      ctx.font = `400 ${subPx}px ${look.font}`;
-      ctx.fillText(sub, tx, y + 122 * s);
+      ctx.fillStyle = subColor;
+      ctx.font = `400 ${subPx}px ${fam}`;
+      if (spaced && "letterSpacing" in ctx) ctx.letterSpacing = `${3 * s}px`;
+      ctx.fillText(sub, tx, subY);
     }
     ctx.restore();
   }
+}
+
+// A soft dark fade across the bottom of the frame, for the styles that sit on the picture
+function fadeBottom(ctx: CanvasRenderingContext2D, W: number, H: number, s: number) {
+  const f = ctx.createLinearGradient(0, H - 300 * s, 0, H);
+  f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "rgba(0,0,0,0.38)");
+  ctx.fillStyle = f; ctx.fillRect(0, H - 300 * s, W, 300 * s);
 }
 
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
