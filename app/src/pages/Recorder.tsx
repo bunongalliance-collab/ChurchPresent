@@ -434,6 +434,7 @@ export default function Recorder() {
             {isAdmin && (
               <div className="rc-card">
                 <h2>Facebook live</h2>
+                <p className="rc-note">Relay for the computer that streams: <a href="/relay-download/server.mjs" download>server.mjs</a>, <a href="/relay-download/package.json" download>package.json</a>, <a href="/relay-download/package-lock.json" download>package-lock.json</a>, <a href="/relay-download/.env.example" download>.env.example</a>, <a href="/relay-download/SETUP.txt" download>SETUP.txt</a></p>
                 <p className="rc-note">{relay?.hasKey ? "A stream key is saved on this computer." : "No stream key is saved yet."}</p>
                 <label htmlFor="rc-fbkey">Stream key</label>
                 <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}

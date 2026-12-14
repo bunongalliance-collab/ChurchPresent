@@ -1,0 +1,10 @@
+Church live relay: setup (one computer at the church)
+
+1. Install Node.js (LTS) from nodejs.org, and ffmpeg (ffmpeg.org).
+2. Put these four files in one folder.
+3. Copy .env.example to a file named .env. Fill in SUPABASE_URL and SUPABASE_ANON_KEY (the same values the app uses) and ALLOWED_ORIGINS (the app's web address).
+4. Open a terminal in that folder and run: npm install
+5. Run: npm start   (keep this window open while going live)
+6. On the Recorder page, sign in as a church admin. In the Facebook live box, paste the stream key and the Page name, then Save.
+
+Never share your .env file. The Facebook stream key is saved in the app, not in these files.

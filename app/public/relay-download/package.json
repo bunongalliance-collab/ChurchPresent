@@ -1,0 +1,14 @@
+{
+  "name": "church-live-relay",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sends the church app's Recorder video to Facebook Live (runs on the church computer)",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node --env-file=.env server.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
