@@ -1,9 +1,9 @@
 /* Bunong Bible reader. Its own page, so it does not use the team app's index.css.
    Layout: one centred reading column (720px), header aligned to it; panels are bottom sheets on phones, centred dialogs on desktop. */
 :root {
-  --bg: #F1E4D8; --surface: #FBF6F0; --fg: #3A302C; --muted: #6F5A4D; --line: #B49A87;
-  --sage: #6F5A4D; --on-sage: #F1E4D8; --sage-soft: #E6CBBE; --clay: #6F5A4D; --gold: #6F5A4D; --hl: #D8A99B;
-  --scrim: rgba(58, 48, 44, .32); --shadow: rgba(58, 48, 44, .14);
+  --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --muted: #6b665c; --line: #e6e1d6;
+  --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8;
+  --scrim: rgba(38, 36, 31, .32); --shadow: rgba(0, 0, 0, .12);
   --fb: #1877F2; --fb-hover: #0F63D6; --on-fb: #ffffff;   /* Facebook's own blue, for Facebook buttons only */
   --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
   --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -12,16 +12,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #3A302C; --surface: #463B36; --fg: #F1E4D8; --muted: #C4AE9F; --line: #5C4F48;
-    --sage: #D8A99B; --on-sage: #3A302C; --sage-soft: #54463F; --clay: #D8A99B; --gold: #D8A99B; --hl: #6E5248;
-    --scrim: rgba(20, 16, 14, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
+    --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --muted: #C2BBB4; --line: #48423E;
+    --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
+    --scrim: rgba(10, 9, 8, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
   --fb: #1877F2; --fb-hover: #3B8CF5; --on-fb: #ffffff;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #3A302C; --surface: #463B36; --fg: #F1E4D8; --muted: #C4AE9F; --line: #5C4F48;
-  --sage: #D8A99B; --on-sage: #3A302C; --sage-soft: #54463F; --clay: #D8A99B; --gold: #D8A99B; --hl: #6E5248;
-  --scrim: rgba(20, 16, 14, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
+  --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --muted: #C2BBB4; --line: #48423E;
+  --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
+  --scrim: rgba(10, 9, 8, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -86,14 +86,14 @@ main { padding-block: 28px calc(96px + env(safe-area-inset-bottom, 0px)); }
 @media (prefers-reduced-motion: reduce) { .actions.near { transition: none; } }
 /* Go to Scripture: always on screen, with the number of passages waiting */
 .actions .go { position: relative; }
-.actions .go .badge { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--sage); color: var(--on-sage); font-size: 11px; font-weight: 600; line-height: 19px; text-align: center; font-variant-numeric: tabular-nums; }
+.actions .go .badge { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--sage); color: var(--surface); font-size: 11px; font-weight: 600; line-height: 19px; text-align: center; font-variant-numeric: tabular-nums; }
 .actions .lab { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .actions button { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--muted); border: 1px solid var(--line); box-shadow: 0 4px 14px var(--shadow); transition: transform .15s; }
 .actions button:hover:not(:disabled) { color: var(--fg); transform: scale(1.06); }
 .actions button:disabled { opacity: .4; box-shadow: none; cursor: default; }
 .actions .mk-slides { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .actions .mk-slides:hover { color: var(--bg); }
-.actions button[aria-pressed="true"] { background: var(--sage); border-color: var(--sage); color: var(--on-sage); }
+.actions button[aria-pressed="true"] { background: var(--sage); border-color: var(--sage); color: var(--surface); }
 
 
 .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; }
@@ -150,7 +150,7 @@ kbd { font: 600 11px var(--sans); border: 1px solid var(--line); border-bottom-w
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin-top: 8px; }
 .grid button { min-height: 48px; border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; font-size: 15px; }
 .grid button:hover { border-color: var(--sage); }
-.grid button[aria-current="true"] { background: var(--sage); border-color: var(--sage); color: var(--on-sage); font-weight: 600; }
+.grid button[aria-current="true"] { background: var(--sage); border-color: var(--sage); color: var(--surface); font-weight: 600; }
 .hint { font-size: 13px; color: var(--muted); margin: 12px 0 0; line-height: 1.5; }
 .item { border-bottom: 1px solid var(--line); padding: 14px 0; }
 .item .r { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -167,7 +167,7 @@ textarea { width: 100%; min-height: 110px; font: 15px/1.5 var(--sans); color: va
 .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .btn { padding: 10px 16px; min-height: 44px; border-radius: 10px; font-weight: 600; font-size: 14px; border: 1px solid var(--line); flex: none; }
 .btn:hover { border-color: var(--sage); }
-.btn.pri { background: var(--sage); border-color: var(--sage); color: var(--on-sage); }
+.btn.pri { background: var(--sage); border-color: var(--sage); color: var(--surface); }
 .row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .row .k { font-weight: 600; } .row .d { font-size: 13px; color: var(--muted); line-height: 1.45; }
 .prog { width: 100%; margin-top: 12px; accent-color: var(--sage); }

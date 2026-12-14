@@ -6,6 +6,10 @@ export const MAX_SCRIM = 0.7;
 
 // The calm built-in backgrounds, shipped with the app in public/backgrounds (no upload needed)
 export const BUILT_IN_BACKGROUNDS = [
+  { id: "crimson-satin", label: "Crimson satin" },
+  { id: "green-satin", label: "Green satin" },
+  { id: "crimson-velvet", label: "Crimson velvet" },
+  { id: "wine-velvet", label: "Wine velvet" },
   { id: "dawn", label: "Dawn" },
   { id: "sage", label: "Sage" },
   { id: "linen", label: "Linen" },
