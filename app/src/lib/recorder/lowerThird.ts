@@ -63,6 +63,9 @@ export const DEFAULT_LOOK: LowerThirdLook = {
 
 const IN_MS = 450;
 const OUT_MS = 250;
+// The Christmas style is slower and softer
+const SLOW_IN_MS = 800;
+const SLOW_OUT_MS = 550;
 
 // Keeps what is on screen and animates between captions: the old bar slides out, then the new one slides in.
 export class LowerThird {
@@ -71,6 +74,7 @@ export class LowerThird {
   private phase: "idle" | "in" | "out" = "idle";
   private t0 = 0;
   private shownAt = 0; // when the current caption came on screen
+  private slow = false; // the Christmas style moves more slowly, so its changes are soft
 
   set(next: Caption | null, now: number) {
     if (sameCaption(next, this.target)) return;
@@ -89,21 +93,25 @@ export class LowerThird {
   // 0 = hidden, 1 = fully on screen
   private progress(now: number): number {
     const t = now - this.t0;
-    if (this.phase === "in") { if (t >= IN_MS) { this.phase = "idle"; return 1; } return ease(t / IN_MS); }
+    const inMs = this.slow ? SLOW_IN_MS : IN_MS;
+    const outMs = this.slow ? SLOW_OUT_MS : OUT_MS;
+    if (this.phase === "in") { if (t >= inMs) { this.phase = "idle"; return 1; } return ease(t / inMs); }
     if (this.phase === "out") {
-      if (t >= OUT_MS) { this.startIn(now); return 0; }
-      return 1 - ease(t / OUT_MS);
+      if (t >= outMs) { this.startIn(now); return 0; }
+      return 1 - ease(t / outMs);
     }
     return this.shown ? 1 : 0;
   }
 
   draw(ctx: CanvasRenderingContext2D, W: number, H: number, now: number, look: LowerThirdLook = DEFAULT_LOOK) {
+    const style = look.style ?? "classic";
+    this.slow = style === "christmas";
     const p = this.progress(now);
     const cap = this.shown;
+    // The Christmas badge stays still while one caption changes to the next; only the strip moves
+    if (style === "christmas") { if (cap) this.drawChristmas(ctx, cap, p, now, W, H, H / 1080, !!this.target); return; }
     if (!cap || p <= 0) return;
-    const style = look.style ?? "classic";
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
-    if (style === "christmas") { this.drawChristmas(ctx, cap, p, now, W, H, s); return; }
     const margin = 80 * s;
     // The new styles sit closer to the bottom edge, with more room inside the box around the text
     const bottom = style === "classic" ? margin : 56 * s;
@@ -218,7 +226,9 @@ export class LowerThird {
   // The Christmas bar: a crimson event badge joined to a dark info strip with the title and subtitle.
   // Sizes are the 1920 x 1080 sizes of the design, scaled by s. The badge rises and fades in; the strip is
   // revealed from its left edge. A verse marked to be read replaces the subtitle, wrapped over several lines.
-  private drawChristmas(ctx: CanvasRenderingContext2D, cap: Caption, p: number, now: number, W: number, H: number, s: number) {
+  // live: a caption is still wanted (the bar is changing or staying). Then the badge stays fully shown; only when the
+  // whole bar is leaving does the badge fade with the strip.
+  private drawChristmas(ctx: CanvasRenderingContext2D, cap: Caption, p: number, now: number, W: number, H: number, s: number, live: boolean) {
     const left = 96 * s;
     const bottom = H - 36 * s;
     const padY = 16 * s;
@@ -276,8 +286,10 @@ export class LowerThird {
     const stripX = left + badgeW - overlap;
 
     // Strip, revealed from its left edge
-    const reveal = ease(p);
+    // Soft start and end: the strip eases in and out, and fades with its reveal
+    const reveal = p * p * (3 - 2 * p);
     ctx.save();
+    ctx.globalAlpha = Math.min(1, reveal * 1.25);
     ctx.beginPath(); ctx.rect(stripX, top - 2 * s, stripW * reveal, stripH + 4 * s); ctx.clip();
     ctx.fillStyle = "rgba(15, 18, 23, 0.9)";
     ctx.beginPath(); ctx.roundRect(stripX, top, stripW, stripH, [0, 12 * s, 12 * s, 0]); ctx.fill();
@@ -301,9 +313,9 @@ export class LowerThird {
     ctx.restore();
 
     // Badge: rises 28 px into place and fades in, in front of the strip's left end
-    const by = top + (1 - ease(p)) * 28 * s;
+    const by = top;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, p) * (ctx.globalAlpha || 1);
+    ctx.globalAlpha = live ? 1 : p;
     const bg = ctx.createLinearGradient(left, by, left + badgeW, by + stripH);
     bg.addColorStop(0, "#941923"); bg.addColorStop(1, "#3d060b");
     ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 28 * s; ctx.shadowOffsetY = 14 * s;
