@@ -213,14 +213,31 @@ export function buildOutput(slideList: StudySlide[], look: Look): { size: number
     const lines = carryFormatting(sl.text.split("\n").filter((l) => l.trim()));
     if (!lines.length) continue;
     if (sl.kind === "passage") {
+      // A blank line starts a new slide: each group of lines between blank lines is laid out on its own
+      const groupOf: number[] = [];
+      let group = 0;
+      let sawText = false;
+      for (const raw of sl.text.split("\n")) {
+        if (!raw.trim()) { if (sawText) { group++; sawText = false; } continue; }
+        groupOf.push(group);
+        sawText = true;
+      }
       // One font size for the whole passage. Words wrap at word boundaries; the space decides how many lines fit.
       const marked = lines.map((l) => markVerses(l, look.verseNumbers));
       const words = marked.join(" ").split(/\s+/).filter(Boolean);
       const manual = sl.fmt?.size || look.customSize;
       const measure = browserMeasure(look.font);
       const size = manual > 0 ? manual : passageAutoSize(words, look.font, RECOMMENDED_PT, measure);
-      const laidOut = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, SCRIPTURE_BOX_H, measure);
-      const tooWide = laidOut.tooWide;
+      const laidSlides: string[][] = [];
+      const tooWide: string[] = [];
+      for (let g = 0; g <= group; g++) {
+        const groupWords = marked.filter((_, i) => groupOf[i] === g).join(" ").split(/\s+/).filter(Boolean);
+        if (!groupWords.length) continue;
+        const part = layoutPassage(groupWords, look.font, size, SCRIPTURE_BOX_W, SCRIPTURE_BOX_H, measure);
+        laidSlides.push(...part.slides);
+        tooWide.push(...part.tooWide);
+      }
+      const laidOut = { slides: laidSlides, tooWide };
       // Colours and bold/italic carry from one row to the next, so every row of a coloured run is coloured
       const laid = carryFormattingSlides(laidOut.slides);
       tooWide.forEach((w) => warnings.push(`A word is too wide for the slide at ${size} pt: “${w.replace(/[\u0001-\u0003]/g, "")}”. Reduce the font size.`));
