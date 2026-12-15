@@ -2,6 +2,8 @@
 // like a news broadcast name bar. Pure lookup plus canvas drawing; no React.
 import type { DeckItem, ProjSlide } from "../../pages/Projector";
 import { stripMarkers } from "../richtext";
+import { fit, wrapLines, ease } from "./lowerText";
+import { drawNoel, isNoelStyle, NOEL_STYLES, type NoelStyle } from "./lowerNoel";
 
 // read: a verse shown in place of the subtitle while it is read (ms = reading time)
 export interface Caption { title: string; subtitle: string; read?: { text: string; ms: number } }
@@ -43,7 +45,7 @@ export const sameCaption = (a: Caption | null, b: Caption | null) =>
 
 // The bar's look. These are video graphics burned into the recording, so they are fixed colours, not theme tokens.
 // classic uses the colours in the look; the other styles have fixed colours of their own.
-export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps" | "christmas";
+export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps" | "christmas" | NoelStyle;
 export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
   { id: "classic", label: "Classic (current)" },
   { id: "glass", label: "Frosted glass" },
@@ -52,6 +54,7 @@ export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
   { id: "bare", label: "Bare text, gold underline" },
   { id: "caps", label: "Spaced capitals" },
   { id: "christmas", label: "Christmas (badge and strip)" },
+  ...NOEL_STYLES,
 ];
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = "Nunito, Arial, sans-serif";
@@ -110,6 +113,7 @@ export class LowerThird {
     const cap = this.shown;
     // The Christmas badge stays still while one caption changes to the next; only the strip moves
     if (style === "christmas") { if (cap) this.drawChristmas(ctx, cap, p, now, W, H, H / 1080, !!this.target); return; }
+    if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, W, H, !!cap.read && now - this.shownAt < cap.read.ms); return; }
     if (!cap || p <= 0) return;
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
     const margin = 80 * s;
@@ -348,33 +352,9 @@ export class LowerThird {
   }
 }
 
-// Words wrapped to the frame's width, at most four lines; a longer verse ends with an ellipsis on its last line
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let cur = "";
-  for (const w of words) {
-    const next = cur ? `${cur} ${w}` : w;
-    if (cur && ctx.measureText(next).width > max) { lines.push(cur); cur = w; } else cur = next;
-  }
-  if (cur) lines.push(cur);
-  if (lines.length <= 4) return lines;
-  return [...lines.slice(0, 3), fit(ctx, lines.slice(3).join(" "), max)];
-}
-
 // A soft dark fade across the bottom of the frame, for the styles that sit on the picture
 function fadeBottom(ctx: CanvasRenderingContext2D, W: number, H: number, s: number) {
   const f = ctx.createLinearGradient(0, H - 300 * s, 0, H);
   f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "rgba(0,0,0,0.38)");
   ctx.fillStyle = f; ctx.fillRect(0, H - 300 * s, W, 300 * s);
-}
-
-const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-
-// Shorten with an ellipsis when the text is wider than the frame allows
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
-  if (ctx.measureText(text).width <= max) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
-  return `${t.trimEnd()}…`;
 }

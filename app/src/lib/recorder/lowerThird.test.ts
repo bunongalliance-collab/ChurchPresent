@@ -23,8 +23,11 @@ function fakeCtx() {
 const cap: Caption = { title: "Opening Prayer", subtitle: "Pastor Nguyen" };
 
 describe("lower third styles", () => {
-  it("offers seven styles", () => {
-    expect(LOWER_STYLES.map((s) => s.id)).toEqual(["classic", "glass", "serif", "cream", "bare", "caps", "christmas"]);
+  it("offers the original styles and the six Noel designs", () => {
+    expect(LOWER_STYLES.map((s) => s.id)).toEqual([
+      "classic", "glass", "serif", "cream", "bare", "caps", "christmas",
+      "noel-evergreen", "noel-aurora", "noel-snowfall", "noel-candle", "noel-sanctuary", "noel-dawn",
+    ]);
   });
 
   for (const { id } of LOWER_STYLES) {
