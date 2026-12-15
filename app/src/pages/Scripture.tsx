@@ -177,7 +177,7 @@ async function fetchVerse(bible: string, code: string, ch: number, v: number): P
 // Rows for the projector and the .pptx, using the shared engine for passage and custom text
 // A slide's own format: text formatting, plus its font size (pt) and background colour
 // photo: this slide's own background photo; "" means no photo on this slide (even if the page has one); unset means the page's photo
-type SlideFormat = SlideFmt & { size?: number; bg?: string; numColor?: string; photo?: string; scrim?: number };
+type SlideFormat = SlideFmt & { size?: number; bg?: string; numColor?: string; photo?: string; scrim?: number; read?: boolean };
 export interface OutSlide { label: string; ref?: string; rows: string[]; wrap?: boolean; verse: boolean; align?: "left" | "center" | "right" | "justify"; fmt?: SlideFormat; bg?: string; fg?: string; font?: string; size?: number; numColor?: string; segs?: RichSeg[][]; photo?: string; scrim?: number }
 
 
@@ -966,7 +966,7 @@ export default function Scripture() {
     align: { value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) },
     valign: { value: look.valign, options: [{ v: "auto", label: "Auto", path: "" }, { v: "top", label: "Top", path: "" }, { v: "middle", label: "Middle", path: "" }, { v: "bottom", label: "Bottom", path: "" }], onChange: (v) => setLook({ ...look, valign: v as Look["valign"] }) },
     onClear: clearMarkers,
-    onReset: () => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) }),
+    onReset: () => update(selected.id, { fmt: selected.fmt?.read ? { read: true } : undefined, text: stripMarkers(selected.text) }),
     lists: { active: activeListAt(selected.text, sel.start, sel.end), onList: applyList },
   } : null;
 
@@ -1178,6 +1178,12 @@ export default function Scripture() {
                     <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
                     {selected.kind === "passage" && selected.text.trim() && (
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
+                    )}
+                    {selected.kind === "passage" && (
+                      <label className="sc-read">
+                        <input type="checkbox" checked={!!selected.fmt?.read} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, read: e.target.checked } })} />
+                        Read on the lower third
+                      </label>
                     )}
                   </div>
                   {fmt && step === 1 && <FormatCard {...fmt} />}

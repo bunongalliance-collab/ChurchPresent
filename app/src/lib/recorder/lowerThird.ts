@@ -1,11 +1,25 @@
 // The Recorder's lower third: the current Program Order item (title and sub-items), drawn onto the video
 // like a news broadcast name bar. Pure lookup plus canvas drawing; no React.
-import type { DeckItem } from "../../pages/Projector";
+import type { DeckItem, ProjSlide } from "../../pages/Projector";
+import { stripMarkers } from "../richtext";
 
-export interface Caption { title: string; subtitle: string }
+// read: a verse shown in place of the subtitle while it is read (ms = reading time)
+export interface Caption { title: string; subtitle: string; read?: { text: string; ms: number } }
 
 // What one slide says about itself: a scripture reference, or a lyric section label
-export interface SlideCue { ref?: string; label?: string }
+export interface SlideCue { ref?: string; label?: string; read?: boolean; text?: string }
+
+// The cue a slide sends to the lower third: its reference or label, and its verse text when it is marked to be read
+export function slideCue(sl: ProjSlide): SlideCue {
+  const text = (sl.rows ?? []).map((r) => stripMarkers(r)).join(" ").replace(/[\u0001-\u0003]/g, "").replace(/\s+/g, " ").trim();
+  return { ref: sl.ref || undefined, label: sl.label || undefined, read: !!sl.fmt?.read, text: text || undefined };
+}
+
+// Reading time for a verse: 150 words a minute, between 4 and 20 seconds
+export function readMs(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(20000, Math.max(4000, (words / 150) * 60000));
+}
 
 // The Program Order item that holds slide `index`. Older decks have only the joined title ("Item: detail").
 // The subtitle is the slide's passage reference or section label when it has one, otherwise the item's detail.
@@ -20,11 +34,12 @@ export function captionAt(outline: DeckItem[] | undefined, index: number, cues?:
       const cut = it.title.indexOf(": ");
       return cut > 0 ? { title: it.title.slice(0, cut), subtitle: it.title.slice(cut + 2) } : { title: it.title, subtitle: "" };
     })();
-  return own ? { title: base.title, subtitle: own } : base;
+  const read = cue?.read && cue.text?.trim() ? { text: cue.text.trim(), ms: readMs(cue.text) } : undefined;
+  return { title: base.title, subtitle: own || base.subtitle, ...(read ? { read } : {}) };
 }
 
 export const sameCaption = (a: Caption | null, b: Caption | null) =>
-  a === b || (!!a && !!b && a.title === b.title && a.subtitle === b.subtitle);
+  a === b || (!!a && !!b && a.title === b.title && a.subtitle === b.subtitle && a.read?.text === b.read?.text);
 
 // The bar's look. These are video graphics burned into the recording, so they are fixed colours, not theme tokens.
 // classic uses the colours in the look; the other styles have fixed colours of their own.
@@ -54,6 +69,7 @@ export class LowerThird {
   private target: Caption | null = null;
   private phase: "idle" | "in" | "out" = "idle";
   private t0 = 0;
+  private shownAt = 0; // when the current caption came on screen
 
   set(next: Caption | null, now: number) {
     if (sameCaption(next, this.target)) return;
@@ -66,6 +82,7 @@ export class LowerThird {
     this.shown = this.target;
     this.phase = this.shown ? "in" : "idle";
     this.t0 = now;
+    this.shownAt = now;
   }
 
   // 0 = hidden, 1 = fully on screen
@@ -103,14 +120,22 @@ export class LowerThird {
     const spaced = style === "caps" && "letterSpacing" in ctx;
     if (spaced) ctx.letterSpacing = `${3 * s}px`;
     ctx.font = `400 ${subPx}px ${fam}`;
-    const sub = cap.subtitle ? fit(ctx, style === "caps" ? cap.subtitle.toUpperCase() : cap.subtitle, maxText) : "";
-    const sw = sub ? ctx.measureText(sub).width : 0;
+    // While a verse is read it replaces the subtitle, wrapped over several lines; otherwise the subtitle is shortened as before
+    const reading = !!cap.read && now - this.shownAt < cap.read.ms;
+    const subLines = reading
+      ? wrapLines(ctx, style === "caps" ? cap.read!.text.toUpperCase() : cap.read!.text, maxText)
+      : cap.subtitle ? [fit(ctx, style === "caps" ? cap.subtitle.toUpperCase() : cap.subtitle, maxText)] : [];
+    const sub = subLines.length ? subLines.join(" ") : "";
+    const sw = subLines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0);
+    const lh = subPx * 1.3;
     if (spaced) ctx.letterSpacing = "0px";
     const boxW = accentW + 2 * padX + Math.max(tw, sw);
-    const boxH = style === "classic" ? (sub ? 150 : 104) * s
+    const boxH0 = style === "classic" ? (sub ? 150 : 104) * s
       : style === "bare" ? (sub ? 140 : 100) * s
       : style === "caps" ? (sub ? 170 : 120) * s
       : (sub ? 196 : 132) * s;
+    // A wrapped verse makes the bar taller: it grows upward, and its bottom edge stays where it is
+    const boxH = boxH0 + Math.max(0, subLines.length - 1) * lh;
     const x = margin - (1 - p) * (boxW * 0.35);
     const y = H - bottom - boxH;
     ctx.globalAlpha = p;
@@ -177,14 +202,30 @@ export class LowerThird {
     ctx.fillStyle = titleColor;
     ctx.font = `700 ${titlePx}px ${fam}`;
     ctx.fillText(title, tx, titleY);
-    if (sub) {
+    if (subLines.length) {
       ctx.fillStyle = subColor;
       ctx.font = `400 ${subPx}px ${fam}`;
       if (spaced && "letterSpacing" in ctx) ctx.letterSpacing = `${3 * s}px`;
-      ctx.fillText(sub, tx, subY);
+      // The last line keeps the single-line position from the bottom; earlier lines stack above it
+      const lastBase = y + boxH - (boxH0 - (subY - y));
+      subLines.forEach((line, k) => ctx.fillText(line, tx, lastBase - (subLines.length - 1 - k) * lh));
     }
     ctx.restore();
   }
+}
+
+// Words wrapped to the frame's width, at most four lines; a longer verse ends with an ellipsis on its last line
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && ctx.measureText(next).width > max) { lines.push(cur); cur = w; } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length <= 4) return lines;
+  return [...lines.slice(0, 3), fit(ctx, lines.slice(3).join(" "), max)];
 }
 
 // A soft dark fade across the bottom of the frame, for the styles that sit on the picture

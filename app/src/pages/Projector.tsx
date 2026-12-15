@@ -10,7 +10,7 @@ import { getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor
 // A slide as saved by the lyrics page (and later the scripture and builder pages).
 // rows: plain lines. segs: optional formatted segments per line (scripture decks).
 export interface Seg { text: string; f?: { bold?: boolean; italic?: boolean; underline?: boolean; color?: string; highlight?: string } | null }
-export interface SlideFmt { bold?: boolean; italic?: boolean; underline?: boolean; color?: string }
+export interface SlideFmt { bold?: boolean; italic?: boolean; underline?: boolean; color?: string; read?: boolean } // read: shown on the lower third while it is read
 export interface ProjSlide {
   ref?: string;        // passage reference, shown bottom-right on every slide of the passage
   bg?: string;          // this slide's background (falls back to the deck's)

@@ -15,6 +15,10 @@ import { STAGES } from "../lib/programPdf";
 import { browserMeasure } from "../lib/slides";
 import { buildServiceDeck, parseItems, type Resources, type SongData } from "../lib/servicePresentation";
 
+// The lower third fits about this many characters of name and of detail before the text is cut off
+const LOWER_TITLE_MAX = 50;
+const LOWER_DETAIL_MAX = 90;
+
 // Service presentation (#service): slides for the whole service, built from the Program's order of worship.
 // It shows the program open on the Program page (saved in this browser), or any of the church's programs chosen from the
 // list, with the saved songs, readings and scriptures. It keeps no copy of any of them: every time the page opens (or
@@ -279,7 +283,7 @@ export default function ServicePresentation() {
                     <button type="button" className={`ss-item${onItem(e) ? " on" : ""}`} onClick={() => setIndex(e.first)}>
                       <span className="ss-item-head"><span className="ss-item-name">{e.item}</span>{onItem(e) && <span className="ss-live">Live</span>}</span>
                       {e.detail && <span className="ss-item-detail">{e.detail}</span>}
-                      <span className="ss-item-meta">{e.count} slide{e.count === 1 ? "" : "s"}{e.warnings.length > 0 && <span className="ss-warnmark" title={e.warnings.join(" ")}> ⚠ check</span>}</span>
+                      <span className="ss-item-meta">{e.count} slide{e.count === 1 ? "" : "s"}{e.warnings.length > 0 && <span className="ss-warnmark" title={e.warnings.join(" ")}> ⚠ check</span>}{(e.item.length > LOWER_TITLE_MAX || (e.detail ?? "").length > LOWER_DETAIL_MAX) && <span className="ss-warnmark" title="The lower third may cut this text off. Shorten the name or the detail line."> ⚠ long for the lower third</span>}</span>
                     </button>
                   </div>
                 );

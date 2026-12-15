@@ -144,7 +144,7 @@ export default function Remote() {
 
       {state && (
         <section className="rm-now" aria-live="polite">
-          <p className="rm-cap">{item?.title ?? "Slides"} · slide {state.index + 1} of {state.total}{mode ? ` · ${mode}` : ""}</p>
+          <p className="rm-cap">{item?.title ?? "Slides"} · slide {state.index + 1} of {state.total}{mode ? ` · ${mode}` : ""}{state.cues?.[state.index]?.read ? " · Read on the lower third" : ""}</p>
           <p className={`rm-text${fresh === "gone" ? " rm-stale" : ""}`}>{state.now || "(no words on this slide)"}</p>
           {state.next && <p className="rm-next"><span>Next</span>{state.next}</p>}
         </section>

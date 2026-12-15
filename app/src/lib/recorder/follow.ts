@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { remoteChannel, type RemoteState } from "../remote";
 import { loadDeck, PROJECTOR_KEY, type DeckItem, type ProjDeck } from "../../pages/Projector";
-import type { SlideCue } from "./lowerThird";
+import { slideCue, type SlideCue } from "./lowerThird";
 
 export type FollowMode = "local" | "code";
 export interface ScreenState { index: number; blackout: boolean; waiting: boolean; logo: boolean }
@@ -23,7 +23,7 @@ export interface Follow {
 const LOCAL_CHANNEL = "church-projector";
 const START: ScreenState = { index: 0, blackout: false, waiting: false, logo: false };
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 8);
-const cuesOf = (deck: ProjDeck | null): SlideCue[] | undefined => deck?.slides.map((sl) => ({ ref: sl.ref, label: sl.label }));
+const cuesOf = (deck: ProjDeck | null): SlideCue[] | undefined => deck?.slides.map(slideCue);
 
 export function useFollowPresenter(mode: FollowMode, code: string): Follow {
   const [screen, setScreen] = useState<ScreenState>(START);
