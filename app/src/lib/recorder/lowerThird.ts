@@ -113,7 +113,7 @@ export class LowerThird {
     const cap = this.shown;
     // The Christmas badge stays still while one caption changes to the next; only the strip moves
     if (style === "christmas") { if (cap) this.drawChristmas(ctx, cap, p, now, W, H, H / 1080, !!this.target); return; }
-    if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, W, H, !!cap.read && now - this.shownAt < cap.read.ms, !!this.target); return; }
+    if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, H, !!cap.read && now - this.shownAt < cap.read.ms, !!this.target); return; }
     if (!cap || p <= 0) return;
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
     const margin = 80 * s;
