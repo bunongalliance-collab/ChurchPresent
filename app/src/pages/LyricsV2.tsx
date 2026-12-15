@@ -15,6 +15,11 @@ import {
   browserMeasure, buildDeck, COLOR_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, takeMetaLines, type Slide,
 } from "../lib/slides";
 import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "./Lyrics";
+import { placeText, type HAlign, type VAlign } from "../lib/slides";
+// Lyric has no Justify (its rules say left-aligned unless the deck chooses another position)
+type LyricH = Exclude<HAlign, "justify">;
+const LYRIC_H_OPTIONS = [{ v: "auto", label: "Auto", path: "" }, { v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }];
+const LYRIC_V_OPTIONS = [{ v: "auto", label: "Auto", path: "" }, { v: "top", label: "Top", path: "" }, { v: "middle", label: "Middle", path: "" }, { v: "bottom", label: "Bottom", path: "" }];
 import { cacheLyrics, cacheSongList, loadCachedLyrics, loadCachedSongs } from "../lib/offlineCache";
 import { recordAddedSong } from "../lib/recentSongs";
 import { parseRows, songRowSchema } from "../lib/schemas";
@@ -120,14 +125,17 @@ export default function LyricsV2() {
   const [scrim, setScrim] = useState<number>(typeof draft?.scrim === "number" ? draft.scrim : DEFAULT_SCRIM);
   const [showTitle, setShowTitle] = useState<boolean>(draft?.showTitle ?? true);
   const [showLabels, setShowLabels] = useState<boolean>(draft?.showLabels ?? true);
+  const [hAlign, setHAlign] = useState<LyricH>((draft?.hAlign as LyricH) ?? "auto");
+  const [vAlign, setVAlign] = useState<VAlign>((draft?.vAlign as VAlign) ?? "auto");
+  const placeOf = (titleOnly?: boolean) => placeText(!!titleOnly, hAlign, vAlign);
   const [removeRepeats, setRemoveRepeats] = useState<boolean>(draft?.removeRepeats ?? false);
   useEffect(() => {
     try {
       sessionStorage.setItem(LYRICS_DRAFT, JSON.stringify({
-        selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, photo, scrim, showTitle, showLabels, removeRepeats,
+        selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, photo, scrim, showTitle, showLabels, removeRepeats, hAlign, vAlign,
       }));
     } catch { /* storage blocked */ }
-  }, [selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, photo, scrim, showTitle, showLabels, removeRepeats]);
+  }, [selectedId, songTitle, songNumber, songCategory, songLanguage, lyrics, font, perSlide, customSize, colorBg, colorText, photo, scrim, showTitle, showLabels, removeRepeats, hAlign, vAlign]);
   // How many preview slides sit side by side (a smaller preview shows more slides at once)
 
   // Saved songs and account
@@ -322,6 +330,9 @@ export default function LyricsV2() {
       if (l.showTitle !== undefined) setShowTitle(l.showTitle);
       if (l.showLabels !== undefined) setShowLabels(l.showLabels);
       if (l.removeRepeats !== undefined) setRemoveRepeats(l.removeRepeats);
+      // A song saved before placement existed loads as Auto
+      setHAlign(l.hAlign ?? "auto");
+      setVAlign(l.vAlign ?? "auto");
     }
   }
 
@@ -329,7 +340,7 @@ export default function LyricsV2() {
   function currentLook(): SongLook {
     return {
       font, perSlide, customSize: parseInt(customSize, 10) || 0, bg: colorBg, fg: colorText,
-      showTitle, showLabels, removeRepeats,
+      showTitle, showLabels, removeRepeats, hAlign, vAlign,
     };
   }
 
@@ -523,11 +534,17 @@ export default function LyricsV2() {
           align: "right", valign: "middle", margin: 0,
         });
       }
-      // Lyric slides: left-aligned in the padded area (4% of the width and of the height); centred vertically when short
+      // The padded area (3% of the width on every side, and the label band at the bottom). Body text starts at the
+      // left margin and is centred vertically; a title is centred both ways. Same rule as the preview.
+      const areaX = SLIDE_W_IN * LYRIC_PAD_X, areaW = SLIDE_W_IN * (1 - 2 * LYRIC_PAD_X);
+      const size = lines.size || deck.size;
+      const placed = placeOf(lines.titleOnly);
+      const align = placed.textAlign === "justify" ? "left" : placed.textAlign;
+      const valign = placed.vertical === "flex-start" ? "top" : placed.vertical === "flex-end" ? "bottom" : "middle";
       sl.addText(lines.join("\n"), {
-        x: SLIDE_W_IN * LYRIC_PAD_X, y: SLIDE_H_IN * LYRIC_PAD_TOP, w: SLIDE_W_IN * (1 - 2 * LYRIC_PAD_X), h: SLIDE_H_IN * (1 - LYRIC_PAD_TOP - LYRIC_PAD_BOTTOM),
-        fontFace: font, fontSize: lines.size || deck.size, bold: true, color: fg,
-        align: "left", valign: "top", margin: 0,
+        x: areaX, y: SLIDE_H_IN * LYRIC_PAD_TOP, w: areaW, h: SLIDE_H_IN * (1 - LYRIC_PAD_TOP - LYRIC_PAD_BOTTOM),
+        fontFace: font, fontSize: size, bold: true, color: fg,
+        align, valign, margin: 0,
         lineSpacingMultiple: Math.round(((lines.lineH || LYRIC_LH) / (NATURAL_LH[font] || 1.15)) * 100) / 100, fit: "none",
       });
     }
@@ -544,7 +561,7 @@ export default function LyricsV2() {
       ...(photo ? { photo, scrim } : {}),
       showLabels,
       // size: a slide's own font size (a long chorus line is smaller), so the projector keeps it on the slide
-      slides: slides.map((s: Slide) => ({ label: s.label || "", rows: [...s], size: s.size, lineH: s.lineH, pad: s.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(s.left ? { align: "left", top: true, lyric: true } : {}) })),
+      slides: slides.map((s: Slide) => ({ label: s.label || "", rows: [...s], size: s.size, lineH: s.lineH, pad: s.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(s.left || s.titleOnly ? { align: placeOf(s.titleOnly).textAlign, vertical: placeOf(s.titleOnly).vertical, ...(s.left ? { lyric: true } : {}), ...(s.titleOnly ? { titleOnly: true } : {}) } : {}) })),
     };
     try { localStorage.setItem(PROJECTOR_KEY, JSON.stringify(payload)); } catch { /* storage blocked */ }
     window.open(`${import.meta.env.BASE_URL}#projector`, "_blank");
@@ -774,6 +791,8 @@ export default function LyricsV2() {
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
                 onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
+                align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
+                valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
               />
               <div className="lv2-lyrics-field">
                 <textarea
@@ -822,6 +841,8 @@ export default function LyricsV2() {
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
                 onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
+                align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
+                valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
               />}
             </section>
           </div>
@@ -836,8 +857,9 @@ export default function LyricsV2() {
               </div>
               <p className="lf-sub">Generated from the current lyrics</p>
               {current ? (
-                <div className="lv2-stage" style={{ background: slideBackground(colorBg, photo, scrim), color: colorText, fontFamily: `${font}, sans-serif`, ...(current.left ? { padding: 0, alignItems: "flex-start", justifyContent: "flex-start" } : {}) }}>
-                  <div className="lv2-stage-text" style={{ fontSize: `${((current.size || deck.size) / SLIDE_W_PT) * 100}cqw`, lineHeight: current.lineH || 1.3, padding: current.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(current.left ? { textAlign: "left" as const } : {}) }}>{current.join("\n")}</div>
+                <div className="lv2-stage" style={{ background: slideBackground(colorBg, photo, scrim), color: colorText, fontFamily: `${font}, sans-serif`, ...(current.left ? { padding: LYRIC_PAD_CSS, alignItems: placeOf(current.titleOnly).vertical, justifyContent: "flex-start" } : {}) }}>
+                  {/* Body text is a block centred in the padded area and grows up and down; a title is centred both ways */}
+                  <div className="lv2-stage-text" style={{ fontSize: `${((current.size || deck.size) / SLIDE_W_PT) * 100}cqw`, lineHeight: current.lineH || 1.3, padding: current.left ? 0 : SLIDE_PAD, width: "100%", textAlign: current.left ? placeOf(current.titleOnly).textAlign : "center" }}>{current.join("\n")}</div>
                   {current.label && showLabels && <div className="lv2-stage-tag" style={current.left ? { right: LYRIC_LABEL_INSET, bottom: LYRIC_LABEL_INSET, fontSize: `${(LYRIC_LABEL_PT / SLIDE_W_PT) * 100}cqw`, lineHeight: 1 } : undefined}>{current.label}</div>}
                 </div>
               ) : (
@@ -869,9 +891,9 @@ export default function LyricsV2() {
               {slides.length > 0 && (
                 <div className="lv2-thumbs" role="list">
                   {slides.map((sl, i) => (
-                    <button key={i} role="listitem" className={`lv2-thumb${i === shownIdx ? " current" : ""}`} onClick={() => setPreviewIdx(i)} style={{ background: slideBackground(colorBg, photo, scrim), color: colorText, fontFamily: `${font}, sans-serif`, ...(sl.left ? { padding: 0, alignItems: "flex-start", justifyContent: "flex-start", textAlign: "left" as const } : {}) }} aria-label={`Slide ${i + 1}`} aria-current={i === shownIdx ? "true" : undefined}>
+                    <button key={i} role="listitem" className={`lv2-thumb${i === shownIdx ? " current" : ""}`} onClick={() => setPreviewIdx(i)} style={{ background: slideBackground(colorBg, photo, scrim), color: colorText, fontFamily: `${font}, sans-serif`, ...(sl.left ? { padding: LYRIC_PAD_CSS, alignItems: placeOf(sl.titleOnly).vertical, justifyContent: "flex-start" } : {}) }} aria-label={`Slide ${i + 1}`} aria-current={i === shownIdx ? "true" : undefined}>
                       <span className="lv2-thumb-num">{i + 1}</span>
-                      <span className="lv2-thumb-text" style={{ fontSize: `${((sl.size || deck.size) / SLIDE_W_PT) * 100}cqw`, lineHeight: sl.lineH || 1.3, ...(sl.left ? { padding: LYRIC_PAD_CSS, width: "100%", whiteSpace: "pre-line" as const } : {}) }}>{sl.left ? sl.join("\n") : sl.join(" ")}</span>
+                      <span className="lv2-thumb-text" style={{ fontSize: `${((sl.size || deck.size) / SLIDE_W_PT) * 100}cqw`, lineHeight: sl.lineH || 1.3, ...(sl.left ? { padding: 0, width: "100%", textAlign: placeOf(sl.titleOnly).textAlign, whiteSpace: "pre-line" as const } : {}) }}>{sl.left ? sl.join("\n") : sl.join(" ")}</span>
                       {sl.label && showLabels && <span className="lv2-thumb-tag">{sl.label}</span>}
                     </button>
                   ))}

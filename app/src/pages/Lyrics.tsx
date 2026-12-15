@@ -20,6 +20,8 @@ export interface SongLook {
   showTitle: boolean;
   showLabels: boolean;
   removeRepeats: boolean;
+  hAlign?: "auto" | "left" | "center" | "right";  // placement: missing = auto (older songs)
+  vAlign?: "auto" | "top" | "middle" | "bottom";
 }
 interface SavedSong {
   look?: Partial<SongLook>;

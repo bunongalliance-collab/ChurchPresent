@@ -108,14 +108,24 @@ export default function FormatRow(p: FormatCardProps) {
           <button type="button" className="fr-btn" aria-pressed={p.marks.u} aria-label="Underline selected text" title="Underline (Ctrl+U)" onMouseDown={keepSelection} onClick={() => p.marks!.onMark("u")}><u>U</u></button>
         </div>
       )}
+      {p.valign && (
+        <div className="fr-group fr-valign" role="group" aria-label="Vertical position">
+          {p.valign.options.map((o) => (
+            <button key={o.v} type="button" className="fr-btn" aria-pressed={p.valign!.value === o.v} aria-label={o.label} title={o.label}
+              onMouseDown={keepSelection} onClick={() => p.valign!.onChange(o.v)}>{o.label}</button>
+          ))}
+        </div>
+      )}
       {p.align && (
         <div className="fr-group fr-align" role="group" aria-label="Text alignment">
           {p.align.options.map((o) => (
             <button key={o.v} type="button" className="fr-btn fr-icon" aria-pressed={p.align!.value === o.v} aria-label={o.label} title={o.label}
               onMouseDown={keepSelection} onClick={() => p.align!.onChange(o.v)}>
-              <svg viewBox="0 0 22 18" width="18" height="16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
-                <path d={ALIGN_ICON[o.v] ?? o.path} />
-              </svg>
+              {ALIGN_ICON[o.v] || o.path ? (
+                <svg viewBox="0 0 22 18" width="18" height="16" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+                  <path d={ALIGN_ICON[o.v] ?? o.path} />
+                </svg>
+              ) : o.label}
             </button>
           ))}
         </div>

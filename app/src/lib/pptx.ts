@@ -2,7 +2,7 @@ import { VERSE_SPLIT } from "./richtext";
 // Shared PowerPoint export: turns projector slides into a 16:9 .pptx file.
 // Verse numbers (marked with \u0001) take the verse-number colour, and each slide keeps its formatting.
 import PptxGenJS from "pptxgenjs";
-import { MARGIN_IN, SLIDE_H_IN, SLIDE_W_IN, USABLE_H } from "./slides";
+import { MARGIN_IN, SCRIPTURE_REF_BAND_PT, SLIDE_H_IN, SLIDE_PAD_PCT, SLIDE_W_IN, SLIDE_W_PT } from "./slides";
 import { paragraphEnds } from "./richtext";
 
 // Ends a row of text: a line break, or (for justified text) a space so the words run on as one paragraph
@@ -88,9 +88,14 @@ export async function downloadDeckPptx(deck: ProjDeck, title: string) {
     });
     // The passage reference, bottom-right, on every slide of the passage (kept clear of the text)
     if (s.ref) sl.addText(s.ref, { x: SLIDE_W_IN - MARGIN_IN - 4.5, y: SLIDE_H_IN - MARGIN_IN - 0.4, w: 4.5, h: 0.4, fontFace: deck.font, fontSize: 14, color: hex(s.fg || deck.fg), transparency: 35, align: "right", valign: "bottom", margin: 0 });
+    // The same inset as the preview (3% of the width), above the reference band. Body text is a block centred in that
+    // area (its width is the widest line, measured); a title is centred; justified text fills the width.
+    const padIn = (SLIDE_W_IN * SLIDE_PAD_PCT) / 100;
+    const bandIn = s.ref ? (SLIDE_W_IN * SCRIPTURE_REF_BAND_PT) / SLIDE_W_PT : 0;
+    const areaW = SLIDE_W_IN - 2 * padIn, areaH = SLIDE_H_IN - 2 * padIn - bandIn;
     sl.addText(runs as never, {
-      x: MARGIN_IN, y: MARGIN_IN, w: SLIDE_W_IN - 2 * MARGIN_IN, h: s.ref ? USABLE_H - 0.5 : USABLE_H,
-      align: s.align ?? "left", valign: "middle", margin: 0, lineSpacingMultiple: 1.1, fit: "none",
+      x: padIn, y: padIn, w: areaW, h: areaH,
+      align: s.titleOnly ? "center" : s.align ?? "left", valign: s.vertical === "flex-start" ? "top" : s.vertical === "flex-end" ? "bottom" : "middle", margin: 0, lineSpacingMultiple: 1.1, fit: "none",
     });
   }
   const safe = (title || "presentation").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "presentation";

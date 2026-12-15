@@ -29,7 +29,9 @@ export interface ProjSlide {
   wrap?: boolean;       // one text block that wraps at word boundaries, with a band at the bottom for the reference
   align?: "left" | "center" | "right" | "justify";
   verse?: boolean;
-  top?: boolean;        // text starts at the top of the slide instead of the middle
+  top?: boolean;        // no longer used: body text is always a block centred in the slide (kept for saved decks)
+  titleOnly?: boolean;  // a title, number or heading on its own: centred both ways
+  vertical?: "flex-start" | "center" | "flex-end"; // where the text block sits (Auto: middle)
   lyric?: boolean;      // a lyric slide: the label sits small inside the bottom padding
 }
 export interface ProjDeck {
@@ -139,12 +141,17 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
       onClick={onClick}
     >
       <div className="text" style={{
-        ...textStyle, ...(slide.top ? { alignItems: "flex-start" } : {}),
+        ...textStyle,
+        // Horizontal position is the text-align (set below); the block sits at the chosen vertical position
+        justifyContent: "flex-start",
+        alignItems: slide.vertical ?? "center",
         paddingBottom: slide.ref ? SCRIPTURE_PAD_BOTTOM : deck.padBottomPct ? `${deck.padBottomPct}%` : undefined,
-        // Scripture passage (has a reference): starts 10 px below the top and fills down to the reference band
-        ...(slide.ref ? { alignItems: "flex-start", paddingTop: SLIDE_PAD, paddingLeft: SLIDE_PAD, paddingRight: SLIDE_PAD } : {}),
+        // Passage (has a reference): inset 3% on every side, the text block centred in the area above the reference band
+        ...(slide.ref ? { paddingTop: SLIDE_PAD, paddingLeft: SLIDE_PAD, paddingRight: SLIDE_PAD } : {}),
       }}>
-        <div style={{ width: "100%", textAlign: slide.align === "justify" ? "justify" : slide.align ?? "center", ...fmtStyle(slide.fmt) }}>
+        {/* Body text is a block centred in the area (it grows up and down as lines are added); a title is centred both
+            ways; justified text fills the width. Old decks saved with "top" are centred too. */}
+        <div style={{ width: "100%", textAlign: slide.align === "justify" ? "justify" : slide.titleOnly ? "center" : slide.align ?? "left", ...fmtStyle(slide.fmt) }}>
           {slide.align === "justify" && !slide.wrap
             // Justified: each paragraph (verse) is one block, so the browser wraps it and fills the full width
             ? groupParagraphs(ends).map((grp, gi) => (

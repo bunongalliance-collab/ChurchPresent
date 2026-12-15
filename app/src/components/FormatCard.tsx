@@ -37,6 +37,7 @@ export type FormatCardProps = {
   marks?: { b: boolean; i: boolean; u: boolean; onMark: (k: "b" | "i" | "u") => void };
   verse?: { normal: boolean; verse: boolean; onVerse: (m: "n" | "v") => void };
   align?: { value: string; options: Option[]; onChange: (v: string) => void };
+  valign?: { value: string; options: Option[]; onChange: (v: string) => void };  // vertical position: Auto, Top, Middle, Bottom
   onClear?: () => void;
   onReset?: () => void;
   lists?: { active: ListKind | null; onList: (k: ListKind) => void };  // bulleted and numbered list buttons
@@ -284,7 +285,19 @@ export default function FormatCard(p: FormatCardProps) {
                 <div className="fc-aligns" role="group" aria-label="Text alignment">
                   {p.align.options.map((o) => (
                     <button key={o.v} type="button" className="fc-align" aria-pressed={p.align!.value === o.v} aria-label={o.label} onClick={() => { p.align!.onChange(o.v); setOpen(null); }}>
-                      <Icon path={ALIGN_PATHS[o.v] ?? o.path} />
+                      {ALIGN_PATHS[o.v] || o.path ? <Icon path={ALIGN_PATHS[o.v] ?? o.path} /> : null}
+                      <span>{o.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {p.valign && (
+              <>
+                <div className="fc-label">Vertical</div>
+                <div className="fc-aligns" role="group" aria-label="Vertical position">
+                  {p.valign.options.map((o) => (
+                    <button key={o.v} type="button" className="fc-align" aria-pressed={p.valign!.value === o.v} aria-label={o.label} onClick={() => { p.valign!.onChange(o.v); setOpen(null); }}>
                       <span>{o.label}</span>
                     </button>
                   ))}

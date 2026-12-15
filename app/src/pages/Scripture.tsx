@@ -12,7 +12,7 @@ import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { StepPill, useCarousel } from "../components/StepPill";
 import VisSwitch from "../components/VisSwitch";
-import { buildDeck, COLOR_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, USABLE_H } from "../lib/slides";
+import { buildDeck, COLOR_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, SCRIPTURE_REF_BAND_PT, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_PAD_PCT, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
 import { applyPhotoBackground, breakRow, preparePhoto } from "../lib/pptx";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
@@ -55,6 +55,8 @@ const BIBLES_KEY = "scriptureBibles";
 // Last item in the Bible version list: opens the version editor (not a real version id)
 const MANAGE_VERSIONS = "__manage_versions__";
 const LOOK_KEY = "scriptureLookDefaults";
+// Vertical position of the text block: Auto and Middle centre it, Top and Bottom anchor it
+const vJustify = (v: Look["valign"]): "flex-start" | "center" | "flex-end" => (v === "top" ? "flex-start" : v === "bottom" ? "flex-end" : "center");
 const SCRIPTURE_DRAFT = "scriptureDraft";
 
 function loadBibles(): BibleVersion[] {
@@ -125,6 +127,7 @@ interface Look {
   labelColor: string;  // slide titles and labels
   customSize: number;  // font size in pt; 0 = automatic
   align: "left" | "center" | "right" | "justify"; // text alignment on every slide
+  valign: "auto" | "top" | "middle" | "bottom";   // where the text sits up and down: Auto = middle
   photo?: string | null; // a background photo for every slide (replaces the slide colour); none by default
   scrim?: number;        // its dark layer, 0 to 0.7
 }
@@ -133,7 +136,7 @@ interface SavedStudy { id: string; title: string; reference: string; data: Study
 
 const DEFAULT_LOOK: Look = {
   font: "Arial", perSlide: 4, aspect: "16:9", bg: "#213648", fg: "#f5f2ea", verseNumbers: true, showLabels: false, verseNewLines: false,
-  numColor: "#f2c14e", labelColor: "#f2c14e", customSize: 0, align: "left",
+  numColor: "#f2c14e", labelColor: "#f2c14e", customSize: 0, align: "left", valign: "auto",
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -240,7 +243,6 @@ export function buildOutput(slideList: StudySlide[], look: Look): { size: number
 }
 
 // Flex alignment for a column of rows, matching the text alignment
-const alignItemsOf = (a: Look["align"]) => (a === "justify" ? "stretch" : a === "left" ? "flex-start" : a === "right" ? "flex-end" : "center");
 
 // Draws the rows of a slide: verse numbers in their own size and colour, formatted text as formatted
 function renderRows(rows: RichSeg[][], numColor: string, vnumClass: string, align: Look["align"] = "left") {
@@ -849,6 +851,7 @@ export default function Scripture() {
       numColor: look.numColor, labelColor: look.labelColor,
       slides: output.slides.map((s) => ({
         align: look.align,
+        vertical: vJustify(look.valign),
         ref: s.ref, pad: s.ref ? SLIDE_PAD : undefined,
         label: s.label, rows: s.rows, verse: s.verse, fmt: s.fmt, bg: s.photo ? undefined : s.bg, photo: s.photo, scrim: s.scrim, fg: s.fg, numColor: s.numColor ?? look.numColor, size: s.size ?? output.size,
         segs: (s.segs ?? s.rows.map((r) => parseRich(r))).map((line) => line.map((seg) => ({
@@ -869,7 +872,6 @@ export default function Scripture() {
     pptx.title = title || "Scripture";
     const w = is43 ? 10 : SLIDE_W_IN;
     const h = is43 ? 7.5 : SLIDE_H_IN;
-    const uh = is43 ? h - 2 * MARGIN_IN : USABLE_H;
     const hex = (c: string) => c.replace("#", "");
     // Each slide's photo, cropped to this slide shape (4:3 or 16:9), replaces the slide colour; each photo is prepared once
     const photos = new Map<string, Promise<string | null>>();
@@ -913,9 +915,13 @@ export default function Scripture() {
       });
       // The passage reference, bottom-right, on every slide of the passage (kept clear of the text)
       if (s.ref) sl.addText(s.ref, { x: w - MARGIN_IN - 4.5, y: h - MARGIN_IN - 0.4, w: 4.5, h: 0.4, fontFace: look.font, fontSize: 14, color: hex(look.fg), transparency: 35, align: "right", valign: "bottom", margin: 0 });
+      // The same inset as the preview (3% of the width), above the reference band. Body text is a block centred in
+      // that area (its width is the widest line, measured); justified text fills the width.
+      const padIn = (w * SLIDE_PAD_PCT) / 100, bandIn = s.ref ? (w * SCRIPTURE_REF_BAND_PT) / SLIDE_W_PT : 0;
+      const areaW = w - 2 * padIn, areaH = h - 2 * padIn - bandIn;
       sl.addText(runs as never, {
-        x: MARGIN_IN, y: MARGIN_IN, w: w - 2 * MARGIN_IN, h: s.ref ? uh - 0.5 : uh,
-        align: look.align, valign: "middle", margin: 0, lineSpacingMultiple: 1.1, fit: "none",
+        x: padIn, y: padIn, w: areaW, h: areaH,
+        align: look.align, valign: look.valign === "top" ? "top" : look.valign === "bottom" ? "bottom" : "middle", margin: 0, lineSpacingMultiple: 1.1, fit: "none",
       });
     }
     const safe = (title || "scripture").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "scripture";
@@ -965,6 +971,7 @@ export default function Scripture() {
     marks: { b: !!activeNow().b, i: !!activeNow().i, u: !!activeNow().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") },
     verse: { normal: !!activeNow().n, verse: !!activeNow().v, onVerse: (m) => applyVerseMode(m) },
     align: { value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) },
+    valign: { value: look.valign, options: [{ v: "auto", label: "Auto", path: "" }, { v: "top", label: "Top", path: "" }, { v: "middle", label: "Middle", path: "" }, { v: "bottom", label: "Bottom", path: "" }], onChange: (v) => setLook({ ...look, valign: v as Look["valign"] }) },
     onClear: clearMarkers,
     onReset: () => update(selected.id, { fmt: undefined, text: stripMarkers(selected.text) }),
     lists: { active: activeListAt(selected.text, sel.start, sel.end), onList: applyList },
@@ -1206,8 +1213,11 @@ export default function Scripture() {
                     const cur = shown[Math.min(previewIndex, shown.length - 1)];
                     return (
                       <div className={`sc-big${look.aspect === "4:3" ? " ratio-43" : ""}${cur.ref ? " sc-passage" : ""}`} style={{ background: slideBackground(cur.bg ?? look.bg, cur.photo, cur.scrim), color: cur.fg ?? look.fg, fontFamily: `${cur.font ?? look.font}, sans-serif` }}>
-                        <div className="sc-big-text" style={{ textAlign: look.align, padding: SLIDE_PAD, ...(cur.ref ? { paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((cur.size ?? output.size) / 960) * 100}cqw` }}>
-                          {renderRows(cur.segs ?? cur.rows.map((r) => parseRich(r)), cur.numColor ?? look.numColor, "sc-big-vnum", look.align)}
+                        {/* Body text: a block centred in the area (above the reference band); justified text fills the width */}
+                        <div className="sc-big-text" style={{ display: "flex", flexDirection: "column", justifyContent: vJustify(look.valign), alignItems: "stretch", boxSizing: "border-box", height: "100%", padding: SLIDE_PAD, ...(cur.ref ? { paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((cur.size ?? output.size) / 960) * 100}cqw` }}>
+                          <div style={{ width: "100%", textAlign: look.align }}>
+                            {renderRows(cur.segs ?? cur.rows.map((r) => parseRich(r)), cur.numColor ?? look.numColor, "sc-big-vnum", look.align)}
+                          </div>
                         </div>
                         {cur.label && look.showLabels && <div className="sc-big-tag" style={{ color: look.labelColor }}>{cur.label}</div>}
                         {cur.ref && <div className="sc-big-ref">{cur.ref}</div>}
@@ -1225,8 +1235,10 @@ export default function Scripture() {
                         aria-label={`Slide ${i + 1}`}
                       >
                         <span className="sc-card-num">{i + 1}</span>
-                        <span className="sc-card-text" style={{ alignItems: alignItemsOf(look.align), textAlign: look.align, ...(sl.ref ? { padding: SLIDE_PAD, paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((sl.size ?? output.size) / 960) * 100}cqw` }}>
-                          {renderRows(sl.segs ?? sl.rows.map((r) => parseRich(r)), sl.numColor ?? look.numColor, "sc-card-vnum", look.align)}
+                        <span className="sc-card-text" style={{ alignItems: "stretch", justifyContent: vJustify(look.valign), ...(sl.ref ? { padding: SLIDE_PAD, paddingBottom: SCRIPTURE_PAD_BOTTOM } : {}), fontSize: `${((sl.size ?? output.size) / 960) * 100}cqw` }}>
+                          <span style={{ display: "block", width: "100%", textAlign: look.align }}>
+                            {renderRows(sl.segs ?? sl.rows.map((r) => parseRich(r)), sl.numColor ?? look.numColor, "sc-card-vnum", look.align)}
+                          </span>
                         </span>
                         {sl.label && <span className="sc-card-tag" style={{ color: look.labelColor }}>{sl.label}</span>}
                         {sl.ref && <span className="sc-card-ref">{sl.ref}</span>}
@@ -1254,6 +1266,13 @@ export default function Scripture() {
                         <option value="center">Centre</option>
                         <option value="right">Right</option>
                         <option value="justify">Justify</option>
+                      </select>
+                      <label htmlFor="sc-valign">Vertical</label>
+                      <select id="sc-valign" value={look.valign} onChange={(e) => setLook({ ...look, valign: e.target.value as Look["valign"] })}>
+                        <option value="auto">Auto</option>
+                        <option value="top">Top</option>
+                        <option value="middle">Middle</option>
+                        <option value="bottom">Bottom</option>
                       </select>
                       <label htmlFor="sc-aspect">Shape</label>
                       <select id="sc-aspect" value={look.aspect} onChange={(e) => setLook({ ...look, aspect: e.target.value as "16:9" | "4:3" })}>

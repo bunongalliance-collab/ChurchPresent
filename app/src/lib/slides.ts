@@ -8,6 +8,9 @@ export const MARGIN_IN = 0.6; // safe area on all sides
 export const USABLE_W = SLIDE_W_IN - 2 * MARGIN_IN; // inches
 export const USABLE_H = SLIDE_H_IN - 2 * MARGIN_IN;
 export const SLIDE_W_PT = 960;
+// Text inset on every slide (Lyric, Scripture, Readings): 3% of the slide width on every side, one value for all pages
+export const SLIDE_PAD_PCT = 3;
+export const SLIDE_PAD_PT = (SLIDE_W_PT * SLIDE_PAD_PCT) / 100; // 28.8 pt
 export const MAX_PT = 84;
 export const MIN_PT = 28;
 export const LINE_H = 1.3;
@@ -37,6 +40,7 @@ export interface Slide extends Array<string> {
   left?: boolean; // a lyric slide: left-aligned inside the padded area
   vcenter?: boolean; // no longer used: lyric slides always start at the top (kept false for saved decks)
   rows?: number;     // a lyric slide: how many wrapped rows of text it holds
+  titleOnly?: boolean; // a title, number or heading on its own: centred both ways on every page
 }
 
 export interface Notes {
@@ -318,7 +322,7 @@ export const LYRIC_LH_BY_FONT: Record<string, number> = { Verdana: 1.22, Georgia
 export const lyricLineHeight = (font: string) => LYRIC_LH_BY_FONT[font] ?? LYRIC_LH;
 export const LYRIC_LABEL_PT = 16;                    // section label (V1, C): small, in the band below the text
 export const SLIDE_H_PT = SLIDE_W_PT * (SLIDE_H_IN / SLIDE_W_IN);
-export const LYRIC_PAD_PT = 8;                       // 10 px on the 1219 px projector, the same as SLIDE_PAD
+export const LYRIC_PAD_PT = SLIDE_PAD_PT;            // the same inset as every other page (SLIDE_PAD_PCT)
 export const LYRIC_LABEL_BAND_PT = 24;               // room for the 16 pt label under the text
 export const LYRIC_BOX_W = SLIDE_W_PT - 2 * LYRIC_PAD_PT;
 export const LYRIC_BOX_H = SLIDE_H_PT - 2 * LYRIC_PAD_PT - LYRIC_LABEL_BAND_PT;
@@ -332,6 +336,43 @@ export const LYRIC_PAD_CSS = `${(LYRIC_PAD_PT / SLIDE_W_PT) * 100}% ${(LYRIC_PAD
 export const LYRIC_LABEL_INSET = `${(LYRIC_PAD_PT / SLIDE_W_PT) * 100}cqw`;
 // Natural line height of each font in PowerPoint, so one line spacing looks the same everywhere
 export const NATURAL_LH: Record<string, number> = { Arial: 1.149, Verdana: 1.215, Calibri: 1.22, Georgia: 1.136, "Times New Roman": 1.149 };
+
+// Where a slide's text sits. "auto" is the default: body text starts at the left margin and sits in the middle of the
+// slide; a title (titleOnly) is centred both ways. A chosen setting applies to every slide of the deck.
+export type HAlign = "auto" | "left" | "center" | "right" | "justify";
+export type VAlign = "auto" | "top" | "middle" | "bottom";
+export const DEFAULT_H: HAlign = "auto";
+export const DEFAULT_V: VAlign = "auto";
+// The text-align and the vertical flex position for a slide's text block
+export function placeText(titleOnly: boolean, h: HAlign = DEFAULT_H, v: VAlign = DEFAULT_V): { textAlign: "left" | "center" | "right" | "justify"; vertical: "flex-start" | "center" | "flex-end" } {
+  const textAlign = h === "auto" ? (titleOnly ? "center" : "left") : h;
+  const vAuto = "center";
+  const vChoice = v === "auto" ? vAuto : v === "top" ? "flex-start" : v === "bottom" ? "flex-end" : "center";
+  return { textAlign, vertical: vChoice as "flex-start" | "center" | "flex-end" };
+}
+
+// Split rows into slides so that the slides hold the same number of rows, as even as the room allows. A slide never
+// holds more than cap rows, and never a single row when a slide could hold two. A break moves to the end of a lyric
+// line when one is close to the even point. Returns [from, to) row ranges, in order.
+export function splitRows(rows: { endsPhrase: boolean }[], cap: number): [number, number][] {
+  const n = rows.length;
+  if (!n) return [];
+  const count = Math.ceil(n / cap);
+  if (count <= 1) return [[0, n]];
+  const minRows = n >= 2 * count ? 2 : 1;
+  const even = Array.from({ length: count + 1 }, (_, k) => Math.round((k * n) / count));
+  const win = Math.max(1, Math.floor(cap / 4));
+  const nearPhraseEnd = (ideal: number) => {
+    for (let d = 0; d <= win; d++) {
+      for (const j of d ? [ideal + d, ideal - d] : [ideal]) if (j > 0 && j < n && rows[j - 1].endsPhrase) return j;
+    }
+    return ideal;
+  };
+  const cuts = even.map((c, k) => (k === 0 || k === count ? c : nearPhraseEnd(c)));
+  const fits = cuts.every((_, k) => k === 0 || (cuts[k] - cuts[k - 1] >= minRows && cuts[k] - cuts[k - 1] <= cap));
+  const use = fits ? cuts : even;
+  return use.slice(1).map((to, k) => [use[k], to] as [number, number]);
+}
 
 // paras: each paragraph is a list of lyric lines that flow together (a verse), or one line on its own (a title)
 export function lyricSlides(paras: string[][], font: string, size: number, measure?: Measure): { slides: Slide[]; tooWide: boolean } {
@@ -359,18 +400,8 @@ export function lyricSlides(paras: string[][], font: string, size: number, measu
   const lh = lyricLineHeight(font);
   const cap = Math.max(1, Math.floor((H + 0.01) / (size * lh)));
   const out: Slide[] = [];
-  let i = 0;
-  const MIN_TAIL = 2; // the last slide of a verse never holds a single row
-  while (i < rows.length) {
-    const left = rows.length - i;
-    let k = Math.min(cap, left);
-    if (left > cap && left - k < MIN_TAIL) k = Math.max(1, left - MIN_TAIL);
-    if (i + k < rows.length) {
-      // More text follows: end this slide at the end of a lyric line when one is in its second half
-      for (let j = k; j >= Math.ceil(cap / 2); j--) if (rows[i + j - 1].endsPhrase && left - j >= MIN_TAIL) { k = j; break; }
-    }
-    const slice = rows.slice(i, i + k);
-    i += k;
+  for (const [from, to] of splitRows(rows, cap)) {
+    const slice = rows.slice(from, to);
     const byPara: string[][] = [];
     let lastPara = -1;
     for (const r of slice) {
@@ -423,7 +454,7 @@ export function buildDeck(opts: {
   const title = opts.songTitle.trim() || notes.title || "";
   const number = (opts.songNumber.trim() || notes.number || "").replace(/^#/, "");
   const titleLines = [title, number ? `#${number}` : ""].filter(Boolean);
-  const titleSlide: Slide[] = titleLines.length && opts.showTitle ? [Object.assign(titleLines, {}) as Slide] : [];
+  const titleSlide: Slide[] = titleLines.length && opts.showTitle ? [Object.assign(titleLines, { titleOnly: true }) as Slide] : [];
   if (opts.fill && opts.keepLines) {
     const size = opts.customSize > 0 ? opts.customSize : LYRIC_PT;
     let tooWide = false;
@@ -432,7 +463,7 @@ export function buildDeck(opts: {
       if (r.tooWide) tooWide = true;
       return label ? r.slides.map((sl) => Object.assign(sl, { label }) as Slide) : r.slides;
     };
-    const titleFill: Slide[] = titleSlide.length ? run(titleLines.map((t) => [t])) : [];
+    const titleFill: Slide[] = titleSlide.length ? run(titleLines.map((t) => [t])).map((sl) => Object.assign(sl, { titleOnly: true }) as Slide) : [];
     const filled = sections.flatMap((sec) => run([[...sec]], sec.label));
     return { font: opts.font, size, slides: [...titleFill, ...filled], titleSlide: titleFill, title, number, notes, tooWide };
   }
@@ -444,7 +475,7 @@ export function buildDeck(opts: {
   const packed = sections.flatMap((sec) => packSection(sec, opts.font, size, opts.perSlide, !!opts.paragraphBreaks, !!opts.keepLines));
   // With a manual size, a long title wraps and flows onto extra slides instead of running past the edge
   const titleOut: Slide[] = opts.customSize > 0 && !opts.keepLines && titleSlide.length
-    ? flowLines(titleLines, opts.font, size).map((rows) => Object.assign(rows, {}) as Slide)
+    ? flowLines(titleLines, opts.font, size).map((rows) => Object.assign(rows, { titleOnly: true }) as Slide)
     : titleSlide;
   return {
     font: opts.font,
@@ -539,7 +570,7 @@ export const COLOR_PRESETS: { name: string; bg: string; fg: string; num: string 
 
 // Scripture slides: one text block that wraps at word boundaries, with 10 px padding (about 8 pt on the
 // 960 pt slide) and a band at the bottom for the reference.
-export const SCRIPTURE_PAD_PT = 8;
+export const SCRIPTURE_PAD_PT = SLIDE_PAD_PT;
 export const SCRIPTURE_REF_BAND_PT = 60;
 export const SCRIPTURE_BOX_W = SLIDE_W_PT - 2 * SCRIPTURE_PAD_PT;
 export const SCRIPTURE_BOX_H = SLIDE_W_PT * (SLIDE_H_IN / SLIDE_W_IN) - 2 * SCRIPTURE_PAD_PT - SCRIPTURE_REF_BAND_PT;
@@ -624,7 +655,7 @@ export function layoutPassage(words: string[], font: string, size: number, boxW:
 
 // Padding inside every slide's text area: 10 px on the 1219 px wide projector, written as a share of the
 // width so the projector and the previews show the same space around the text.
-export const SLIDE_PAD = "0.82%"; // exactly 10 px on the 1219 px wide projector
+export const SLIDE_PAD = `${SLIDE_PAD_PCT}%`; // 3% of the slide width on every side (SLIDE_PAD_PCT)
 // Scripture passage slides: the text starts SLIDE_PAD below the top and ends SLIDE_PAD above the reference band.
 // The same bottom padding everywhere (preview, cards, projector), as a share of the slide width like SLIDE_PAD.
 export const SCRIPTURE_PAD_BOTTOM = `calc(${SLIDE_PAD} + ${(SCRIPTURE_REF_BAND_PT / SLIDE_W_PT) * 100}%)`;

@@ -781,7 +781,7 @@ button:disabled { opacity: 0.4; cursor: default; }
    (the padding is set on the text from SLIDE_PAD and SCRIPTURE_PAD_BOTTOM). Verse numbers never make a line taller. */
 .sc .sc-big.sc-passage { padding: 0; align-items: stretch; }
 .sc .sc-card.sc-passage { padding: 0; }
-.sc .sc-card.sc-passage .sc-card-text { justify-content: flex-start; }
+/* passages are centred like other body text (the block centres in the area above the reference) */
 .sc .sc-passage .sc-big-vnum, .sc .sc-passage .sc-card-vnum { line-height: 0; }
 .pv-card:has(.pv-ref) { padding: 0; }
 .pv-card:has(.pv-ref) .pv-text { justify-content: flex-start; padding: 0.82% 0.82% calc(0.82% + 6.25%); }

@@ -45,10 +45,11 @@ Commit and push only when the user asks, even after the plan is approved.
 - Capitalise names in the program (each word starts with a capital).
 
 ## Lyric slide rules (Lyric page: preview, thumbnails, projector and PowerPoint all follow them)
-- 16:9 slide, scaled proportionally on every device. Padding is 10 px on every side (8 pt on the 960 pt slide, `SLIDE_PAD` in CSS), the same as Scripture and Readings slides, plus a 24 pt band at the bottom for the section label.
+- 16:9 slide, scaled proportionally on every device. Padding is 3% of the slide width on every side (`SLIDE_PAD_PCT` in `slides.ts`, `SLIDE_PAD` in CSS), the same on every page (Scripture and Readings too), plus a 24 pt band at the bottom for the section label.
 - Font is a fixed 70 pt (a manual size, if chosen, is also fixed). Left-aligned. Never shrink the font to fit.
 - The lines of a verse flow together as one paragraph. Words wrap naturally across the full width. Never add a line break when the next word fits. Breaks stay only between verses and sections, which each get their own slides.
-- The text always starts at the top of the padded area (short verses are not centred).
+- Body text is a block centred in the padded area (both ways). It grows up and down as lines are added, so a short verse sits in the middle and a full one fills the height. Rows are split evenly across slides (`splitRows`), so no slide is left with a short tail; a break moves to the end of a lyric line when one is close to the even point.
+- A title, number or heading on its own (`titleOnly`) is centred both ways.
 - If the next row would pass the bottom of the padded area, continue on a new slide at the same size and padding. Break at the end of a lyric line when one is available, otherwise at a word boundary. Never split a word, clip text or leave text out.
 - The last slide of a verse never holds a single row (at least two).
 - Line spacing is 1.15 (fits every Vietnamese mark in Arial and Times New Roman). Verdana is 1.22, Georgia and Calibri 1.3, because their tallest accent plus deepest descender is taller.
@@ -59,8 +60,8 @@ Commit and push only when the user asks, even after the plan is approved.
 - Code: `lyricSlides` in `app/src/lib/slides.ts` (used by `buildDeck` with `fill`), the preview and thumbnails in `pages/LyricsV2.tsx`, the projector in `pages/Projector.tsx` (`align` and `top` on a slide), and the PowerPoint export in `downloadPptx`.
 
 ## Slide fill rule (Scripture, Readings and Lyric slides: preview, thumbnails, projector)
-- Text starts 10 px below the top edge, with 10 px on the left and right. It fills downward; a row that would not fit goes to the next slide.
-- The bottom limit is 10 px above the bottom edge, or above the band for the reference (Scripture, 60 pt) or the section label (Lyric, 24 pt).
+- Body text is a block centred in the area, with 3% of the width on the left, right and top. A row that would not fit goes to the next slide; rows are split evenly.
+- The bottom limit is 3% of the width above the bottom edge, or above the band for the reference (Scripture, 60 pt) or the section label (Lyric, 24 pt).
 - Code: `layoutPassage` and `lyricSlides` in `app/src/lib/slides.ts` (`SCRIPTURE_BOX_H`, `READING_BOX_H`, `LYRIC_BOX_H`), `SCRIPTURE_PAD_BOTTOM` and `LYRIC_PAD_CSS` for the CSS padding.
 
 ## Verification before saying a change is done
