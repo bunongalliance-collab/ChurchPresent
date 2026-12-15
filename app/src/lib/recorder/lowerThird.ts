@@ -262,26 +262,27 @@ export class LowerThird {
     ctx.font = `700 ${NAME}px ${SANS}`;
     const name = fit(ctx, cap.title, textMax);
     const nameW = ctx.measureText(name).width; // measured now, while the title's font is set
+    // The subtitle (or the verse being read) is measured with the spacing it is drawn with
+    const roleSize = reading ? READ : ROLE;
+    const roleFont = `${reading ? 400 : 700} ${roleSize}px ${SANS}`;
+    const roleLh = reading ? READ * 1.3 : ROLE * 1.25;
+    const GAP = 12 * s; // from the title's baseline to the top of the subtitle's capitals
     let roleLines: string[] = [];
-    let roleFont = `700 ${ROLE}px ${SANS}`;
-    let roleLh = ROLE * 1.25;
-    if (reading) {
-      roleFont = `400 ${READ}px ${SANS}`;
-      roleLh = READ * 1.3;
+    let roleWidths: number[] = [];
+    if (reading || cap.subtitle) {
       ctx.font = roleFont;
-      roleLines = wrapLines(ctx, cap.read!.text, textMax);
-    } else if (cap.subtitle) {
-      ctx.font = roleFont;
-      setSpacing(0.05 * ROLE);
-      roleLines = [fit(ctx, cap.subtitle.toUpperCase(), textMax)];
+      if (!reading) setSpacing(0.05 * ROLE);
+      roleLines = reading ? wrapLines(ctx, cap.read!.text, textMax) : [fit(ctx, cap.subtitle.toUpperCase(), textMax)];
+      roleWidths = roleLines.map((l) => ctx.measureText(l).width);
       setSpacing(0);
     }
-    const roleH = roleLines.length * roleLh;
-    const stripH = padY + NAME * 1.15 + (roleLines.length ? 5 * s + roleH : 0) + padY;
-    const stripW = stripPadL + Math.max(
-      nameW,
-      roleLines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0),
-    ) + stripPadR;
+    // The strip is tall enough for the title, the gap, every subtitle line and a little room below the last line
+    const nameBaseRel = padY + NAME * 0.95;
+    const bottomRel = roleLines.length
+      ? nameBaseRel + GAP + roleSize * 0.72 + (roleLines.length - 1) * roleLh + roleSize * 0.3
+      : nameBaseRel + NAME * 0.25;
+    const stripH = bottomRel + padY;
+    const stripW = stripPadL + Math.max(nameW, ...roleWidths) + stripPadR;
     const top = bottom - stripH;
     const stripX = left + badgeW - overlap;
 
@@ -301,15 +302,15 @@ export class LowerThird {
     sweep.addColorStop(0, "#f5d382"); sweep.addColorStop(0.5, "#d4a443"); sweep.addColorStop(1, "rgba(212, 164, 67, 0)");
     ctx.fillStyle = sweep; ctx.fillRect(stripX, bottom - 3 * s, stripW, 3 * s);
     const tx = stripX + stripPadL;
-    const nameBase = top + padY + NAME * 0.95;
+    const nameBase = top + nameBaseRel;
     ctx.fillStyle = "#ffffff"; ctx.font = `700 ${NAME}px ${SANS}`; ctx.fillText(name, tx, nameBase);
     ctx.fillStyle = reading ? "#f3ead2" : "#e6c373";
     ctx.font = roleFont;
+    if (!reading) setSpacing(0.05 * ROLE);
     roleLines.forEach((line, k) => {
-      if (!reading) setSpacing(0.05 * ROLE);
-      ctx.fillText(line, tx, nameBase + 5 * s + ROLE * 1.25 * 0.8 + k * roleLh);
-      setSpacing(0);
+      ctx.fillText(line, tx, nameBase + GAP + roleSize * 0.72 + k * roleLh);
     });
+    setSpacing(0);
     ctx.restore();
 
     // Badge: rises 28 px into place and fades in, in front of the strip's left end
