@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import NavBar from "../components/NavBar";
 import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../lib/recorder/follow";
 import { getRemoteCode } from "../lib/remote";
@@ -7,7 +7,7 @@ import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { useChurch } from "../lib/church";
 import { useLiveRow } from "../lib/liveService";
-import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
+import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
 // Recorder: the camera (a camcorder through a capture card, or a webcam) with the current Program Order item as a
@@ -141,7 +141,17 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
-  const caption = !hidden && !hideCaption(screen) ? captionAt(outline, screen.index, cues) : null;
+  // A typed caption (the Custom lower third) replaces the presentation's; it does not need slides or a presenter
+  const [custom, setCustom] = useState({ title: "", subtitle: "" });
+  const [customOn, setCustomOn] = useState(false);
+  const customCaption = useMemo<Caption | null>(
+    () => (custom.title.trim() ? { title: custom.title.trim(), subtitle: custom.subtitle.trim() } : null),
+    [custom],
+  );
+  const caption = hidden ? null
+    : customOn ? customCaption
+    : hideCaption(screen) ? null
+    : captionAt(outline, screen.index, cues);
   const live = useRef(caption);
   live.current = caption;
 
@@ -506,6 +516,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
                 {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
+              <div className="rc-custom">
+                <label htmlFor="rc-custom-title">Custom lower third</label>
+                <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
+                  value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+                <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
+                  value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+                <button type="button" className="secondary" disabled={!customOn && !customCaption} aria-pressed={customOn}
+                  onClick={() => setCustomOn((v) => !v)}>{customOn ? "Hide custom lower third" : "Show custom lower third"}</button>
+                <p className="rc-note">Shows this text in the recording instead of the presentation's lower third, whatever is on screen. The style above applies to it.</p>
+              </div>
               <button type="button" className="secondary" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
               <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
             </div>
