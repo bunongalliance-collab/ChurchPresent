@@ -75,6 +75,7 @@ export default function Recorder() {
   const liveRef = useRef<LiveHandle | null>(null);
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false); // the "How it works" walkthrough
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
   const [lowerStyle, setLowerStyle] = useState<LowerStyle>("classic");
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
@@ -350,6 +351,7 @@ export default function Recorder() {
             ) : (
               <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
             )}
+            <button type="button" className="secondary" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
             {rec ? (
               <>
                 <span className="rc-live" role="status"><span className="rc-dot" aria-hidden="true" />REC {clock(now - rec.start)} · {size(bytes)}</span>
@@ -360,6 +362,34 @@ export default function Recorder() {
             )}
           </div>
         </header>
+        {helpOpen && (
+          <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
+            <div className="rc-help-scrim" onClick={() => setHelpOpen(false)} />
+            <div className="rc-help" role="dialog" aria-modal="true" aria-labelledby="rc-help-h">
+              <h2 id="rc-help-h">How it works</h2>
+              <h3>Presenter (computer A)</h3>
+              <ol className="rc-help-steps">
+                <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
+                <li>Click <b>Present</b>. The deck is saved on this computer, and the projector window opens. Keep that window open and on screen.</li>
+                <li>Open the <b>Presenter view</b>, which has the <b>Phone remote</b>, and note its 8-letter <b>pairing code</b>. The phone remote sends each slide change to the recorder.</li>
+                <li>Give the pairing code to the recorder. It is the only thing they need from you.</li>
+              </ol>
+              <h3>Recorder (computer B)</h3>
+              <ol className="rc-help-steps">
+                <li>Open the <b>Recorder</b> page and choose <b>Another computer</b> under Lower third.</li>
+                <li>Type the pairing code. The lower third then follows your slides, including the reference, label, and read flag.</li>
+                <li>Sign in, add the sermon title, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
+              </ol>
+              <h3>Things to check on the day</h3>
+              <ul className="rc-help-steps">
+                <li>The recorder needs the app's database settings. Without them, the page says it can't follow another computer.</li>
+                <li>Your phone remote must stay open, and the projector window must keep advancing. If either stops, the lower third stops moving.</li>
+                <li>The read flag comes from your Present, so click Present again after ticking a verse.</li>
+              </ul>
+              <div className="rc-help-actions"><button type="button" className="primary" autoFocus onClick={() => setHelpOpen(false)}>Close</button></div>
+            </div>
+          </div>
+        )}
         {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
         {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
         {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
