@@ -150,7 +150,13 @@ export default function Recorder() {
     videoStream.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setMode(null);
-    openVideo(videoId, W, H, fps).then((s) => {
+    // A saved camera that is no longer there falls back to the default camera, and the choice is cleared
+    const open = () => openVideo(videoId, W, H, fps).catch((e: DOMException) => {
+      if (!videoId || (e?.name !== "OverconstrainedError" && e?.name !== "NotFoundError")) throw e;
+      setVideoId("");
+      return openVideo("", W, H, fps);
+    });
+    open().then((s) => {
       if (cancelled) { stopStream(s); return; }
       videoStream.current = s;
       setMode(cameraMode(s));
@@ -162,7 +168,7 @@ export default function Recorder() {
       if (cancelled) return;
       setCamError(e?.name === "NotAllowedError" ? "Camera permission was refused. Allow the camera for this site in the address bar, then reload."
         : e?.name === "NotReadableError" ? "This camera is in use by another app or tab. Close it there, then choose the camera again."
-        : e?.name === "OverconstrainedError" ? "That camera is no longer connected. Choose another camera." : "The camera could not be opened.");
+        : e?.name === "OverconstrainedError" ? "That camera is no longer connected. Choose another camera." : `The camera could not be opened (${e?.name || "unknown error"}).`);
     });
     return () => { cancelled = true; };
   }, [videoId, W, H, fps, refreshInputs]);
