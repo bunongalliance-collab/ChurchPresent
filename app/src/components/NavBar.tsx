@@ -21,7 +21,7 @@ const PAGES: { href: string; label: string; divider?: boolean }[] = [
   { href: "#builder", label: "Presentation Builder" },
   { href: "#presentations", label: "Presentations" },
   { href: "#program", label: "Program" },
-  { href: "#service", label: "Service Slides" },
+  { href: "#live", label: "Live" },
   { href: "#projector", label: "Projector" },
   { href: "#thumbnail", label: "Thumbnail", divider: true },
   { href: "#prayer", label: "Prayer" },

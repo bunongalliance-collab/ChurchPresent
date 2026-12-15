@@ -1,16 +1,19 @@
-// Following the presentation, for the Recorder and the lower-third overlay page. Two ways:
+// Following the presentation, for the Recorder, the Live page and the lower-third overlay page. Three ways:
 // - "local": the screen window is on this computer, in this browser. It reports each slide change on the
-//   "church-projector" channel, and the Program Order comes from the deck saved by Present.
+//   "church-projector" channel, and the Program Order comes from the deck saved by Start service (or Present).
 // - "code": the screen window is on another computer (or in OBS, which is a separate browser). It joins the phone
 //   remote's internet channel for the presenter's pairing code. Each update carries the Program Order list too.
-// Both only listen: nothing here sends slide commands, so following can never change the presentation.
+// - "church": the church's running service (Start service on the Program page), with no code. It joins the church's
+//   live channel, which the screen window sends to while the service runs (lib/liveService.ts).
+// All only listen: nothing here sends slide commands, so following can never change the presentation.
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { remoteChannel, type RemoteState } from "../remote";
+import { liveChannel } from "../liveService";
 import { loadDeck, PROJECTOR_KEY, type DeckItem, type ProjDeck } from "../../pages/Projector";
 import { slideCue, type SlideCue } from "./lowerThird";
 
-export type FollowMode = "local" | "code";
+export type FollowMode = "local" | "code" | "church";
 export interface ScreenState { index: number; blackout: boolean; waiting: boolean; logo: boolean }
 export interface Follow {
   connected: boolean;
@@ -25,15 +28,30 @@ const START: ScreenState = { index: 0, blackout: false, waiting: false, logo: fa
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 8);
 const cuesOf = (deck: ProjDeck | null): SlideCue[] | undefined => deck?.slides.map(slideCue);
 
-export function useFollowPresenter(mode: FollowMode, code: string): Follow {
+// Why following cannot start, or "" when it can. Shown to the person as it is.
+export function followProblem(mode: FollowMode, hasDatabase: boolean, cleanedCode: string, churchId: string, hasBroadcast: boolean): string {
+  if (mode === "code") {
+    if (!hasDatabase) return "Following another computer needs the app's database settings, which this copy of the app does not have.";
+    if (cleanedCode.length !== 8) return "Enter the presenter's 8-letter pairing code (Presenter view → Phone remote).";
+    return "";
+  }
+  if (mode === "church") {
+    if (!hasDatabase) return "Following your church's service needs the app's database settings, which this copy of the app does not have.";
+    if (!churchId) return "Sign in to follow your church's service.";
+    return "";
+  }
+  return hasBroadcast ? "" : "This browser cannot follow the screen window. Use Chrome or Edge.";
+}
+
+export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""): Follow {
   const [screen, setScreen] = useState<ScreenState>(START);
   const [outline, setOutline] = useState<DeckItem[] | undefined>(() => (mode === "local" ? loadDeck()?.outline : undefined));
   const [cues, setCues] = useState<SlideCue[] | undefined>(() => (mode === "local" ? cuesOf(loadDeck()) : undefined));
   const [connected, setConnected] = useState(false);
   const c = cleanCode(code);
-  const problem = mode === "code" && !supabase ? "Following another computer needs the app's database settings, which this copy of the app does not have."
-    : mode === "code" && c.length !== 8 ? "Enter the presenter's 8-letter pairing code (Presenter view → Phone remote)."
-    : mode === "local" && typeof BroadcastChannel === "undefined" ? "This browser cannot follow the screen window. Use Chrome or Edge." : "";
+  const problem = followProblem(mode, !!supabase, c, churchId, typeof BroadcastChannel !== "undefined");
+  // The channel this mode listens on ("" when none): the presenter's pairing code, or the church's live service
+  const channel = mode === "code" && c.length === 8 ? remoteChannel(c) : mode === "church" && churchId ? liveChannel(churchId) : "";
 
   // Same computer: the screen window's slide changes, and the deck saved by Present
   useEffect(() => {
@@ -70,12 +88,12 @@ export function useFollowPresenter(mode: FollowMode, code: string): Follow {
     return () => { window.clearInterval(t); ch.close(); window.removeEventListener("storage", onStorage); setConnected(false); };
   }, [mode]);
 
-  // Another computer: the phone remote's channel for the pairing code
+  // Another computer or the church's service: the channel of the pairing code, or of the church's live service
   useEffect(() => {
     const sb = supabase;
-    if (mode !== "code" || !sb || c.length !== 8) return;
+    if (!sb || !channel) return;
     let seen = 0;
-    const ch = sb.channel(remoteChannel(c), { config: { broadcast: { self: false } } });
+    const ch = sb.channel(channel, { config: { broadcast: { self: false } } });
     ch.on("broadcast", { event: "state" }, ({ payload }) => {
       const s = payload as RemoteState;
       seen = Date.now();
@@ -89,7 +107,7 @@ export function useFollowPresenter(mode: FollowMode, code: string): Follow {
     ch.subscribe((status) => { if (status === "SUBSCRIBED") hello(); });
     const t = window.setInterval(() => { hello(); setConnected(Date.now() - seen < 9000); }, 3000);
     return () => { window.clearInterval(t); void sb.removeChannel(ch); setConnected(false); };
-  }, [mode, c]);
+  }, [channel]);
 
   return { connected, screen, outline, cues, problem };
 }

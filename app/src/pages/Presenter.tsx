@@ -124,7 +124,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         <ol className="prv-items">
           {items.map((it, i) => (
             <li key={i}>
-              <button type="button" className={`prv-item${i === at ? " current" : i < at ? " done" : ""}`} aria-current={i === at ? "true" : undefined} onClick={() => send("goto", it.first)}>
+              <button type="button" className={`prv-item${i === at ? " current" : i < at ? " done" : ""}`} aria-current={i === at ? "true" : undefined} onClick={() => send("goto", it.first)} disabled={!connected}>
                 <span className="prv-item-t">{it.title}</span>
                 <span className="prv-item-n">{i === at ? `${index - it.first + 1} of ${it.count}` : `${it.count} slide${it.count === 1 ? "" : "s"}`}</span>
               </button>
@@ -151,7 +151,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
           <ol className="prv-thumbs">
             {item && Array.from({ length: item.count }, (_, k) => item.first + k).map((i) => (
               <li key={i}>
-                <button type="button" className={`prv-thumb${i === index ? " current" : ""}`} aria-current={i === index ? "true" : undefined} aria-label={`Slide ${i + 1}`} onClick={() => send("goto", i)}>
+                <button type="button" className={`prv-thumb${i === index ? " current" : ""}`} aria-current={i === index ? "true" : undefined} aria-label={`Slide ${i + 1}`} onClick={() => send("goto", i)} disabled={!connected}>
                   {renderStage(deck.slides[i], deck, " in-pres")}
                   <span className="prv-thumb-n">{i + 1}</span>
                 </button>
@@ -163,13 +163,19 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
       </main>
 
       <footer className="prv-foot">
-        <button type="button" className="secondary prv-big" onClick={() => send("prev")} disabled={index === 0}>← Previous</button>
-        <button type="button" className="primary prv-big prv-nextbtn" onClick={() => send("next")} disabled={index >= total - 1}>Next →</button>
+        {!connected && (
+          <p className="prv-offline" role="status">
+            <span>The screen is not open. Next, Back and the other buttons work once it is.</span>
+            <button type="button" className="primary small" onClick={() => openAudience(false)}>Open screen</button>
+          </p>
+        )}
+        <button type="button" className="secondary prv-big" onClick={() => send("prev")} disabled={!connected || index === 0}>← Previous</button>
+        <button type="button" className="primary prv-big prv-nextbtn" onClick={() => send("next")} disabled={!connected || index >= total - 1}>Next →</button>
         <span className="prv-grow" />
-        <button type="button" className={`secondary prv-mode${blackout ? " on" : ""}`} aria-pressed={blackout} onClick={() => send("blackout")}>Black screen (B)</button>
-        <button type="button" className={`secondary prv-mode${logo ? " on" : ""}`} aria-pressed={logo} onClick={() => send("logo")} title={hasLogo ? undefined : "Choose a logo image below; until then the church name shows"}>Logo screen (L)</button>
-        <button type="button" className={`secondary prv-mode${waiting ? " on" : ""}`} aria-pressed={waiting} onClick={() => send("waiting")}>Welcome screen (W)</button>
-        <button type="button" className={`secondary prv-mode${clear ? " on" : ""}`} aria-pressed={clear} onClick={() => send("clear")}>Clear text (C)</button>
+        <button type="button" className={`secondary prv-mode${blackout ? " on" : ""}`} aria-pressed={blackout} onClick={() => send("blackout")} disabled={!connected}>Black screen (B)</button>
+        <button type="button" className={`secondary prv-mode${logo ? " on" : ""}`} aria-pressed={logo} onClick={() => send("logo")} disabled={!connected} title={hasLogo ? undefined : "Choose a logo image below; until then the church name shows"}>Logo screen (L)</button>
+        <button type="button" className={`secondary prv-mode${waiting ? " on" : ""}`} aria-pressed={waiting} onClick={() => send("waiting")} disabled={!connected}>Welcome screen (W)</button>
+        <button type="button" className={`secondary prv-mode${clear ? " on" : ""}`} aria-pressed={clear} onClick={() => send("clear")} disabled={!connected}>Clear text (C)</button>
         <label className="prv-logo-pick">
           {hasLogo ? "Change logo" : "Choose logo"}
           <input type="file" accept="image/*" onChange={(e) => chooseLogo(e.target.files?.[0])} />

@@ -6,6 +6,7 @@ import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { useChurch } from "../lib/church";
+import { useLiveRow } from "../lib/liveService";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
@@ -31,7 +32,9 @@ const clock = (ms: number) => {
 };
 const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(0)} MB`);
 
-export default function Recorder() {
+// The Recorder (#recorder) and the Live page (#live) are the same tool. The Live page follows the church's running
+// service by default, with no pairing code; the Recorder page keeps the choice it was last set to.
+export default function Recorder({ page = "recorder" }: { page?: "recorder" | "live" } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const videoStream = useRef<MediaStream | null>(null);
@@ -54,10 +57,14 @@ export default function Recorder() {
   const [drawFps, setDrawFps] = useState(0); // frames drawn per second, measured
 
   // What the projector window is showing
-  // Following the presentation: on this computer, or on another one through the presenter's pairing code
-  const [follow, setFollow] = useState<FollowMode>(() => (readPrefs().follow === "code" ? "code" : "local"));
+  // Following the presentation: on this computer, on another one through the presenter's pairing code, or the church's service
+  const churchState = useChurch();
+  const churchId = churchState.current?.id ?? "";
+  const followOf = (v: unknown): FollowMode => (v === "code" || v === "church" ? v : "local");
+  const [follow, setFollow] = useState<FollowMode>(() => (page === "live" ? "church" : followOf(readPrefs().follow)));
   const [code, setCode] = useState(() => cleanCode(readPrefs().code));
-  const { connected, screen, outline, cues, problem } = useFollowPresenter(follow, code);
+  const { connected, screen, outline, cues, problem } = useFollowPresenter(follow, code, churchId);
+  const liveRow = useLiveRow(page === "live" ? churchId : "").row;
   const overlayCode = follow === "code" ? code : getRemoteCode();
   const overlayUrl = `${window.location.origin}${import.meta.env.BASE_URL}#lowerthird:${overlayCode}`;
   const [hidden, setHidden] = useState(false);
@@ -94,9 +101,8 @@ export default function Recorder() {
   const setTitle = (v: string) => { const t = v.slice(0, TITLE_MAX); setTitleState(t); writeTitle(t); };
 
   // Going live and the stream key are for signed-in church admins only; the relay checks the same sign-in
-  const { session, current } = useChurch();
+  const { session, current } = churchState;
   const token = session?.access_token ?? "";
-  const churchId = current?.id ?? "";
   const isAdmin = !!session && !!current && current.status === "active" && current.role === "admin";
   const [relay, setRelay] = useState<RelaySettings | null>(null);
   const [relayErr, setRelayErr] = useState("");
@@ -321,8 +327,10 @@ export default function Recorder() {
   const slowCam = camFps > 0 && camFps < fps * 0.8 && !lowFps;
   const slowDraw = !!rec && drawFps > 0 && drawFps < fps * 0.85;
   const status = problem ? problem
-    : !connected ? (follow === "code" ? "Connecting to the presenter's computer… (both computers need internet, and the presentation must be showing)" : "Waiting for the screen window. Press Present on the Service page.")
-    : !outline?.length ? "No Program Order in this presentation. Present from the Service page."
+    : !connected ? (follow === "code" ? "Connecting to the presenter's computer… (both computers need internet, and the presentation must be showing)"
+      : follow === "church" ? (liveRow?.active ? "Waiting for the service's screen window. It must be open on the presenter's computer." : "No service running. Start one on the Program page.")
+      : "Waiting for the screen window. Start the service on the Program page.")
+    : !outline?.length ? "No Program Order in this presentation. Start the service on the Program page."
     : screen.blackout ? "Screen is black: lower third hidden."
     : screen.waiting || screen.logo ? "Screen shows the welcome or logo: lower third hidden."
     : hidden ? "Lower third hidden (press H to show)." : "Following the presentation.";
@@ -333,7 +341,14 @@ export default function Recorder() {
       <div className="rc">
         <header className="rc-top">
           <div>
-            <h1 className="sr-only">Recorder</h1>
+            <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
+            {page === "live" && (
+              <p className="rc-service" role="status">
+                {follow !== "church" || problem ? "Live page" : connected ? <><span className="rc-follow-dot" aria-hidden="true" />Following <strong>{liveRow?.title || "the service"}</strong></>
+                  : liveRow?.active ? <>Service <strong>{liveRow.title}</strong> · waiting for its screen</>
+                  : "No service running. Start one on the Program page."}
+              </p>
+            )}
           </div>
           <div className="rc-actions">
             {liveState.kind === "live" && (
@@ -376,21 +391,25 @@ export default function Recorder() {
               <h3>Presenter (computer A)</h3>
               <ol className="rc-help-steps">
                 <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
-                <li>Click <b>Present</b>. The deck is saved on this computer, and the projector window opens. Keep that window open and on screen.</li>
-                <li>Open the <b>Presenter view</b>, which has the <b>Phone remote</b>, and note its 8-letter <b>pairing code</b>. The phone remote sends each slide change to the recorder.</li>
-                <li>Give the pairing code to the recorder. It is the only thing they need from you.</li>
+                <li>On the <b>Program</b> page, click <b>Start service</b>. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
+                <li>Next and Back work once the screen window is open. Its status shows at the top of the Presenter view.</li>
               </ol>
-              <h3>Recorder (computer B)</h3>
+              <h3>Live page (computer B)</h3>
               <ol className="rc-help-steps">
-                <li>Open the <b>Recorder</b> page and choose <b>Another computer</b> under Lower third.</li>
-                <li>Type the pairing code. The lower third then follows your slides, including the reference, label, and read flag.</li>
-                <li>Sign in, add the sermon title, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
+                <li>Open the <b>Live</b> page. Sign in to the church, and choose <b>Church's live service</b> under Lower third. No code is needed.</li>
+                <li>The lower third follows the service, including the reference, label, and read flag.</li>
+                <li>Add the sermon title, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
+              </ol>
+              <h3>Another computer, with no sign-in</h3>
+              <ol className="rc-help-steps">
+                <li>On computer A, open the <b>Presenter view</b> and note the 8-letter <b>pairing code</b> under Phone remote.</li>
+                <li>On computer B, choose <b>Another computer</b> under Lower third and type the code.</li>
               </ol>
               <h3>Things to check on the day</h3>
               <ul className="rc-help-steps">
-                <li>The recorder needs the app's database settings. Without them, the page says it can't follow another computer.</li>
-                <li>Your phone remote must stay open, and the projector window must keep advancing. If either stops, the lower third stops moving.</li>
-                <li>The read flag comes from your Present, so click Present again after ticking a verse.</li>
+                <li>Following needs the app's database settings. Without them, the page says it can't follow the service.</li>
+                <li>The screen window must keep advancing. If it closes, the lower third stops moving.</li>
+                <li>The read flag comes from the deck saved by Start service, so start the service again after ticking a verse.</li>
               </ul>
               <div className="rc-help-actions"><button type="button" className="primary" autoFocus onClick={() => setHelpOpen(false)}>Close</button></div>
             </div>
@@ -465,7 +484,11 @@ export default function Recorder() {
                 <legend>Presentation is on</legend>
                 <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
                 <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
+                <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
               </fieldset>
+              {follow === "church" && (
+                <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>
+              )}
               {follow === "code" && (
                 <>
                   <label htmlFor="rc-code">Presenter's pairing code</label>

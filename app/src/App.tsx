@@ -65,6 +65,7 @@ function renderPage(page: string) {
   if (page === "#service") return <ServicePresentation />;
   if (page === "#thumbnail") return <Thumbnail />;
   if (page === "#recorder") return <Recorder />;
+  if (page === "#live") return <Recorder page="live" />;
   if (page === "#lowerthird") return <LowerThirdOverlay />;
   return <LyricsV2 />;
 }

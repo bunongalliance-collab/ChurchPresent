@@ -1,0 +1,84 @@
+// The service running now, for the Live page. Three parts:
+// - the database row (live_sessions): the title and date of the church's running service, for anyone to read;
+//   only the church's admins start, change or end it (supabase/live-session.sql)
+// - this browser's "liveService" key: set while this computer is running the service, so the screen window knows
+//   to send its slides to the church's live channel
+// - the church's live channel: the screen window sends each slide change on it, and the Live page follows it
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "./supabase";
+
+export const LIVE_KEY = "liveService";
+
+export interface LocalService { churchId: string; title: string; serviceDate: string; startedAt: number }
+export interface LiveRow { churchId: string; title: string; serviceDate: string; startedAt: string; active: boolean }
+
+// The channel the screen window and the Live page share for one church (the church id is public, as it is in the Nau Mpro App)
+export const liveChannel = (churchId: string) => `church-live-${churchId}`;
+
+// Reads what was saved for this computer; anything damaged or incomplete counts as "no service"
+export function parseLocalService(raw: string | null): LocalService | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<LocalService> | null;
+    if (!v || typeof v.churchId !== "string" || !v.churchId) return null;
+    return {
+      churchId: v.churchId,
+      title: typeof v.title === "string" ? v.title : "",
+      serviceDate: typeof v.serviceDate === "string" ? v.serviceDate : "",
+      startedAt: typeof v.startedAt === "number" ? v.startedAt : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function readLocalService(): LocalService | null {
+  try { return parseLocalService(localStorage.getItem(LIVE_KEY)); } catch { return null; }
+}
+
+export function writeLocalService(v: LocalService | null) {
+  try {
+    if (v) localStorage.setItem(LIVE_KEY, JSON.stringify(v));
+    else localStorage.removeItem(LIVE_KEY);
+  } catch { /* storage blocked */ }
+}
+
+// Ties the running service to the database row. Returns an error message, or "" when it worked.
+export async function startLiveRow(churchId: string, title: string, serviceDate: string, userId: string): Promise<string> {
+  if (!supabase) return "";
+  const { error } = await supabase.from("live_sessions").upsert(
+    { church_id: churchId, title, service_date: serviceDate || null, started_at: new Date().toISOString(), started_by: userId, active: true },
+    { onConflict: "church_id" },
+  );
+  return error ? error.message : "";
+}
+
+export async function endLiveRow(churchId: string): Promise<string> {
+  if (!supabase) return "";
+  const { error } = await supabase.from("live_sessions").update({ active: false }).eq("church_id", churchId);
+  return error ? error.message : "";
+}
+
+export async function fetchLiveRow(churchId: string): Promise<LiveRow | null> {
+  if (!supabase || !churchId) return null;
+  const { data, error } = await supabase.from("live_sessions").select("church_id, title, service_date, started_at, active").eq("church_id", churchId).maybeSingle();
+  if (error || !data) return null;
+  return { churchId: data.church_id, title: data.title ?? "", serviceDate: data.service_date ?? "", startedAt: data.started_at ?? "", active: !!data.active };
+}
+
+// The church's running service, read again every 15 seconds and when the tab comes back
+export function useLiveRow(churchId: string): { row: LiveRow | null; loaded: boolean; reload: () => void } {
+  const [row, setRow] = useState<LiveRow | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const reload = useCallback(() => {
+    if (!churchId) { setRow(null); setLoaded(true); return; }
+    void fetchLiveRow(churchId).then((r) => { setRow(r); setLoaded(true); });
+  }, [churchId]);
+  useEffect(() => {
+    reload();
+    const t = window.setInterval(reload, 15000);
+    window.addEventListener("focus", reload);
+    return () => { window.clearInterval(t); window.removeEventListener("focus", reload); };
+  }, [reload]);
+  return { row, loaded, reload };
+}

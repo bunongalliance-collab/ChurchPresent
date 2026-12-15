@@ -6,6 +6,7 @@ import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
+import { LIVE_KEY, liveChannel, readLocalService } from "../lib/liveService";
 
 // A slide as saved by the lyrics page (and later the scripture and builder pages).
 // rows: plain lines. segs: optional formatted segments per line (scripture decks).
@@ -113,6 +114,12 @@ const CHURCH_NAME = "Montagnard Bunong Alliance Church";
 export async function openAudience(second: boolean) {
   const w = window.open(`${import.meta.env.BASE_URL}#projector`, "churchAudience", "popup,width=960,height=540");
   if (!w || !second) return;
+  await moveToOtherScreen(w);
+}
+
+// Moves a window that is already open onto another connected screen and fills it. Call it straight from a click:
+// the screen list needs the click's permission. Opened windows stay where they are when it is refused.
+export async function moveToOtherScreen(w: Window) {
   type Scr = { availLeft: number; availTop: number; availWidth: number; availHeight: number; isPrimary?: boolean };
   const getDetails = (window as unknown as { getScreenDetails?: () => Promise<{ screens: Scr[]; currentScreen: Scr }> }).getScreenDetails;
   if (!getDetails) return;
@@ -215,7 +222,10 @@ export default function Projector() {
   const [logo, setLogo] = useState(false);
   const [clear, setClear] = useState(false);
   // Presenter only: is the projector window answering?
-  const [connected, setConnected] = useState(true);
+  // (The presenter starts disconnected until the screen window answers, so Next and Back wait for it.)
+  const [connected, setConnected] = useState(() => !presenter);
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
   const lastSeen = useRef(0);
   const chRef = useRef<BroadcastChannel | null>(null);
   const latest = useRef({ index, blackout, waiting, logo, clear, locked: false });
@@ -331,7 +341,8 @@ export default function Projector() {
       const cmd = commandFor[e.key];
       if (!cmd) return;
       e.preventDefault();
-      if (presenter) ch?.postMessage({ type: "cmd", cmd });
+      // The presenter sends nothing while no screen window is answering: its keys wait like its buttons
+      if (presenter) { if (connectedRef.current) ch?.postMessage({ type: "cmd", cmd }); }
       else act(cmd);
     };
     document.addEventListener("keydown", onKey);
@@ -345,7 +356,7 @@ export default function Projector() {
       if (t - wheelAt < 600) return;
       wheelAt = t;
       const cmd = e.deltaY > 0 ? "next" : "prev";
-      if (presenter) ch?.postMessage({ type: "cmd", cmd });
+      if (presenter) { if (connectedRef.current) ch?.postMessage({ type: "cmd", cmd }); }
       else act(cmd);
     };
     window.addEventListener("wheel", onWheel, { passive: true });
@@ -378,8 +389,32 @@ export default function Projector() {
     return () => window.clearInterval(t);
   }, [presenter]);
   useEffect(() => {
-    if (!presenter && deck && remoteRef.current) void remoteRef.current.send({ type: "broadcast", event: "state", payload: stateFor(deck, { index, blackout, waiting, logo, clear, locked }) });
+    if (presenter || !deck) return;
+    const payload = stateFor(deck, { index, blackout, waiting, logo, clear, locked });
+    if (remoteRef.current) void remoteRef.current.send({ type: "broadcast", event: "state", payload });
+    if (liveRef.current) void liveRef.current.send({ type: "broadcast", event: "state", payload });
   }, [index, blackout, waiting, logo, clear, locked, presenter, deck]);
+
+  // The running service (Start service on the Program page): while it runs on this computer, this window also sends
+  // its slides to the church's live channel, so the Live page follows them with no pairing code.
+  const [liveChurch, setLiveChurch] = useState(() => readLocalService()?.churchId ?? "");
+  const liveRef = useRef<RealtimeChannel | null>(null);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === LIVE_KEY) setLiveChurch(readLocalService()?.churchId ?? ""); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  useEffect(() => {
+    const sb = supabase;
+    if (presenter || !deck || !sb || replaced || !liveChurch) return;
+    const lc = sb.channel(liveChannel(liveChurch), { config: { broadcast: { self: false } } });
+    const sendState = () => void lc.send({ type: "broadcast", event: "state", payload: stateFor(deck, latest.current) });
+    // A Live page that joins asks for the current state, and gets it at once
+    lc.on("broadcast", { event: "hello" }, () => sendState());
+    lc.subscribe((status) => { if (status === "SUBSCRIBED") sendState(); });
+    liveRef.current = lc;
+    return () => { liveRef.current = null; void sb.removeChannel(lc); };
+  }, [deck, presenter, replaced, liveChurch]);
 
   // A new pairing code made in the presenter window reaches this window through storage
   useEffect(() => {
@@ -451,6 +486,7 @@ export default function Projector() {
 
   // Presenter buttons send the same commands as the keys
   const send = (cmd: string, arg?: number) => {
+    if (presenter && !connected) return;   // no screen window open: nothing to command
     if (chRef.current) chRef.current.postMessage({ type: "cmd", cmd, index: arg });
   };
 

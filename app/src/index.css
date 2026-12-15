@@ -1342,7 +1342,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pg-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
 .pg-top h1 { font-size: 1.25rem; margin: 0; color: var(--text); }
 .pg-top p { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
-.pg-actions { display: flex; gap: 8px; }
+.pg-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .pg-btn { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--ctrl); background: var(--panel); color: var(--text); font: 600 13px var(--font-ui); }
 .pg-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .pg-btn.small { height: 28px; font-size: 12px; margin-top: 6px; }
@@ -2389,6 +2389,12 @@ html:has(.ss), html:has(.ss) body { height: auto; overflow: auto; background: va
   .ss-print-page:last-child { break-after: auto; page-break-after: auto; }
   .ss-print-page .stage.in-pres { width: 13.333in; height: 7.5in; aspect-ratio: auto; border-radius: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* Print slides from the Program page: only the slides are printed (they sit in the body, outside the app) */
+@media print {
+  html, body { background: #fff !important; }
+  body > #root { display: none !important; }
+  .ss-print-host { display: block; }
+}
 
 /* Lyric page: the Theme row stays visible at the bottom while scrolling, just above the Your slideshow pill */
 html .lf .lf-quick { position: sticky; bottom: 64px; z-index: 20; background: var(--panel); border-radius: 12px; padding: 6px 10px; box-shadow: none; }
@@ -2403,6 +2409,13 @@ html .lf .lf-quick { position: sticky; bottom: 64px; z-index: 20; background: va
 .prv-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .prv-conn.on .prv-dot { background: var(--accent); }
 .prv-open { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.rc-service { margin: 0; font-size: 0.95rem; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rc-service strong { color: var(--text); font-weight: 600; }
+.rc-follow-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
+.pg-live-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 0.95rem; }
+.pg-live-note strong { font-weight: 600; }
+.pg-live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex: none; }
+.prv-offline { flex-basis: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; font-size: 0.95rem; color: var(--danger); }
 .prv-grow { flex: 1 1 auto; }
 .prv-time { display: inline-flex; align-items: center; gap: 8px; }
 .prv-tl { font-size: 0.78rem; color: var(--muted); }
@@ -2458,7 +2471,7 @@ html .lf .lf-quick { position: sticky; bottom: 64px; z-index: 20; background: va
 html body .ct-app .prv .prv-foot button.prv-big { min-height: 56px !important; font-size: 1.05rem !important; padding: 8px 20px !important; }
 html body .ct-app .prv .prv-foot button.prv-nextbtn { font-size: 1.15rem !important; }
 html body .ct-app .prv .prv-foot button.prv-mode { min-height: 48px !important; font-size: 0.9rem !important; padding: 6px 16px !important; }
-html body .prv button.prv-item.current { color: var(--on-accent) !important; background: var(--accent); }
+html body .prv button.prv-item.current, html body .ct-app .prv button.prv-item.current { color: var(--on-accent) !important; background: var(--accent) !important; }
 html body .prv button.prv-item.done { color: var(--muted) !important; }
 html body .prv button.prv-mode.on { color: var(--on-accent) !important; }
 /* Presenter: one screen tall on wide screens, so the controls and shortcut keys never scroll away; the side list and slides scroll inside */

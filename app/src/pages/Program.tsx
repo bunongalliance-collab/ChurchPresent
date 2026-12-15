@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabase";
 import { canEdit, saveChurchId, useChurch } from "../lib/church";
 import { shownInChurch, useRecheck } from "../lib/access";
@@ -14,6 +15,9 @@ import { toast } from "../lib/toast";
 import { useSharedProgram } from "../lib/programs";
 import { loadSermonPlans, withSermonTitle } from "../lib/sermonPlan";
 import ProgramBar from "../components/ProgramBar";
+import { PROJECTOR_KEY, moveToOtherScreen, renderStage, type ProjDeck } from "./Projector";
+import { buildProgramDeck } from "../lib/serviceDeck";
+import { endLiveRow, readLocalService, startLiveRow, writeLocalService, type LocalService } from "../lib/liveService";
 
 // Service program: the editor for the two-page half-fold brochure (the Word sample's layout).
 // Every field is typed on the page. Download PDF makes a PDF of the brochure only.
@@ -378,6 +382,68 @@ export default function Program() {
   // Publish to Nau Mpro App: the congregation sees this order and its songs under "Today's service".
   // Only what is published is public; the program itself stays in this browser.
   const [publishing, setPublishing] = useState(false);
+  // Start service: the Presenter view and the screen window open together with this order of worship's slides
+  const [starting, setStarting] = useState(false);
+  // The service running on this computer, for this church (saved in this browser; lib/liveService.ts)
+  const [local, setLocal] = useState<LocalService | null>(readLocalService);
+  // Print slides: the deck is drawn into the page for a moment, the print dialog opens, then the copy is cleared
+  const [printDeck, setPrintDeck] = useState<ProjDeck | null>(null);
+  useEffect(() => {
+    if (!printDeck) return;
+    const t = window.setTimeout(() => { window.print(); setPrintDeck(null); }, 300);
+    return () => window.clearTimeout(t);
+  }, [printDeck]);
+  async function startService() {
+    if (starting) return;
+    // Both windows open straight from the click (browsers block pop-ups opened after a wait), then fill in once built
+    try { sessionStorage.removeItem("projectorIndex"); } catch { /* storage blocked */ }
+    const presenter = window.open("about:blank", "_blank");
+    const screen = window.open("about:blank", "churchAudience", "popup,width=960,height=540");
+    if (!presenter || !screen) {
+      presenter?.close(); screen?.close();
+      setStatus("Allow pop-up windows for this site, then press Start service again.");
+      return;
+    }
+    void moveToOtherScreen(screen);
+    setStarting(true);
+    const { deck } = await buildProgramDeck(d);
+    setStarting(false);
+    if (!deck) {
+      presenter.close(); screen.close();
+      setStatus("Nothing to show yet. Add items to the order of worship first.");
+      return;
+    }
+    try { localStorage.setItem(PROJECTOR_KEY, JSON.stringify(deck)); sessionStorage.setItem("projectorIndex", "0"); } catch { /* storage blocked */ }
+    // The Live page follows this service with no code, once the church is known (signed in to an active church)
+    const church = saveChurchId();
+    const started: LocalService | null = church ? { churchId: church, title: d.coverKind || "Service", serviceDate: d.date, startedAt: Date.now() } : null;
+    writeLocalService(started);
+    setLocal(started);
+    let note = "";
+    if (church && userId) {
+      const err = await startLiveRow(church, started!.title, d.date, userId);
+      if (err) note = ` The Live page could not be told (${err}); only church admins can do that.`;
+    }
+    presenter.location.href = `${import.meta.env.BASE_URL}#projector:presenter`;
+    screen.location.href = `${import.meta.env.BASE_URL}#projector`;
+    setStatus(`Service started: ${deck.slides.length} slides. Next and Back work once the screen window is open.${church ? "" : " Sign in to let the Live page follow it."}${note}`);
+  }
+  async function endService() {
+    const church = local?.churchId ?? saveChurchId();
+    writeLocalService(null);
+    setLocal(null);
+    let note = "";
+    if (church && userId) {
+      const err = await endLiveRow(church);
+      if (err) note = ` The Live page could not be told (${err}).`;
+    }
+    setStatus(`Service ended.${note}`);
+  }
+  async function printSlides() {
+    const { deck } = await buildProgramDeck(d);
+    if (!deck) { setStatus("Nothing to print yet. Add items to the order of worship first."); return; }
+    setPrintDeck(deck);
+  }
   async function publishToReader() {
     if (!userId) { setStatus("Sign in to publish the order of worship to the Nau Mpro App."); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) { setStatus("Set the service date first."); return; }
@@ -394,18 +460,33 @@ export default function Program() {
   return (
     <>
       <NavBar />
+      {printDeck && createPortal(
+        <div className="ss-print-host"><div className="ss-print" aria-hidden="true">
+          {printDeck.slides.map((sl, i) => <div className="ss-print-page" key={i}>{renderStage(sl, printDeck, " in-pres")}</div>)}
+        </div></div>,
+        document.body,
+      )}
     <div className="pg lt">
       <div className="pg-top">
         <div>
           <h1 className="sr-only">Service program</h1>
         </div>
         <div className="pg-actions">
+          <button className="pg-btn primary" onClick={startService} disabled={starting} title="Opens the Presenter view and the screen window with this order of worship">{starting ? "Starting…" : "Start service"}</button>
+          <button className="pg-btn link" onClick={printSlides} title="Prints the service slides, one per landscape page">Print slides</button>
           <button className="pg-btn link" onClick={printBrochure} title="Opens the brochure PDF in a new tab, ready to print">Print</button>
           {/* With the program bar, Publish sits next to New program; signed out (no bar) it stays here */}
           {!shared.active && <button className="pg-btn link" onClick={publishToReader} disabled={publishing} title="Shows this order of worship and its songs at the top of the Nau Mpro App">{publishing ? "Publishing…" : "Publish to Nau Mpro App"}</button>}
           <button className="pg-btn primary" onClick={generatePdf}>Download PDF</button>
         </div>
       </div>
+
+      {local && local.churchId === saveChurchId() && (
+        <p className="pg-live-note" role="status">
+          <span className="pg-live-dot" aria-hidden="true" />Service running: <strong>{local.title}</strong>. The Live page follows it.
+          <button type="button" className="pg-btn link" onClick={() => void endService()}>End service</button>
+        </p>
+      )}
 
       {shared.active && (
         <ProgramBar state={shared.state} message={shared.message} list={shared.list} current={shared.current} published={shared.published}

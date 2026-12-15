@@ -2,18 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import NavBar from "../components/NavBar";
 import { StepPill, useCarousel } from "../components/StepPill";
-import { PROJECTOR_KEY, renderStage, type ProjDeck, type ProjSlide } from "./Projector";
-import { flatten, type Item, type Settings } from "./Builder";
-import { buildOutput } from "./Scripture";
+import { PROJECTOR_KEY, renderStage, type ProjDeck } from "./Projector";
 import { loadDraft, normalizeDraft } from "./Program";
 import { loadProgramData, useProgramList, type ProgramChoice } from "../lib/programList";
 import { toast } from "../lib/toast";
 import { useRecheck } from "../lib/access";
-import { findSongOptions, loadSongOptions, matchSong } from "../lib/recentSongs";
-import { PROGRAM_DRAFT_KEY, rowsToLines, subKind } from "../lib/orderLines";
+import { PROGRAM_DRAFT_KEY, rowsToLines } from "../lib/orderLines";
 import { STAGES } from "../lib/programPdf";
-import { browserMeasure } from "../lib/slides";
-import { buildServiceDeck, parseItems, type Resources, type SongData } from "../lib/servicePresentation";
+import { parseItems, type Resources } from "../lib/servicePresentation";
+import { loadServiceResources, resultFor, toProjDeck } from "../lib/serviceDeck";
 
 // The lower third fits about this many characters of name and of detail before the text is cut off
 const LOWER_TITLE_MAX = 50;
@@ -24,82 +21,9 @@ const LOWER_DETAIL_MAX = 90;
 // list, with the saved songs, readings and scriptures. It keeps no copy of any of them: every time the page opens (or
 // Refresh is pressed) the slides are built again from the current data. Choosing a program here changes nothing in it.
 
-const BG = "#213648";
-const FG = "#f5f2ea";
-const FONT = "Arial";
-const SETTINGS: Settings = { font: FONT, perSlide: 4, bg: BG, fg: FG, showLabels: true, removeRepeats: false };
 const PICK_KEY = "serviceSlidesProgram";   // the chosen program, for this tab ("": the one on the Program page)
 const readPick = () => { try { return sessionStorage.getItem(PICK_KEY) ?? ""; } catch { return ""; } };
 const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-
-// Load what the Program's lines point at: songs (public), recent readings (this browser) and scripture studies (the owner's)
-async function loadResources(lines: ReturnType<typeof rowsToLines>): Promise<Resources> {
-  const items = parseItems(lines);
-  // Songs typed by hand (or kept from the Program's older format) are matched to a saved song: by "number. title", by number,
-  // by title, and, when the song list does not hold it, by asking the database. The whole list is only loaded when needed.
-  const typedLabels = [...new Set(items.filter((it) => subKind(it.name) === "song").flatMap((it) => it.subs.filter((s) => !s.line.songId).map((s) => s.text.trim())))];
-  const options = typedLabels.length ? await loadSongOptions() : [];
-  const resolved = new Map<string, string>();
-  for (const label of typedLabels) {
-    const id = matchSong(label, options) ?? matchSong(label, await findSongOptions(label));
-    if (id) resolved.set(label.toLowerCase(), id);
-  }
-  const idForLabel = (label: string) => resolved.get(label.trim().toLowerCase());
-
-  const songIds = new Set<string>();
-  const readingIds = new Set<string>();
-  const studyIds = new Set<string>();
-  for (const it of items) {
-    for (const sub of it.subs) {
-      if (sub.line.readingId) readingIds.add(sub.line.readingId);
-      if (sub.line.studyId) studyIds.add(sub.line.studyId);
-      if (subKind(it.name) === "song") {
-        const id = sub.line.songId ?? idForLabel(sub.text);
-        if (id) songIds.add(id);
-      }
-    }
-  }
-
-  // Songs: the saved library (anyone can read it); offline, the copy kept in this browser
-  const songs: Record<string, SongData> = {};
-  if (songIds.size && supabase) {
-    const { data } = await supabase.from("lyric_songs").select("id, title, song_number, lyrics, look").in("id", [...songIds]);
-    for (const r of data ?? []) songs[r.id] = { id: r.id, title: r.title ?? "", number: r.song_number ?? "", lyrics: r.lyrics ?? "", look: (r.look ?? {}) as SongData["look"] };
-  } else if (songIds.size) {
-    try {
-      for (const r of JSON.parse(localStorage.getItem("lyricsSongs") || "[]") as { id: string; title?: string; number?: string; lyrics?: string; look?: SongData["look"] }[]) {
-        if (songIds.has(r.id)) songs[r.id] = { id: r.id, title: r.title ?? "", number: r.number ?? "", lyrics: r.lyrics ?? "", look: r.look };
-      }
-    } catch { /* storage blocked */ }
-  }
-
-  // Recent readings: the copies the Readings page saved in this browser
-  const readings: Record<string, ProjSlide[]> = {};
-  try {
-    for (const item of JSON.parse(localStorage.getItem("addedReadingsLog") || "[]") as Item[]) {
-      if (item.kind === "reading" && readingIds.has(item.id)) readings[item.id] = flatten([item], SETTINGS, 60).slides;
-    }
-  } catch { /* storage blocked */ }
-
-  // Scripture studies: only the signed-in owner can read them. Built the same way the Builder adds a study.
-  const studies: Record<string, ProjSlide[]> = {};
-  if (studyIds.size && supabase) {
-    const { data } = await supabase.from("scripture_studies").select("id, study_title, data").in("id", [...studyIds]);
-    for (const row of data ?? []) {
-      const d = row.data as { slides?: unknown[] } & Record<string, unknown>;
-      const look = { font: FONT, perSlide: 4, aspect: "16:9", bg: BG, fg: FG, verseNumbers: true, showLabels: false, numColor: "#f2c14e", labelColor: "#f2c14e", ...d };
-      const out = buildOutput((d.slides ?? []) as never, look as never);
-      if (!out.slides.length) continue;
-      const item: Item = {
-        kind: "scripture", id: row.id, studyId: row.id, title: row.study_title ?? "",
-        slides: out.slides.map((x) => ({ rows: [...x.rows], label: x.label, ref: x.ref, verse: x.verse, fmt: x.fmt, bg: x.bg, fg: x.fg, font: x.font, size: x.size, numColor: x.numColor })),
-        numColor: String(look.numColor), labelColor: String(look.labelColor), size: out.size,
-      };
-      studies[row.id] = flatten([item], SETTINGS, 60).slides;
-    }
-  }
-  return { songs, songIdForLabel: idForLabel, readings, studies };
-}
 
 export default function ServicePresentation() {
   const [program, setProgram] = useState(() => loadDraft());
@@ -147,7 +71,7 @@ export default function ServicePresentation() {
   }, [refresh]);
   useEffect(() => {
     let cancelled = false;
-    loadResources(lines).then((r) => { if (!cancelled) setRes(r); }).catch(() => { if (!cancelled) setRes({ songs: {}, songIdForLabel: () => undefined, readings: {}, studies: {} }); });
+    loadServiceResources(lines).then((r) => { if (!cancelled) setRes(r); }).catch(() => { if (!cancelled) setRes({ songs: {}, songIdForLabel: () => undefined, readings: {}, studies: {} }); });
     return () => { cancelled = true; };
   }, [lines, program]);
 
@@ -165,14 +89,10 @@ export default function ServicePresentation() {
 
   const result = useMemo(() => {
     if (!res) return null;
-    return buildServiceDeck(
-      { church: program.church, service: program.coverKind, date: program.date, leader: program.leader, announcements: program.announcements, lines },
-      res, { font: FONT, bg: BG, fg: FG, measureFor: browserMeasure },
-    );
-  }, [res, program, lines]);
+    return resultFor(program, res);
+  }, [res, program]);
 
-  const deck: ProjDeck | null = useMemo(() => (result ? { font: FONT, size: 60, bg: BG, fg: FG, showLabels: true, slides: result.slides,
-    outline: result.outline.filter((o) => o.count > 0).map((o) => ({ title: o.detail ? `${o.item}: ${o.detail}` : o.item, first: o.first, count: o.count, item: o.item, detail: o.detail })) } : null), [result]);
+  const deck: ProjDeck | null = useMemo(() => (result ? toProjDeck(result) : null), [result]);
   const total = deck?.slides.length ?? 0;
   const at = Math.min(index, Math.max(0, total - 1));
   // The program item each slide belongs to (for the label over the preview and under each thumbnail)
@@ -196,15 +116,6 @@ export default function ServicePresentation() {
   }, [total]);
 
   // Present: the existing projector view (arrows, presenter window, full screen, Esc or Exit to leave), from the selected slide
-  function present() {
-    if (!deck) return;
-    try {
-      localStorage.setItem(PROJECTOR_KEY, JSON.stringify(deck));
-      sessionStorage.setItem("projectorIndex", String(at));
-    } catch { /* storage blocked */ }
-    window.open(`${import.meta.env.BASE_URL}#projector`, "_blank");
-  }
-
   // Presenter: the operator's window (order of worship, now and next, clock, black and logo screens).
   // It opens here; its "Show on second screen" button opens the audience window on the other screen.
   function presenterView() {
@@ -243,8 +154,7 @@ export default function ServicePresentation() {
             <a className="ss-link" href="#program">Open Program</a>
             <button type="button" className="secondary" onClick={refresh}>Refresh</button>
             <button type="button" className="secondary" onClick={() => window.print()} disabled={!total}>Print</button>
-            <button type="button" className="primary" onClick={present} disabled={!total}>Present</button>
-            <button type="button" className="secondary" onClick={presenterView} disabled={!total}>Presenter view</button>
+            <button type="button" className="primary" onClick={presenterView} disabled={!total}>Present</button>
             <a className="ss-link" href="#recorder" target="_blank" rel="noopener">Record video ↗</a>
           </div>
         </header>
@@ -328,8 +238,7 @@ export default function ServicePresentation() {
                 <a className="ss-link" href="#program">Open Program</a>
                 <button type="button" className="secondary" onClick={refresh}>Refresh</button>
                 <button type="button" className="secondary" onClick={() => window.print()} disabled={!total}>Print</button>
-                <button type="button" className="primary" onClick={present} disabled={!total}>Present</button>
-                <button type="button" className="secondary" onClick={presenterView} disabled={!total}>Presenter view</button>
+                <button type="button" className="primary" onClick={presenterView} disabled={!total}>Present</button>
                 <a className="ss-link" href="#recorder" target="_blank" rel="noopener">Record video ↗</a>
               </div>
             </header>
