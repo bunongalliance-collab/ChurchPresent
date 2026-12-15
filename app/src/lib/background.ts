@@ -85,3 +85,13 @@ export async function coverPhoto(url: string, w = 1920, h = 1080): Promise<strin
   ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
   return canvas.toDataURL("image/jpeg", 0.9);
 }
+
+// The text colour that reads best on a built-in background: dark on the light linen, white on the rest.
+// An uploaded photo, or no photo, returns null, so the page keeps the text colour it has.
+const LIGHT_BUILT_IN = ["linen"];
+export function photoTextColour(photo: string | null): string | null {
+  if (!photo) return null;
+  const isBuiltIn = BACKGROUND_GROUPS.some((g) => g.items.some((b) => builtInPath(b.id) === photo));
+  if (!isBuiltIn) return null;
+  return LIGHT_BUILT_IN.some((id) => builtInPath(id) === photo) ? "#1f2630" : "#ffffff";
+}

@@ -568,6 +568,11 @@ export const COLOR_PRESETS: { name: string; bg: string; fg: string; num: string 
   { name: "Pale green and green", bg: "#E8F1EC", fg: "#1F5F4A", num: "#B5452D" },
 ];
 
+// The themes shown in the picker: five, one per main colour. Saved slides keep their own colours, so
+// removing a theme here only hides it from the picker.
+const PICKER_THEME_NAMES = ["White and navy", "Cream and brown", "Navy and cream", "Deep green and cream", "Charcoal and light"];
+export const PICKER_PRESETS = COLOR_PRESETS.filter((p) => PICKER_THEME_NAMES.includes(p.name));
+
 // Scripture slides: one text block that wraps at word boundaries, with 10 px padding (about 8 pt on the
 // 960 pt slide) and a band at the bottom for the reference.
 export const SCRIPTURE_PAD_PT = SLIDE_PAD_PT;

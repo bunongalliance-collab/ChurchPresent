@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, supabase } from "../lib/supabase";
 import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
-import { COLOR_PRESETS, deckSize, flowLines, FONTS } from "../lib/slides";
+import { PICKER_PRESETS, deckSize, flowLines, FONTS } from "../lib/slides";
 import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, setVerseMode, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { setTextSelection, VerseTextBox, liveSelection } from "../components/RichTextBox";
@@ -61,19 +61,8 @@ function RowText({ rows }: { rows: string[] }) {
 }
 
 // Theme colours for the Readings page: the shared slide presets plus the ten global themes, the same set as the Scripture page.
-export const READING_THEMES: { name: string; bg: string; fg: string }[] = [
-  ...COLOR_PRESETS,
-  { name: "Dark", bg: "#020617", fg: "#ffffff" },
-  { name: "Light", bg: "#ffffff", fg: "#0f172a" },
-  { name: "Forest", bg: "#064e3b", fg: "#6ee7b7" },
-  { name: "Royal", bg: "#581c87", fg: "#fbcfe8" },
-  { name: "Midnight", bg: "#1e1b4b", fg: "#c7d2fe" },
-  { name: "Sunset", bg: "#431407", fg: "#fed7aa" },
-  { name: "Emerald", bg: "#022c22", fg: "#a7f3d0" },
-  { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
-  { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
-  { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
-];
+// Theme colours for the Readings page: the five shared picker presets. Saved slides keep their own colours.
+export const READING_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 
 export default function Readings() {
   const draft = useMemo(() => { try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); } catch { return null; } }, []);

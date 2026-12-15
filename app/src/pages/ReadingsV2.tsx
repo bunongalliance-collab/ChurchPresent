@@ -18,6 +18,7 @@ import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lis
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { READING_THEMES } from "./Readings";
+import { photoTextColour } from "../lib/background";
 import { downloadDeckPptx } from "../lib/pptx";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 import type { ProjDeck, ProjSlide } from "./Projector";
@@ -407,7 +408,7 @@ export default function ReadingsV2() {
     // The page's background photo, under a dark layer (the same control as Lyric)
     photo: look.photo ?? null,
     scrim: look.scrim ?? DEFAULT_SCRIM,
-    onPhoto: (url) => setLook({ ...look, photo: url }),
+    onPhoto: (url) => setLook({ ...look, photo: url, fg: photoTextColour(url) ?? look.fg }),
     onScrim: (s) => setLook({ ...look, scrim: s }),
     textColours: TEXT_COLOR_OPTIONS,
     text: active().c ?? null,

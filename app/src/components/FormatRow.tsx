@@ -220,17 +220,24 @@ export default function FormatRow(p: FormatCardProps) {
       {/* Up to ten quick theme swatches; the full list stays in Style */}
       {(p.quickThemes ?? p.themes).length > 0 && (
         <div className="fr-group fr-themes" role="group" aria-label="Theme" ref={themeGroup}>
-          <span className="fr-label">Theme</span>
-          {(p.quickThemes ?? p.themes).slice(0, 10).map((t) => {
-            const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
-            return (
-              <button key={t.name} type="button" className="fr-swatch" aria-pressed={on} aria-label={`${t.name} theme`} title={t.name}
-                style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
+          {/* Backgrounds first, then the theme swatches, then the photo controls: one row that wraps on a phone */}
+          {(() => {
+            const swatches = (
+              <>
+                <span className="fr-label">Theme</span>
+                {(p.quickThemes ?? p.themes).slice(0, 10).map((t) => {
+                  const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
+                  return (
+                    <button key={t.name} type="button" className="fr-swatch" aria-pressed={on} aria-label={`${t.name} theme`} title={t.name}
+                      style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
+                  );
+                })}
+              </>
             );
-          })}
-          {p.onPhoto && p.onScrim && (
-            <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} />
-          )}
+            return p.onPhoto && p.onScrim
+              ? <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} themeSlot={swatches} />
+              : swatches;
+          })()}
         </div>
       )}
       </div>

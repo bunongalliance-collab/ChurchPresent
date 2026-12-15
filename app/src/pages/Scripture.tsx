@@ -12,11 +12,12 @@ import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { StepPill, useCarousel } from "../components/StepPill";
 import VisSwitch from "../components/VisSwitch";
-import { buildDeck, COLOR_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, SCRIPTURE_REF_BAND_PT, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_PAD_PCT, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT } from "../lib/slides";
+import { buildDeck, PICKER_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, SCRIPTURE_REF_BAND_PT, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_PAD_PCT, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
 import { applyPhotoBackground, breakRow, preparePhoto } from "../lib/pptx";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 import PhotoBackground from "../components/PhotoBackground";
+import { photoTextColour } from "../lib/background";
 import { groupParagraphs, paragraphEnds, carryFormatting, carryFormattingSlides, carryLines, setColors, markVerses, setVerseMode, VERSE_SPLIT, contrastText, HIGHLIGHT_OPTIONS, parseRich, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import { fmtAt, markerToVisible, NO_FMT, tokenLenAt, visibleToMarker } from "../lib/richeditor";
 import { DB_BIBLES, fetchDbBooks, fetchDbPassage, isDbBible } from "../lib/bible";
@@ -30,19 +31,7 @@ import { verseMessage } from "../lib/facebook";
 import { mayDiscard, studyDirty, useUnsaved } from "../lib/unsaved";
 
 // Theme colours for the Scripture page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
-const SCRIPTURE_THEMES: { name: string; bg: string; fg: string; num?: string }[] = [
-  ...COLOR_PRESETS,
-  { name: "Dark", bg: "#020617", fg: "#ffffff" },
-  { name: "Light", bg: "#ffffff", fg: "#0f172a" },
-  { name: "Forest", bg: "#064e3b", fg: "#6ee7b7" },
-  { name: "Royal", bg: "#581c87", fg: "#fbcfe8" },
-  { name: "Midnight", bg: "#1e1b4b", fg: "#c7d2fe" },
-  { name: "Sunset", bg: "#431407", fg: "#fed7aa" },
-  { name: "Emerald", bg: "#022c22", fg: "#a7f3d0" },
-  { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
-  { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
-  { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
-];
+const SCRIPTURE_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 
 // ---------- Bible versions (YouVersion IDs). Kept in this browser; add or remove as needed. ----------
 interface BibleVersion { id: string; name: string }
@@ -955,24 +944,11 @@ export default function Scripture() {
   const fmt: FormatCardProps | null = selected ? {
     label: "Format slide",
     themes: SCRIPTURE_THEMES,
-    // Quick swatches on the desktop row (up to ten shown)
-    quickThemes: [
-      { name: "Paper", bg: "#FFFFFF", fg: "#222222" },
-      { name: "Cream", bg: "#F7F5F0", fg: "#222222" },
-      { name: "Night", bg: "#1F2933", fg: "#F5F5F5" },
-      { name: "Emerald", bg: "#1D503A", fg: "#FAF5EE" },
-      { name: "Sand", bg: "#EFE8DA", fg: "#222222" },
-      { name: "Sky", bg: "#E6F0FA", fg: "#1E3A5F" },
-      { name: "Rose", bg: "#FBE9EE", fg: "#5B1F2E" },
-      { name: "Charcoal", bg: "#2D2D2D", fg: "#F5F5F5" },
-      { name: "Mint", bg: "#E7F5EE", fg: "#1D503A" },
-      { name: "Gold", bg: "#FFF4D6", fg: "#5A3E00" },
-    ],
     theme: { bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" },
     // The slide's photo (same control as Readings and Lyric); a slide with no photo of its own shows the page's photo
     photo: selected.fmt?.photo !== undefined ? selected.fmt.photo || null : look.photo ?? null,
     scrim: selected.fmt?.scrim ?? look.scrim ?? DEFAULT_SCRIM,
-    onPhoto: (url) => update(selected.id, { fmt: { ...selected.fmt, photo: url ?? "" } }),
+    onPhoto: (url) => update(selected.id, { fmt: { ...selected.fmt, photo: url ?? "", color: photoTextColour(url) ?? selected.fmt?.color } }),
     onScrim: (s) => update(selected.id, { fmt: { ...selected.fmt, scrim: s } }),
     onTheme: (t) => update(selected.id, { fmt: { ...selected.fmt, bg: t.bg, color: t.fg, numColor: (t as { num?: string }).num } }),
     textColours: TEXT_COLOR_OPTIONS,
@@ -1324,7 +1300,7 @@ export default function Scripture() {
                         <label>Verse number <input type="color" value={look.numColor} onChange={(e) => setLook({ ...look, numColor: e.target.value })} /></label>
                         <label>Title <input type="color" value={look.labelColor} onChange={(e) => setLook({ ...look, labelColor: e.target.value })} /></label>
                       </div>
-                      <PhotoBackground photo={look.photo ?? null} scrim={look.scrim ?? DEFAULT_SCRIM} onPhoto={(url) => setLook({ ...look, photo: url })} onScrim={(s) => setLook({ ...look, scrim: s })} />
+                      <PhotoBackground photo={look.photo ?? null} scrim={look.scrim ?? DEFAULT_SCRIM} onPhoto={(url) => setLook({ ...look, photo: url, fg: photoTextColour(url) ?? look.fg })} onScrim={(s) => setLook({ ...look, scrim: s })} />
                     </div>
                     <div className="sc-group">
                       <h3>Display</h3>

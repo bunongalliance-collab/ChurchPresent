@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { currentChurchId } from "../lib/church";
 import { BACKGROUND_GROUPS, MAX_SCRIM, builtInPath, clampScrim } from "../lib/background";
@@ -16,12 +16,23 @@ export interface PhotoBackgroundProps {
   scrim: number;
   onPhoto: (url: string | null) => void;
   onScrim: (s: number) => void;
+  themeSlot?: ReactNode; // the theme swatches, shown after the backgrounds and before the photo controls
 }
 
-export default function PhotoBackground({ photo, scrim, onPhoto, onScrim }: PhotoBackgroundProps) {
+// Short tab names, so the tabs fit on one line in a narrow column
+const TAB_NAME: Record<string, string> = { "Satin waves": "Satin", "Matte waves": "Matte", "Dark and subtle": "Dark", "Velvet and satin photos": "Velvet", "Plain": "Plain" };
+
+// The group of a built-in background, so its tab is open when the picker opens
+function groupOf(photo: string | null): number {
+  const i = BACKGROUND_GROUPS.findIndex((g) => g.items.some((b) => builtInPath(b.id) === photo));
+  return i < 0 ? 0 : i;
+}
+
+export default function PhotoBackground({ photo, scrim, onPhoto, onScrim, themeSlot }: PhotoBackgroundProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [group, setGroup] = useState(() => groupOf(photo));
   const strength = Math.round(clampScrim(scrim) * 100);
 
   async function choose(file: File | undefined) {
@@ -51,21 +62,22 @@ export default function PhotoBackground({ photo, scrim, onPhoto, onScrim }: Phot
   return (
     <div className="photo-bg" role="group" aria-label="Background photo">
       <div className="photo-bg-builtin" role="group" aria-label="Calm backgrounds">
-        {BACKGROUND_GROUPS.map((g) => (
-          <div key={g.label} className="photo-bg-group" role="group" aria-label={g.label}>
-            <span className="photo-bg-group-title">{g.label}</span>
-            <div className="photo-bg-group-thumbs">
-              {g.items.map((b) => {
-                const path = builtInPath(b.id);
-                return (
-                  <button key={b.id} type="button" className="photo-bg-thumb" aria-label={`${b.label} background`} aria-pressed={photo === path}
-                    title={b.label} style={{ backgroundImage: `url(${path})` }} onClick={() => onPhoto(path)} />
-                );
-              })}
-            </div>
-          </div>
-        ))}
+        <div className="photo-bg-tabs" role="group" aria-label="Background group">
+          {BACKGROUND_GROUPS.map((g, i) => (
+            <button key={g.label} type="button" className="photo-bg-tab" aria-pressed={i === group} onClick={() => setGroup(i)}>{TAB_NAME[g.label] ?? g.label}</button>
+          ))}
+        </div>
+        <div className="photo-bg-group-thumbs" role="group" aria-label={BACKGROUND_GROUPS[group].label}>
+          {BACKGROUND_GROUPS[group].items.map((b) => {
+            const path = builtInPath(b.id);
+            return (
+              <button key={b.id} type="button" className="photo-bg-thumb" aria-label={`${b.label} background`} aria-pressed={photo === path}
+                title={b.label} style={{ backgroundImage: `url(${path})` }} onClick={() => onPhoto(path)} />
+            );
+          })}
+        </div>
       </div>
+      {themeSlot}
       {photo ? (
         <>
           <label className="photo-bg-strength">

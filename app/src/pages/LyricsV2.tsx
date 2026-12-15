@@ -3,6 +3,7 @@ import { StepPill, useCarousel } from "../components/StepPill";
 import PptxGenJS from "pptxgenjs";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 import { applyPhotoBackground, preparePhoto } from "../lib/pptx";
+import { photoTextColour } from "../lib/background";
 import type { Session } from "@supabase/supabase-js";
 import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase";
 import SlideshowStrip from "../components/SlideshowStrip";
@@ -12,7 +13,7 @@ import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
 import {
-  browserMeasure, buildDeck, COLOR_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, takeMetaLines, type Slide,
+  browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, takeMetaLines, type Slide,
 } from "../lib/slides";
 import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "./Lyrics";
 import { placeText, type HAlign, type VAlign } from "../lib/slides";
@@ -27,27 +28,8 @@ import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
 import { canEdit, saveChurchId, useChurch, useChurchNames } from "../lib/church";
 import { mayDiscard, songDirty, useUnsaved } from "../lib/unsaved";
 
-// Theme colours for the Lyric page: the shared slide presets, plus the ten global themes from the NauBrah reference (10k App V2).
-// Kept here so the other pages keep their own list.
-const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [
-  ...COLOR_PRESETS,
-  { name: "Dark", bg: "#020617", fg: "#ffffff" },
-  { name: "Light", bg: "#ffffff", fg: "#0f172a" },
-  { name: "Forest", bg: "#064e3b", fg: "#6ee7b7" },
-  { name: "Royal", bg: "#581c87", fg: "#fbcfe8" },
-  { name: "Midnight", bg: "#1e1b4b", fg: "#c7d2fe" },
-  { name: "Sunset", bg: "#431407", fg: "#fed7aa" },
-  { name: "Emerald", bg: "#022c22", fg: "#a7f3d0" },
-  { name: "Crimson", bg: "#450a0a", fg: "#fecaca" },
-  { name: "Obsidian", bg: "#18181b", fg: "#f4f4f5" },
-  { name: "Sepia", bg: "#292524", fg: "#f5f5f4" },
-  { name: "Ocean", bg: "#0c4a6e", fg: "#bae6fd" },
-  { name: "Plum", bg: "#3b0764", fg: "#f5d0fe" },
-  { name: "Gold", bg: "#422006", fg: "#fde68a" },
-  { name: "Slate", bg: "#1e293b", fg: "#e2e8f0" },
-  { name: "Ivory", bg: "#fffbeb", fg: "#451a03" },
-  { name: "Mint", bg: "#ecfdf5", fg: "#065f46" },
-];
+// Theme colours for the Lyric page: the five shared slide presets from the picker. Saved slides keep their own colours.
+const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 
 // Lyric V2: the Lyrics page in the find | edit | check layout.
 // It reads and writes the same songs, drafts and browser storage as the Lyrics page, so the two stay in step.
@@ -100,7 +82,6 @@ function songIdsInPresentation(): Set<string> {
   }
 }
 
-// Ten quick slide themes (background, text) shown under the lyrics box
 
 
 export default function LyricsV2() {
@@ -786,7 +767,7 @@ export default function LyricsV2() {
                 label="Format lyrics"
                 themes={LYRIC_THEMES}
                 theme={{ bg: colorBg, fg: colorText }}
-                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }} photo={photo} scrim={scrim} onPhoto={setPhoto} onScrim={setScrim}
+                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }} photo={photo} scrim={scrim} onPhoto={(url) => { setPhoto(url); const c = photoTextColour(url); if (c) setColorText(c); }} onScrim={setScrim}
                 size={sizeNow}
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}
@@ -836,7 +817,7 @@ export default function LyricsV2() {
                 barThemeSize
                 themes={LYRIC_THEMES}
                 theme={{ bg: colorBg, fg: colorText }}
-                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }} photo={photo} scrim={scrim} onPhoto={setPhoto} onScrim={setScrim}
+                onTheme={(t) => { setColorBg(t.bg); setColorText(t.fg); }} photo={photo} scrim={scrim} onPhoto={(url) => { setPhoto(url); const c = photoTextColour(url); if (c) setColorText(c); }} onScrim={setScrim}
                 size={sizeNow}
                 sizeAuto={!customSize}
                 autoLabel={`Automatic size: ${LYRIC_PT} pt`}

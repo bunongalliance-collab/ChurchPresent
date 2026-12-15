@@ -259,10 +259,9 @@ export default function FormatCard(p: FormatCardProps) {
 
         {tab === "theme" && p.barThemeSize && (
           <div className="fc-pane" role="tabpanel" id="fc-p-theme">
-            {themeChips}
-            {p.onPhoto && p.onScrim && (
-              <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} />
-            )}
+            {p.onPhoto && p.onScrim
+              ? <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} themeSlot={themeChips} />
+              : themeChips}
           </div>
         )}
 
@@ -312,10 +311,9 @@ export default function FormatCard(p: FormatCardProps) {
             {hasThemes && (
               <>
                 <div className="fc-label">Theme</div>
-                {themeChips}
-                {p.onPhoto && p.onScrim && !p.barThemeSize && (
-                  <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} />
-                )}
+                {p.onPhoto && p.onScrim && !p.barThemeSize
+                  ? <PhotoBackground photo={p.photo ?? null} scrim={p.scrim ?? DEFAULT_SCRIM} onPhoto={p.onPhoto} onScrim={p.onScrim} themeSlot={themeChips} />
+                  : themeChips}
               </>
             )}
             {/* With the keyboard up, B / I / U and the lists move here from the rail (CSS shows this only then) */}

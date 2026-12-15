@@ -16,6 +16,7 @@ import { HIDDEN_SCRIPTURES_KEY, HIDDEN_SONGS_KEY, pickRecent, readHiddenIds, rea
 import { programLinks } from "../lib/orderLines";
 import { StepPill, useCarousel } from "../components/StepPill";
 import PhotoBackground from "../components/PhotoBackground";
+import { photoTextColour } from "../lib/background";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 
 // Formatted segments for the projector and preview, from the slide text
@@ -379,7 +380,7 @@ export default function Builder() {
     setItems((cur) => cur.map((x) => (x.id === id && x.kind === "custom" ? { ...x, ...patch } : x)));
   }
   // The background photo of one reading, scripture or custom item (every slide of that item)
-  function setItemPhoto(id: string, patch: { photo?: string; scrim?: number }) {
+  function setItemPhoto(id: string, patch: { photo?: string; scrim?: number; fg?: string }) {
     setItems((cur) => cur.map((x) => (x.id === id && (x.kind === "reading" || x.kind === "scripture" || x.kind === "custom") ? { ...x, ...patch } : x)));
   }
 
@@ -766,7 +767,7 @@ export default function Builder() {
                 <PhotoBackground
                   photo={currentItem.photo ?? null}
                   scrim={currentItem.scrim ?? DEFAULT_SCRIM}
-                  onPhoto={(url) => setItemPhoto(currentItem.id, { photo: url ?? undefined })}
+                  onPhoto={(url) => setItemPhoto(currentItem.id, { photo: url ?? undefined, ...(photoTextColour(url) ? { fg: photoTextColour(url) as string } : {}) })}
                   onScrim={(s) => setItemPhoto(currentItem.id, { scrim: s })}
                 />
               </div>
