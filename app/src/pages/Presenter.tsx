@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { openAudience, renderStage, LOGO_KEY, type DeckItem, type ProjDeck } from "./Projector";
 import { getRemoteCode, newRemoteCode, qrSvg, remoteUrl, slideText } from "../lib/remote";
 import { supabase } from "../lib/supabase";
+import { passageRunAt, readPastorMode, writePastorMode } from "../lib/passageFocus";
 
 // The presenter window: what the person running the slides sees on their own screen.
 // The audience window (the projector, a TV or any second screen) follows the commands sent from here.
@@ -64,8 +65,19 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
 
   const screen = blackout ? "Black screen" : logo ? "Logo screen" : waiting ? "Welcome screen" : clear ? "Text cleared" : "";
 
+  // Pastor mode: during a passage the screen's reference, its parts and the next part take the centre;
+  // the order of worship folds into one line. Turned off on this computer, it keeps the full layout.
+  const [pastorMode, setPastorMode] = useState(readPastorMode);
+  const [listOpen, setListOpen] = useState(false);
+  const passage = pastorMode ? passageRunAt(deck.slides, index) : null;
+  function togglePastorMode() {
+    writePastorMode(!pastorMode);
+    setPastorMode(!pastorMode);
+    setListOpen(false);
+  }
+
   return (
-    <div className="prv">
+    <div className={`prv${passage && !listOpen ? " prv-solo" : ""}`}>
       <header className="prv-head">
         <strong className="prv-brand">Presenter</strong>
         <span className={`prv-conn${connected ? " on" : ""}`}>
@@ -79,6 +91,9 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         )}
         <button type="button" className={`secondary small prv-phone-btn${phoneOn ? " on" : ""}`} aria-expanded={showPhone} onClick={() => setShowPhone((v) => !v)}>
           {phoneOn ? "Phone connected" : "Phone remote"}
+        </button>
+        <button type="button" className={`secondary small prv-pastor-btn${pastorMode ? " on" : ""}`} aria-pressed={pastorMode} onClick={togglePastorMode} title="During a passage, show its reference and parts large, and fold the order of worship">
+          Pastor mode
         </button>
         <span className="prv-grow" />
         <span className="prv-time">
@@ -119,8 +134,9 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         </section>
       )}
 
-      <nav className="prv-side" aria-label="Order of worship">
+      {(!passage || listOpen) && <nav className="prv-side" aria-label="Order of worship">
         <p className="prv-cap">Order of worship</p>
+        {passage && <button type="button" className="secondary small prv-order-toggle" aria-expanded={true} onClick={() => setListOpen(false)}>Hide order of worship ▴</button>}
         <ol className="prv-items">
           {items.map((it, i) => (
             <li key={i}>
@@ -131,9 +147,29 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
             </li>
           ))}
         </ol>
-      </nav>
+      </nav>}
 
       <main className="prv-main">
+        {passage && !listOpen && (
+          <button type="button" className="secondary small prv-order-toggle" aria-expanded={false} onClick={() => setListOpen(true)}>
+            Order of worship · {item?.title} ▸
+          </button>
+        )}
+        {passage && (
+          <section className="prv-focus" aria-label="Passage">
+            <div className="prv-focus-head">
+              <span className="prv-focus-ref">{passage.ref}</span>
+              <span className="prv-focus-n">Part {passage.pos + 1} of {passage.count}</span>
+            </div>
+            <ol className="prv-parts">
+              {Array.from({ length: passage.count }, (_, k) => passage.start + k).map((i, k) => (
+                <li key={i}>
+                  <button type="button" className={`prv-part${i === index ? " current" : ""}`} aria-current={i === index ? "true" : undefined} aria-label={`Part ${k + 1}`} onClick={() => send("goto", i)} disabled={!connected}>{k + 1}</button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         <div className="prv-stages">
           <section className="prv-now" aria-label="On screen now">
             <p className="prv-cap"><span className="prv-live">● On screen</span> Slide {index + 1} of {total}{screen ? ` · ${screen}` : ""}</p>
@@ -146,7 +182,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
           </section>
         </div>
 
-        <section className="prv-thumbs-wrap" aria-label={`Slides in ${item?.title ?? "this item"}`}>
+        {!passage && <section className="prv-thumbs-wrap" aria-label={`Slides in ${item?.title ?? "this item"}`}>
           <p className="prv-cap">{item?.title}</p>
           <ol className="prv-thumbs">
             {item && Array.from({ length: item.count }, (_, k) => item.first + k).map((i) => (
@@ -159,7 +195,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
               </li>
             ))}
           </ol>
-        </section>
+        </section>}
       </main>
 
       <footer className="prv-foot">

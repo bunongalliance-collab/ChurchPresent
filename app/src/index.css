@@ -2415,6 +2415,16 @@ html .lf .lf-quick { position: sticky; bottom: 64px; z-index: 20; background: va
 .pg-live-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 0.95rem; }
 .pg-live-note strong { font-weight: 600; }
 .pg-live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex: none; }
+.prv-focus { display: grid; gap: 10px; margin-bottom: 12px; }
+.prv-focus-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.prv-focus-ref { font-size: 1.6rem; font-weight: 700; color: var(--text); line-height: 1.2; }
+.prv-focus-n { font-size: 0.95rem; color: var(--muted); }
+.prv-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.prv-part { min-width: 44px; height: 44px; padding: 0 12px; border-radius: 999px; font-weight: 600; }
+html body .ct-app .prv button.prv-part.current { background: var(--accent) !important; color: var(--on-accent) !important; }
+.prv.prv-solo { grid-template-columns: minmax(0, 1fr); }
+.prv-order-toggle { justify-self: start; }
+html body .ct-app .prv button.prv-pastor-btn.on { background: var(--accent) !important; color: var(--on-accent) !important; }
 .prv-offline { flex-basis: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; font-size: 0.95rem; color: var(--danger); }
 .prv-grow { flex: 1 1 auto; }
 .prv-time { display: inline-flex; align-items: center; gap: 8px; }
