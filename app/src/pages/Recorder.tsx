@@ -83,6 +83,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false); // the "How it works" walkthrough
+  // Which group of cards the side column shows: one at a time, so the page stays short
+  const [tab, setTab] = useState<"lower" | "camera" | "quality" | "stream">("lower");
+  // On a phone the custom text opens as a sheet above the tab bar (desktop always shows it)
+  const [sheet, setSheet] = useState(false);
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
   const [lowerStyle, setLowerStyle] = useState<LowerStyle>("classic");
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
@@ -359,6 +363,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                   : "No service running. Start one on the Program page."}
               </p>
             )}
+            <div className="rc-chips" aria-label="Status">
+              <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)}` : "Not recording"}</span>
+              <span className={`rc-chip${hidden ? "" : " on"}`}>{hidden ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
+              <span className="rc-chip">{follow === "local" ? "Following this computer" : follow === "code" ? "Following another computer" : "Following the church's service"}</span>
+            </div>
           </div>
           <div className="rc-actions">
             {liveState.kind === "live" && (
@@ -389,7 +398,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
               </>
             ) : (
-              <button type="button" className="primary" onClick={start} disabled={!!camError}>Start recording</button>
+              <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
             )}
           </div>
         </header>
@@ -439,13 +448,40 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
 
         <div className="rc-grid">
+          <div className="rc-main">
           <section className="rc-stage" aria-label="Recording preview">
             <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
             <video ref={videoRef} muted playsInline className="rc-video" />
             {camError && <p className="rc-camerr" role="alert">{camError}</p>}
           </section>
+            <div className="rc-now rc-now-mobile" aria-hidden="true">
+              <span className="rc-now-k">On screen now</span>
+              {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
+            </div>
+            <button type="button" className="secondary rc-sheet-toggle" aria-expanded={sheet} aria-controls="rc-custombar"
+              onClick={() => setSheet((v) => !v)}>{sheet ? "Close custom text" : customOn ? "Custom text · on screen" : "Custom text"}</button>
+            <div className={`rc-custombar${sheet ? " open" : ""}`} id="rc-custombar">
+              <span className="rc-custombar-k">Custom text</span>
+              <label htmlFor="rc-custom-title" className="sr-only">Title</label>
+              <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
+                value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+              <label htmlFor="rc-custom-sub" className="sr-only">Subtitle (optional)</label>
+              <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
+                value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+              <button type="button" className={customOn ? "secondary" : "primary"} disabled={!customOn && !customCaption} aria-pressed={customOn}
+                onClick={() => setCustomOn((v) => !v)}>{customOn ? "Take off screen" : "Show on screen"}</button>
+              <p className={`rc-note rc-custombar-note${customOn ? " rc-on" : ""}`}>{customOn ? "On: shows in the recording whatever is on the presentation screen." : "Off. Type a title, then show it."}</p>
+            </div>
+          </div>
 
           <aside className="rc-side">
+            <nav className="rc-tabs" aria-label="Recorder sections">
+              {([["lower", "Lower third"], ["camera", "Camera"], ["quality", "Quality"], ["stream", "Stream"]] as const).map(([id, label]) => (
+                <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${tab === id ? " on" : ""}`} aria-pressed={tab === id}
+                  onClick={() => setTab(id)}>{label}</button>
+              ))}
+            </nav>
+            {tab === "camera" && (
             <div className="rc-card">
               <h2>Inputs</h2>
               <label htmlFor="rc-cam">Camera</label>
@@ -462,7 +498,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               {micError && <p className="rc-note rc-error">{micError}</p>}
               <p className="rc-note">A camcorder connects through an HDMI-to-USB capture card and shows up here as a camera. For its sound, choose the capture card under Sound.</p>
             </div>
+            )}
 
+            {tab === "quality" && (
             <div className="rc-card">
               <h2>Quality</h2>
               <label htmlFor="rc-q">Recording</label>
@@ -487,49 +525,55 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               {slowCam && <p className="rc-note rc-warn">Fewer camera frames are arriving than expected. Check the USB cable and port.</p>}
               {slowDraw && <p className="rc-note rc-warn" role="alert">This computer is falling behind and the recording will stutter. Close other apps, or choose 720p or 30 fps.</p>}
             </div>
+            )}
 
+            {tab === "lower" && (
             <div className="rc-card">
               <h2>Lower third</h2>
-              <fieldset className="rc-mode">
-                <legend>Presentation is on</legend>
-                <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
-                <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
-                <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
-              </fieldset>
-              {follow === "church" && (
-                <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>
-              )}
-              {follow === "code" && (
-                <>
-                  <label htmlFor="rc-code">Presenter's pairing code</label>
-                  <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
-                    value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
-                  <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
-                </>
-              )}
-              <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
-              <div className="rc-now" aria-live="polite">
-                <span className="rc-now-k">On screen now</span>
-                {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
-              </div>
-              <label htmlFor="rc-lowerstyle">Style</label>
-              <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
-                {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-              <div className="rc-custom">
-                <label htmlFor="rc-custom-title">Custom lower third</label>
-                <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
-                  value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-                <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
-                  value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
-                <button type="button" className="secondary" disabled={!customOn && !customCaption} aria-pressed={customOn}
-                  onClick={() => setCustomOn((v) => !v)}>{customOn ? "Hide custom lower third" : "Show custom lower third"}</button>
-                <p className="rc-note">Shows this text in the recording instead of the presentation's lower third, whatever is on screen. The style above applies to it.</p>
-              </div>
-              <button type="button" className="secondary" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
-              <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
-            </div>
+              <section className="rc-sec">
+                <h3>Presentation</h3>
+                <fieldset className="rc-mode">
+                  <legend>Presentation is on</legend>
+                  <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
+                  <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
+                  <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
+                </fieldset>
+                {follow === "church" && (
+                  <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>
+                )}
+                {follow === "code" && (
+                  <>
+                    <label htmlFor="rc-code">Presenter's pairing code</label>
+                    <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
+                      value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
+                    <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
+                  </>
+                )}
+                <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
+                <div className="rc-now" aria-live="polite">
+                  <span className="rc-now-k">On screen now</span>
+                  {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
+                </div>
+              </section>
 
+              <section className="rc-sec">
+                <h3>Look</h3>
+                <label htmlFor="rc-lowerstyle">Style</label>
+                <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
+                  {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+                <p className="rc-note">Applies to the presentation's lower third and to the custom one.</p>
+              </section>
+
+              <section className="rc-sec">
+                <button type="button" className="secondary" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
+                <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
+              </section>
+            </div>
+            )}
+
+            {tab === "stream" && (
+            <>
             <div className="rc-card">
               <h2>Live stream setup</h2>
               <p className="rc-note"><a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
@@ -577,6 +621,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <input type="text" readOnly value={overlayCode.length === 8 ? overlayUrl : "Enter the pairing code first"} className="rc-url" aria-label="Lower-third address for OBS" onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="secondary" disabled={overlayCode.length !== 8} onClick={() => void navigator.clipboard?.writeText(overlayUrl)}>Copy address</button>
             </div>
+            </>
+            )}
 
             <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
           </aside>
