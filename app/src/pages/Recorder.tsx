@@ -85,8 +85,15 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [helpOpen, setHelpOpen] = useState(false); // the "How it works" walkthrough
   // Which group of cards the side column shows: one at a time, so the page stays short
   const [tab, setTab] = useState<"lower" | "camera" | "quality" | "stream">("lower");
-  // On a phone the custom text opens as a sheet above the tab bar (desktop always shows it)
-  const [sheet, setSheet] = useState(false);
+  // On a phone the page has three plain screens in a bottom bar: Record, Lower third, Setup
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches);
+  const [phoneTab, setPhoneTab] = useState<"record" | "lower" | "setup">("record");
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
   const [lowerStyle, setLowerStyle] = useState<LowerStyle>("classic");
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
@@ -349,6 +356,26 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : screen.waiting || screen.logo ? "Screen shows the welcome or logo: lower third hidden."
     : hidden ? "Lower third hidden (press H to show)." : "Following the presentation.";
 
+  // The custom text bar: in the Lower third screen on a phone, beside the preview on a desktop
+  const customBar = (
+    <div className="rc-custombar" id="rc-custombar">
+      <span className="rc-custombar-k">Custom text</span>
+      <label htmlFor="rc-custom-title" className="sr-only">Title</label>
+      <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
+        value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+      <label htmlFor="rc-custom-sub" className="sr-only">Subtitle (optional)</label>
+      <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
+        value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+      <button type="button" className={customOn ? "secondary" : "primary"} disabled={!customOn && !customCaption} aria-pressed={customOn}
+        onClick={() => setCustomOn((v) => !v)}>{phone ? (customOn ? "Take off" : "Show custom text") : (customOn ? "Take off screen" : "Show on screen")}</button>
+      <p className={`rc-note rc-custombar-note${customOn ? " rc-on" : ""}`}>
+        {phone
+          ? (customOn ? "On screen now. It stays until you tap Take off." : "Type it here and tap Show. It stays on until you tap Take off.")
+          : (customOn ? "On: shows in the recording whatever is on the presentation screen." : "Off. Type a title, then show it.")}
+      </p>
+    </div>
+  );
+
   return (
     <>
       <NavBar />
@@ -448,7 +475,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
 
         <div className="rc-grid">
-          <div className="rc-main">
+          <div className={`rc-main${phone && phoneTab !== "record" ? " rc-away" : ""}`}>
+          <p className="rc-stage-label">What the recording shows</p>
           <section className="rc-stage" aria-label="Recording preview">
             <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
             <video ref={videoRef} muted playsInline className="rc-video" />
@@ -458,30 +486,24 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <span className="rc-now-k">On screen now</span>
               {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
             </div>
-            <button type="button" className="secondary rc-sheet-toggle" aria-expanded={sheet} aria-controls="rc-custombar"
-              onClick={() => setSheet((v) => !v)}>{sheet ? "Close custom text" : customOn ? "Custom text · on screen" : "Custom text"}</button>
-            <div className={`rc-custombar${sheet ? " open" : ""}`} id="rc-custombar">
-              <span className="rc-custombar-k">Custom text</span>
-              <label htmlFor="rc-custom-title" className="sr-only">Title</label>
-              <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
-                value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-              <label htmlFor="rc-custom-sub" className="sr-only">Subtitle (optional)</label>
-              <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
-                value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
-              <button type="button" className={customOn ? "secondary" : "primary"} disabled={!customOn && !customCaption} aria-pressed={customOn}
-                onClick={() => setCustomOn((v) => !v)}>{customOn ? "Take off screen" : "Show on screen"}</button>
-              <p className={`rc-note rc-custombar-note${customOn ? " rc-on" : ""}`}>{customOn ? "On: shows in the recording whatever is on the presentation screen." : "Off. Type a title, then show it."}</p>
-            </div>
+            {!phone && customBar}
           </div>
 
           <aside className="rc-side">
             <nav className="rc-tabs" aria-label="Recorder sections">
-              {([["lower", "Lower third"], ["camera", "Camera"], ["quality", "Quality"], ["stream", "Stream"]] as const).map(([id, label]) => (
-                <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${tab === id ? " on" : ""}`} aria-pressed={tab === id}
-                  onClick={() => setTab(id)}>{label}</button>
-              ))}
+              {phone ? (
+                ([["record", "Record"], ["lower", "Lower third"], ["setup", "Setup"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${phoneTab === id ? " on" : ""}`} aria-pressed={phoneTab === id}
+                    onClick={() => setPhoneTab(id)}>{label}</button>
+                ))
+              ) : (
+                ([["lower", "Lower third"], ["camera", "Camera"], ["quality", "Quality"], ["stream", "Stream"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${tab === id ? " on" : ""}`} aria-pressed={tab === id}
+                    onClick={() => setTab(id)}>{label}</button>
+                ))
+              )}
             </nav>
-            {tab === "camera" && (
+            {(phone ? phoneTab === "setup" : tab === "camera") && (
             <div className="rc-card">
               <h2>Inputs</h2>
               <label htmlFor="rc-cam">Camera</label>
@@ -500,7 +522,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             </div>
             )}
 
-            {tab === "quality" && (
+            {(phone ? phoneTab === "setup" : tab === "quality") && (
             <div className="rc-card">
               <h2>Quality</h2>
               <label htmlFor="rc-q">Recording</label>
@@ -527,9 +549,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             </div>
             )}
 
-            {tab === "lower" && (
+            {(phone ? phoneTab === "lower" : tab === "lower") && (
             <div className="rc-card">
               <h2>Lower third</h2>
+              {phone && customBar}
               <section className="rc-sec">
                 <h3>Presentation</h3>
                 <fieldset className="rc-mode">
@@ -572,7 +595,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             </div>
             )}
 
-            {tab === "stream" && (
+            {(phone ? phoneTab === "setup" : tab === "stream") && (
             <>
             <div className="rc-card">
               <h2>Live stream setup</h2>
