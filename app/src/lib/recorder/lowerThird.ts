@@ -220,7 +220,7 @@ export class LowerThird {
   // revealed from its left edge. A verse marked to be read replaces the subtitle, wrapped over several lines.
   private drawChristmas(ctx: CanvasRenderingContext2D, cap: Caption, p: number, now: number, W: number, H: number, s: number) {
     const left = 96 * s;
-    const bottom = H - 72 * s;
+    const bottom = H - 36 * s;
     const padY = 16 * s;
     const NAME = 32 * s;
     const ROLE = 17 * s;
@@ -233,9 +233,8 @@ export class LowerThird {
 
     // Badge: three lines, centred
     const BADGE = [
-      { text: "2026", weight: 800, px: 13 * s, color: "#f5d382", space: 0.28 * 13 * s, upper: false },
-      { text: "Christmas", weight: 900, px: 23 * s, color: "#ffffff", space: 0.06 * 23 * s, upper: true },
-      { text: "Celebration", weight: 700, px: 11 * s, color: "#f5d382", space: 0.24 * 11 * s, upper: true },
+      { text: "Maak Noel", weight: 900, px: 23 * s, color: "#ffffff", space: 0.06 * 23 * s, upper: true },
+      { text: "2026", weight: 800, px: 15 * s, color: "#f5d382", space: 0.2 * 15 * s, upper: false },
     ];
     const badgeFont = (b: { weight: number; px: number }) => `${b.weight} ${b.px}px ${SANS}`;
     ctx.save();
@@ -315,17 +314,20 @@ export class LowerThird {
     ctx.strokeStyle = "rgba(245, 211, 130, 0.28)"; ctx.lineWidth = 1 * s;
     ctx.beginPath(); ctx.roundRect(left + 4 * s, by + 4 * s, badgeW - 8 * s, stripH - 8 * s, 8 * s); ctx.stroke();
     // Three centred lines, spread evenly over the badge height
-    const gap = (stripH - BADGE.reduce((h, b) => h + b.px * 1.2, 0)) / (BADGE.length + 1);
-    let yy = by + gap;
+    // The lines are centred as one block: equal space above and below, and between the lines
+    const capH = (b: { px: number }) => b.px * 0.72; // height of capital letters
+    const LINE_GAP = 8 * s;
+    const blockH = BADGE.reduce((h, b) => h + capH(b), 0) + LINE_GAP * (BADGE.length - 1);
+    let yy = by + (stripH - blockH) / 2;
     for (const b of BADGE) {
       ctx.font = badgeFont(b);
       ctx.fillStyle = b.color;
       setSpacing(b.space);
       const text = b.upper ? b.text.toUpperCase() : b.text;
       const w = ctx.measureText(text).width - b.space; // the trailing spacing is not centred
-      yy += b.px;
+      yy += capH(b);
       ctx.fillText(text, left + (badgeW - w) / 2, yy);
-      yy += gap + b.px * 0.2;
+      yy += LINE_GAP;
       setSpacing(0);
     }
     ctx.restore();
