@@ -23,8 +23,8 @@ function fakeCtx() {
 const cap: Caption = { title: "Opening Prayer", subtitle: "Pastor Nguyen" };
 
 describe("lower third styles", () => {
-  it("offers six styles", () => {
-    expect(LOWER_STYLES.map((s) => s.id)).toEqual(["classic", "glass", "serif", "cream", "bare", "caps"]);
+  it("offers seven styles", () => {
+    expect(LOWER_STYLES.map((s) => s.id)).toEqual(["classic", "glass", "serif", "cream", "bare", "caps", "christmas"]);
   });
 
   for (const { id } of LOWER_STYLES) {
@@ -34,7 +34,7 @@ describe("lower third styles", () => {
       const { ctx, calls } = fakeCtx();
       lt.draw(ctx, 1920, 1080, 10_000, { panel: "", accent: "", title: "", subtitle: "", font: "Arial", style: id });
       expect(calls).toContain("text:Opening Prayer");
-      expect(calls).toContain(id === "caps" ? "text:PASTOR NGUYEN" : "text:Pastor Nguyen");
+      expect(calls).toContain(id === "caps" || id === "christmas" ? "text:PASTOR NGUYEN" : "text:Pastor Nguyen");
     });
   }
 

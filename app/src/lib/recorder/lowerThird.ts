@@ -43,7 +43,7 @@ export const sameCaption = (a: Caption | null, b: Caption | null) =>
 
 // The bar's look. These are video graphics burned into the recording, so they are fixed colours, not theme tokens.
 // classic uses the colours in the look; the other styles have fixed colours of their own.
-export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps";
+export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps" | "christmas";
 export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
   { id: "classic", label: "Classic (current)" },
   { id: "glass", label: "Frosted glass" },
@@ -51,6 +51,7 @@ export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
   { id: "cream", label: "Cream card" },
   { id: "bare", label: "Bare text, gold underline" },
   { id: "caps", label: "Spaced capitals" },
+  { id: "christmas", label: "Christmas (badge and strip)" },
 ];
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = "Nunito, Arial, sans-serif";
@@ -102,6 +103,7 @@ export class LowerThird {
     if (!cap || p <= 0) return;
     const style = look.style ?? "classic";
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
+    if (style === "christmas") { this.drawChristmas(ctx, cap, p, now, W, H, s); return; }
     const margin = 80 * s;
     // The new styles sit closer to the bottom edge, with more room inside the box around the text
     const bottom = style === "classic" ? margin : 56 * s;
@@ -210,6 +212,123 @@ export class LowerThird {
       const lastBase = y + boxH - (boxH0 - (subY - y));
       subLines.forEach((line, k) => ctx.fillText(line, tx, lastBase - (subLines.length - 1 - k) * lh));
     }
+    ctx.restore();
+  }
+
+  // The Christmas bar: a crimson event badge joined to a dark info strip with the title and subtitle.
+  // Sizes are the 1920 x 1080 sizes of the design, scaled by s. The badge rises and fades in; the strip is
+  // revealed from its left edge. A verse marked to be read replaces the subtitle, wrapped over several lines.
+  private drawChristmas(ctx: CanvasRenderingContext2D, cap: Caption, p: number, now: number, W: number, H: number, s: number) {
+    const left = 96 * s;
+    const bottom = H - 72 * s;
+    const padY = 16 * s;
+    const NAME = 32 * s;
+    const ROLE = 17 * s;
+    const READ = 22 * s;
+    const stripPadL = 28 * s;
+    const stripPadR = 36 * s;
+    const overlap = 10 * s;
+    const reading = !!cap.read && now - this.shownAt < cap.read.ms;
+    const setSpacing = (px: number) => { if ("letterSpacing" in ctx) ctx.letterSpacing = `${px}px`; };
+
+    // Badge: three lines, centred
+    const BADGE = [
+      { text: "2026", weight: 800, px: 13 * s, color: "#f5d382", space: 0.28 * 13 * s, upper: false },
+      { text: "Christmas", weight: 900, px: 23 * s, color: "#ffffff", space: 0.06 * 23 * s, upper: true },
+      { text: "Celebration", weight: 700, px: 11 * s, color: "#f5d382", space: 0.24 * 11 * s, upper: true },
+    ];
+    const badgeFont = (b: { weight: number; px: number }) => `${b.weight} ${b.px}px ${SANS}`;
+    ctx.save();
+    let badgeTextW = 0;
+    for (const b of BADGE) {
+      ctx.font = badgeFont(b);
+      setSpacing(b.space);
+      badgeTextW = Math.max(badgeTextW, ctx.measureText(b.upper ? b.text.toUpperCase() : b.text).width);
+      setSpacing(0);
+    }
+    const badgeW = Math.max(210 * s, badgeTextW + 2 * 26 * s);
+
+    // Strip: the title, then the subtitle (or the verse being read)
+    const textMax = W - 2 * left - badgeW + overlap - stripPadL - stripPadR;
+    ctx.font = `700 ${NAME}px ${SANS}`;
+    const name = fit(ctx, cap.title, textMax);
+    const nameW = ctx.measureText(name).width; // measured now, while the title's font is set
+    let roleLines: string[] = [];
+    let roleFont = `700 ${ROLE}px ${SANS}`;
+    let roleLh = ROLE * 1.25;
+    if (reading) {
+      roleFont = `400 ${READ}px ${SANS}`;
+      roleLh = READ * 1.3;
+      ctx.font = roleFont;
+      roleLines = wrapLines(ctx, cap.read!.text, textMax);
+    } else if (cap.subtitle) {
+      ctx.font = roleFont;
+      setSpacing(0.05 * ROLE);
+      roleLines = [fit(ctx, cap.subtitle.toUpperCase(), textMax)];
+      setSpacing(0);
+    }
+    const roleH = roleLines.length * roleLh;
+    const stripH = padY + NAME * 1.15 + (roleLines.length ? 5 * s + roleH : 0) + padY;
+    const stripW = stripPadL + Math.max(
+      nameW,
+      roleLines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0),
+    ) + stripPadR;
+    const top = bottom - stripH;
+    const stripX = left + badgeW - overlap;
+
+    // Strip, revealed from its left edge
+    const reveal = ease(p);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(stripX, top - 2 * s, stripW * reveal, stripH + 4 * s); ctx.clip();
+    ctx.fillStyle = "rgba(15, 18, 23, 0.9)";
+    ctx.beginPath(); ctx.roundRect(stripX, top, stripW, stripH, [0, 12 * s, 12 * s, 0]); ctx.fill();
+    ctx.strokeStyle = "rgba(212, 164, 67, 0.7)"; ctx.lineWidth = 1.5 * s;
+    ctx.beginPath(); ctx.moveTo(stripX, top); ctx.lineTo(stripX + stripW, top); ctx.moveTo(stripX, bottom); ctx.lineTo(stripX + stripW, bottom); ctx.stroke();
+    ctx.strokeStyle = "rgba(212, 164, 67, 0.35)";
+    ctx.beginPath(); ctx.moveTo(stripX + stripW, top); ctx.lineTo(stripX + stripW, bottom); ctx.stroke();
+    const sweep = ctx.createLinearGradient(stripX, 0, stripX + stripW, 0);
+    sweep.addColorStop(0, "#f5d382"); sweep.addColorStop(0.5, "#d4a443"); sweep.addColorStop(1, "rgba(212, 164, 67, 0)");
+    ctx.fillStyle = sweep; ctx.fillRect(stripX, bottom - 3 * s, stripW, 3 * s);
+    const tx = stripX + stripPadL;
+    const nameBase = top + padY + NAME * 0.95;
+    ctx.fillStyle = "#ffffff"; ctx.font = `700 ${NAME}px ${SANS}`; ctx.fillText(name, tx, nameBase);
+    ctx.fillStyle = reading ? "#f3ead2" : "#e6c373";
+    ctx.font = roleFont;
+    roleLines.forEach((line, k) => {
+      if (!reading) setSpacing(0.05 * ROLE);
+      ctx.fillText(line, tx, nameBase + 5 * s + ROLE * 1.25 * 0.8 + k * roleLh);
+      setSpacing(0);
+    });
+    ctx.restore();
+
+    // Badge: rises 28 px into place and fades in, in front of the strip's left end
+    const by = top + (1 - ease(p)) * 28 * s;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, p) * (ctx.globalAlpha || 1);
+    const bg = ctx.createLinearGradient(left, by, left + badgeW, by + stripH);
+    bg.addColorStop(0, "#941923"); bg.addColorStop(1, "#3d060b");
+    ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 28 * s; ctx.shadowOffsetY = 14 * s;
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(left, by, badgeW, stripH, 12 * s); ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.strokeStyle = "#d4a443"; ctx.lineWidth = 1.5 * s;
+    ctx.beginPath(); ctx.roundRect(left, by, badgeW, stripH, 12 * s); ctx.stroke();
+    ctx.strokeStyle = "rgba(245, 211, 130, 0.28)"; ctx.lineWidth = 1 * s;
+    ctx.beginPath(); ctx.roundRect(left + 4 * s, by + 4 * s, badgeW - 8 * s, stripH - 8 * s, 8 * s); ctx.stroke();
+    // Three centred lines, spread evenly over the badge height
+    const gap = (stripH - BADGE.reduce((h, b) => h + b.px * 1.2, 0)) / (BADGE.length + 1);
+    let yy = by + gap;
+    for (const b of BADGE) {
+      ctx.font = badgeFont(b);
+      ctx.fillStyle = b.color;
+      setSpacing(b.space);
+      const text = b.upper ? b.text.toUpperCase() : b.text;
+      const w = ctx.measureText(text).width - b.space; // the trailing spacing is not centred
+      yy += b.px;
+      ctx.fillText(text, left + (badgeW - w) / 2, yy);
+      yy += gap + b.px * 0.2;
+      setSpacing(0);
+    }
+    ctx.restore();
     ctx.restore();
   }
 }
