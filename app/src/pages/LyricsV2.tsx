@@ -13,7 +13,7 @@ import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
 import {
-  browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, takeMetaLines, type Slide,
+  browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, setSectionRead, takeMetaLines, type Slide,
 } from "../lib/slides";
 import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "./Lyrics";
 import { placeText, type HAlign, type VAlign } from "../lib/slides";
@@ -542,7 +542,7 @@ export default function LyricsV2() {
       ...(photo ? { photo, scrim } : {}),
       showLabels,
       // size: a slide's own font size (a long chorus line is smaller), so the projector keeps it on the slide
-      slides: slides.map((s: Slide) => ({ label: s.label || "", rows: [...s], size: s.size, lineH: s.lineH, pad: s.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(s.left || s.titleOnly ? { align: placeOf(s.titleOnly).textAlign, vertical: placeOf(s.titleOnly).vertical, ...(s.left ? { lyric: true } : {}), ...(s.titleOnly ? { titleOnly: true } : {}) } : {}) })),
+      slides: slides.map((s: Slide) => ({ label: s.label || "", rows: [...s], size: s.size, lineH: s.lineH, pad: s.left ? LYRIC_PAD_CSS : SLIDE_PAD, ...(s.read ? { fmt: { read: true } } : {}), ...(s.left || s.titleOnly ? { align: placeOf(s.titleOnly).textAlign, vertical: placeOf(s.titleOnly).vertical, ...(s.left ? { lyric: true } : {}), ...(s.titleOnly ? { titleOnly: true } : {}) } : {}) })),
     };
     try { localStorage.setItem(PROJECTOR_KEY, JSON.stringify(payload)); } catch { /* storage blocked */ }
     window.open(`${import.meta.env.BASE_URL}#projector`, "_blank");
@@ -857,6 +857,12 @@ export default function LyricsV2() {
 
               {slides.length > 0 && (
                 <>
+                {current && !current.titleOnly && current.start !== undefined && (
+                  <label className="sc-read">
+                    <input type="checkbox" checked={!!current.read} onChange={(e) => setLyrics((cur) => setSectionRead(cur, current.start as number, e.target.checked))} />
+                    Read on the lower third
+                  </label>
+                )}
                 <div className="lv2-preview-actions">
                   <button className="primary small" onClick={openProjector} disabled={!slides.length}>Present</button>
                   <button className="secondary small lv2-dl" onClick={downloadPptx} disabled={!slides.length}>Download PowerPoint</button>

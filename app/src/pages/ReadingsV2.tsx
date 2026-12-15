@@ -10,7 +10,7 @@ import { StepPill, useCarousel } from "../components/StepPill";
 import { queueReading, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast } from "../lib/toast";
-import { READING_BOX_H, RECOMMENDED_PT, SCRIPTURE_BOX_W, SLIDE_PAD, browserMeasure, layoutPassage, passageAutoSize } from "../lib/slides";
+import { READING_BOX_H, RECOMMENDED_PT, SCRIPTURE_BOX_W, SLIDE_PAD, browserMeasure, isReadMarker, layoutPassage, passageAutoSize, setSectionRead } from "../lib/slides";
 import { carryFormattingSlides, carryLines, contrastText, HIGHLIGHT_OPTIONS, parseRich, setColors, setVerseMode, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
 import FormatCard, { type FormatCardProps } from "../components/FormatCard";
 import FormatRow from "../components/FormatRow";
@@ -48,21 +48,40 @@ const store = (key: string, v: unknown) => { try { localStorage.setItem(key, JSO
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // Paragraphs are separated by blank lines. Each paragraph starts a new slide (never mixed with the next one).
-export function readingSlides(content: string, look: ReadingLook): { rows: string[]; size: number; tooWide: string[] }[] {
+// The paragraphs of a reading (split at blank lines). A "@read" line directly above a paragraph marks it as read
+// on the lower third; the marker line itself is not shown. `start` is the paragraph's first line in the text.
+function readParagraphs(content: string): { text: string; read: boolean; start: number }[] {
+  const out: { text: string; read: boolean; start: number }[] = [];
+  let cur: string[] = [];
+  let start = 0;
+  let read = false;
+  let pending = false;
+  const end = () => { if (cur.length) out.push({ text: cur.join("\n"), read, start }); cur = []; read = false; };
+  content.split("\n").forEach((raw, idx) => {
+    if (isReadMarker(raw)) { end(); pending = true; return; }
+    if (!raw.trim()) { end(); pending = false; return; }
+    if (!cur.length) { start = idx; read = pending; pending = false; }
+    cur.push(raw);
+  });
+  end();
+  return out;
+}
+
+export function readingSlides(content: string, look: ReadingLook): { rows: string[]; size: number; tooWide: string[]; read: boolean; start: number }[] {
   // List items show as "• " or "1. " on the slides
-  const paragraphs = expandLists(content).split(/\n\s*\n/).map((p) => p.split("\n").map((l) => l.trim()).filter(Boolean)).filter((p) => p.length);
-  const all = paragraphs.flat();
+  const paragraphs = readParagraphs(content).map((p) => ({ ...p, lines: expandLists(p.text).split("\n").map((l) => l.trim()).filter(Boolean) })).filter((p) => p.lines.length);
+  const all = paragraphs.flatMap((p) => p.lines);
   if (!all.length) return [];
   // One font size for the whole reading, measured in the browser; words wrap and each paragraph fills the slides it needs
   const measure = browserMeasure(look.font);
   const size = look.customSize > 0 ? look.customSize : passageAutoSize(all.join(" ").split(/\s+/).filter(Boolean), look.font, RECOMMENDED_PT, measure);
   return paragraphs.flatMap((p) => {
-    const words = p.join(" ").split(/\s+/).filter(Boolean);
+    const words = p.lines.join(" ").split(/\s+/).filter(Boolean);
     const laidOut = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, READING_BOX_H, measure);
     const tooWide = laidOut.tooWide;
     // Colours and bold/italic carry from one row to the next, so every row of a coloured run is coloured
     const laid = carryFormattingSlides(laidOut.slides);
-    return laid.map((rows, k) => ({ rows, size, tooWide: k === 0 ? tooWide : [] }));
+    return laid.map((rows, k) => ({ rows, size, tooWide: k === 0 ? tooWide : [], read: p.read, start: p.start }));
   });
 }
 
@@ -344,7 +363,7 @@ export default function ReadingsV2() {
     return {
       font: look.font, size, bg: look.bg, fg: look.fg, showLabels: false,
       photo: look.photo || undefined, scrim: look.scrim ?? DEFAULT_SCRIM,
-      slides: slides.map((s) => ({ rows: s.rows, pad: SLIDE_PAD, align: look.align ?? "left", vertical: vOf(look.valign), segs: segsOf(s.rows).map((line) => line.map((seg) => ({ text: seg.text, f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null }))), size } as ProjSlide)),
+      slides: slides.map((s) => ({ rows: s.rows, pad: SLIDE_PAD, ...(s.read ? { fmt: { read: true } } : {}), align: look.align ?? "left", vertical: vOf(look.valign), segs: segsOf(s.rows).map((line) => line.map((seg) => ({ text: seg.text, f: seg.bold || seg.italic || seg.underline || seg.color || seg.highlight ? { bold: seg.bold, italic: seg.italic, underline: seg.underline, color: seg.color, highlight: seg.highlight } : null }))), size } as ProjSlide)),
     };
   }
   function present() {
@@ -539,6 +558,10 @@ export default function ReadingsV2() {
           </div><span className="lv2-sub">Generated from the current text</span></div>
           {slides.length ? (
             <>
+              <label className="sc-read">
+                <input type="checkbox" checked={!!slides[cur].read} onChange={(e) => setContent(setSectionRead(content, slides[cur].start, e.target.checked))} />
+                Read on the lower third
+              </label>
               <div className="lv2-stage" style={{ background: slideBackground(look.bg, look.photo, look.scrim), color: look.fg, fontFamily: `${look.font}, sans-serif`, padding: SLIDE_PAD, alignItems: vOf(look.valign), justifyContent: "flex-start" }}>
                 <span className="lv2-stage-num">{cur + 1}</span>
                 <div className="lv2-stage-text" style={{ fontSize: `${(size / 960) * 100}cqw`, padding: 0, width: "100%", textAlign: look.align ?? "left" }}><RowText rows={slides[cur].rows} /></div>

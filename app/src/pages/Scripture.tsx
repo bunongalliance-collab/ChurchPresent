@@ -1173,17 +1173,17 @@ export default function Scripture() {
               {selected && (
                 <>
                   <div className="sc-field">
+                    <label className="sc-read">
+                      <input type="checkbox" checked={!!selected.fmt?.read} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, read: e.target.checked } })} />
+                      Read on the lower third
+                    </label>
+                  </div>
+                  <div className="sc-field">
                     <label className="sr-only" htmlFor="sc-text">Text (one verse or line per row)</label>
                     {fmt && <FormatRow {...fmt} />}
                     <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
                     {selected.kind === "passage" && selected.text.trim() && (
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
-                    )}
-                    {selected.kind === "passage" && (
-                      <label className="sc-read">
-                        <input type="checkbox" checked={!!selected.fmt?.read} onChange={(e) => update(selected.id, { fmt: { ...selected.fmt, read: e.target.checked } })} />
-                        Read on the lower third
-                      </label>
                     )}
                   </div>
                   {fmt && step === 1 && <FormatCard {...fmt} />}

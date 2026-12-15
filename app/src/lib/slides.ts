@@ -41,6 +41,26 @@ export interface Slide extends Array<string> {
   vcenter?: boolean; // no longer used: lyric slides always start at the top (kept false for saved decks)
   rows?: number;     // a lyric slide: how many wrapped rows of text it holds
   titleOnly?: boolean; // a title, number or heading on its own: centred both ways on every page
+  read?: boolean;    // a "@read" line sits above this verse: it is read on the lower third (not shown on the slide)
+  start?: number;    // the line of the lyric text where this verse starts (used to set the read marker)
+}
+
+// A line that marks the verse under it as read on the lower third. It is not shown on the slide.
+export const READ_MARKER = "@read";
+export const isReadMarker = (line: string) => line.trim().toLowerCase() === READ_MARKER;
+
+// Turn the read marker on or off for the verse that starts at line `start` of the lyric text.
+// The marker sits directly above the verse (below any section label); other lines are left as they are.
+export function setSectionRead(text: string, start: number, on: boolean): string {
+  const lines = text.split("\n");
+  const drop = new Set<number>();
+  for (let i = start - 1; i >= 0; i--) {
+    if (isReadMarker(lines[i])) drop.add(i);
+    else if (!labelOf(lines[i])) break; // a blank line, or a lyric line of the verse above, ends the scan
+  }
+  const out = lines.filter((_, k) => !drop.has(k));
+  if (on) out.splice(start - drop.size, 0, READ_MARKER);
+  return out.join("\n");
 }
 
 export interface Notes {
@@ -160,16 +180,22 @@ export function buildSections(text: string, notes: Notes, keepWhole = false): Sl
   const seen = new Set<string>();
   let cur: string[] = [];
   let curLabel = "";
+  // A read marker applies to the verse that follows it (until the verse ends)
+  let curRead = false;
+  let curStart = 0;
   const flush = () => {
     if (cur.length) {
-      const sec = Object.assign([...cur], { label: curLabel }) as Slide;
+      const sec = Object.assign([...cur], { label: curLabel, read: curRead, start: curStart }) as Slide;
       const key = cur.join("|").toLowerCase();
       if (cur.length >= 2 && seen.has(key) && removeReps) notes.repeats++;
       else { seen.add(key); sections.push(sec); }
+      curRead = false;
     }
     cur = [];
   };
-  for (const raw of cleaned.split("\n")) {
+  const rawLines = cleaned.split("\n");
+  for (let idx = 0; idx < rawLines.length; idx++) {
+    const raw = rawLines[idx];
     const line = raw.trim();
     const meta = metaOf(line);
     if (meta) {
@@ -180,12 +206,15 @@ export function buildSections(text: string, notes: Notes, keepWhole = false): Sl
     }
     // The marker ends the section above it and is not shown; the lines under it are a plain verse
     if (isIgnoredMarker(line)) { flush(); curLabel = ""; continue; }
+    if (isReadMarker(line)) { flush(); curRead = true; continue; }
     const lab = labelOf(line);
     if (lab) { flush(); curLabel = lab; continue; }
     if (!line) {
       if (cur.length) { flush(); curLabel = ""; }
+      curRead = false;
       continue;
     }
+    if (!cur.length) curStart = idx;
     cur.push(...splitLine(line, keepWhole));
   }
   flush();
@@ -458,13 +487,19 @@ export function buildDeck(opts: {
   if (opts.fill && opts.keepLines) {
     const size = opts.customSize > 0 ? opts.customSize : LYRIC_PT;
     let tooWide = false;
-    const run = (ps: string[][], label?: string) => {
+    const run = (ps: string[][], sec?: Slide) => {
       const r = lyricSlides(ps, opts.font, size, opts.measure);
       if (r.tooWide) tooWide = true;
-      return label ? r.slides.map((sl) => Object.assign(sl, { label }) as Slide) : r.slides;
+      if (!sec) return r.slides;
+      // Every slide of a verse carries the verse's label, read flag and start line
+      return r.slides.map((sl) => Object.assign(sl, {
+        ...(sec.label ? { label: sec.label } : {}),
+        ...(sec.read ? { read: true } : {}),
+        start: sec.start,
+      }) as Slide);
     };
     const titleFill: Slide[] = titleSlide.length ? run(titleLines.map((t) => [t])).map((sl) => Object.assign(sl, { titleOnly: true }) as Slide) : [];
-    const filled = sections.flatMap((sec) => run([[...sec]], sec.label));
+    const filled = sections.flatMap((sec) => run([[...sec]], sec));
     return { font: opts.font, size, slides: [...titleFill, ...filled], titleSlide: titleFill, title, number, notes, tooWide };
   }
   const all = [...titleSlide, ...sections];
