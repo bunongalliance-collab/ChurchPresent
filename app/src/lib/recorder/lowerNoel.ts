@@ -166,7 +166,9 @@ function markWidth(ctx: CanvasRenderingContext2D, mark: Mark, d: ReturnType<type
 }
 
 // Draws one Noel lower third. p is the reveal (0 hidden, 1 shown); the panel rises a little as it appears.
-export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: Caption, p: number, now: number, W: number, H: number, reading: boolean, when: Date = new Date()) {
+// live: a caption is still wanted (the bar is changing, not leaving). Then the panel, date and mark stay fully shown and
+// only the text reveals from its left edge, as the Christmas strip does.
+export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: Caption, p: number, now: number, W: number, H: number, reading: boolean, live: boolean, when: Date = new Date()) {
   requestFonts();
   const spec = SPECS[style];
   const s = H / 1080;
@@ -215,11 +217,13 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   const cardW = 2 * padX + dateEl.w + gap + textW + gap + markW;
   const top = bottom - cardH;
   const cx0 = left, cy = top + cardH / 2;
-  const rise = (1 - p) * 18 * s;
+  const chrome = live ? 1 : p; // the frame's opacity: fully on while a caption changes
+  const reveal = p * p * (3 - 2 * p); // the text's reveal, from its left edge
+  const rise = live ? 0 : (1 - p) * 18 * s;
 
   // Panel: fills, shadow, border
   ctx.save();
-  ctx.globalAlpha = p;
+  ctx.globalAlpha = chrome;
   ctx.translate(0, rise);
   const grad = ctx.createLinearGradient(cx0, top, cx0 + cardW, top + cardH);
   for (const [pos, c] of spec.bg) grad.addColorStop(pos, c);
@@ -278,7 +282,10 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
     ctx.beginPath(); ctx.moveTo(dx + bw + 20 * s, y0); ctx.lineTo(dx + bw + 20 * s, y0 + dateEl.h); ctx.stroke();
   }
 
-  // Title and subtitle
+  // Title and subtitle: revealed from the left edge, like the Christmas strip
+  ctx.save();
+  ctx.beginPath(); ctx.rect(dx + dateEl.w + gap - 2 * s, top - 2 * s, (textW + 4 * s) * reveal, cardH + 4 * s); ctx.clip();
+  ctx.globalAlpha = Math.min(1, reveal * 1.25);
   const tx = dx + dateEl.w + gap;
   const textY0 = cy - textH / 2;
   ctx.font = `700 ${TITLE}px ${SERIF}`; ctx.fillStyle = TITLE_COLOR;
@@ -296,6 +303,8 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
       ctx.fillText(em, tx + dateW + sepW, subBase + EM * 0.8);
     }
   }
+
+  ctx.restore();
 
   // Right-hand mark
   const mx = cx0 + cardW - padX - markW;
