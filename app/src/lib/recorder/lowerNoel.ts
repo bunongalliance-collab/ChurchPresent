@@ -26,38 +26,38 @@ const READ_COLOR = "#f3ead2";
 type Mark = "star" | "star-dim" | "spark" | "dot" | "wave" | "dawn";
 type Effect = "sweep" | "aurora" | "snow" | "halo";
 interface Spec {
-  bg: [number, string][]; border: string; shadow: number; date: "chip" | "block"; mark: Mark; markColor: string;
-  effects: Effect[]; leftBar?: string; topLine?: string; ring?: string; flakes?: "A" | "B"; yr?: string;
+  bg: [number, string][]; border: string; shadow: number; mark: Mark; markColor: string;
+  effects: Effect[]; leftBar?: string; topLine?: string; ring?: string; flakes?: "A" | "B";
 }
 const SPECS: Record<NoelStyle, Spec> = {
   "noel-evergreen": {
     bg: [[0, "rgba(13, 38, 31, 0.92)"], [0.58, "rgba(19, 54, 44, 0.88)"], [1, "rgba(12, 31, 26, 0.94)"]],
-    border: "rgba(226, 193, 118, 0.34)", shadow: 0.45, date: "chip", mark: "star", markColor: "#e7c87e",
+    border: "rgba(226, 193, 118, 0.34)", shadow: 0.45, mark: "star", markColor: "#e7c87e",
     effects: ["sweep"], topLine: "rgba(255, 244, 214, 0.14)",
   },
   "noel-aurora": {
     bg: [[0, "rgba(11, 34, 28, 0.9)"], [1, "rgba(11, 34, 28, 0.9)"]],
-    border: "rgba(134, 219, 184, 0.28)", shadow: 0.48, date: "block", mark: "wave", markColor: "#8ee0be",
-    effects: ["aurora"], yr: "NOEL ’26",
+    border: "rgba(134, 219, 184, 0.28)", shadow: 0.48, mark: "wave", markColor: "#8ee0be",
+    effects: ["aurora"],
   },
   "noel-snowfall": {
     bg: [[0, "rgba(16, 46, 35, 0.94)"], [1, "rgba(24, 66, 50, 0.88)"]],
-    border: "rgba(226, 193, 118, 0.3)", shadow: 0.48, date: "chip", mark: "spark", markColor: "#e6c67a",
+    border: "rgba(226, 193, 118, 0.3)", shadow: 0.48, mark: "spark", markColor: "#e6c67a",
     effects: ["snow"], flakes: "A",
   },
   "noel-candle": {
     bg: [[0, "rgba(10, 31, 27, 0.94)"], [1, "rgba(20, 56, 48, 0.9)"]],
-    border: "rgba(242, 196, 125, 0.28)", shadow: 0.48, date: "block", mark: "dot", markColor: "#f3cf87",
+    border: "rgba(242, 196, 125, 0.28)", shadow: 0.48, mark: "dot", markColor: "#f3cf87",
     effects: ["halo"], leftBar: "#e6b86a",
   },
   "noel-sanctuary": {
     bg: [[0, "rgba(13, 39, 30, 0.94)"], [1, "rgba(20, 56, 43, 0.88)"]],
-    border: "rgba(232, 201, 126, 0.28)", shadow: 0.5, date: "chip", mark: "star-dim", markColor: GOLD,
+    border: "rgba(232, 201, 126, 0.28)", shadow: 0.5, mark: "star-dim", markColor: GOLD,
     effects: ["snow"], flakes: "A",
   },
   "noel-dawn": {
     bg: [[0, "rgba(18, 52, 41, 0.94)"], [1, "rgba(30, 74, 59, 0.88)"]],
-    border: "rgba(236, 208, 138, 0.34)", shadow: 0.48, date: "block", mark: "dawn", markColor: "rgba(236, 208, 138, 0.85)",
+    border: "rgba(236, 208, 138, 0.34)", shadow: 0.48, mark: "dawn", markColor: "rgba(236, 208, 138, 0.85)",
     effects: ["snow"], flakes: "B", ring: "rgba(255, 250, 240, 0.06)",
   },
 };
@@ -79,7 +79,7 @@ const MON_LONG = ["January", "February", "March", "April", "May", "June", "July"
 function noelDate(d: Date) {
   const m = d.getMonth(), day = d.getDate(), y = d.getFullYear();
   return {
-    mon: `${MON_UP[m]} ${y}`, day: String(day), year: String(y),
+    mon: `${MON_UP[m]} ${y}`, day: String(day), year: String(y), dayLine: `${MON_UP[m]} ${day}`,
     short: `${MON_SHORT[m]} ${day}, ${y}`, long: `${MON_LONG[m]} ${day}, ${y}`,
   };
 }
@@ -130,34 +130,15 @@ function flake(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number)
   ctx.stroke();
 }
 
-// The bar is one fixed size. The panel, the date slot and the mark slot never change size: they are sized from the widest
-// text they can hold, so a longer title, verse or date only changes the words inside the same frame. Sizes are 1080p units.
+// The brand and date box: one fixed slot in every style. "MAAK NOEL" and "2026" never change; the date line is the
+// recording day, so only its words change inside the box.
+const BOX_W = 190, BOX_H = 116, BOX_R = 10;
 const CARD_W = 1040;
 const PAD_X = 28, PAD_Y = 16, GAP = 20, RADIUS = 12;
-const KICKER = 14, KICKER_GAP = 6, TITLE = 50, SUB = 27, EM = 32;
+const TITLE = 50, SUB = 27, EM = 32;
 const SUB_LINES = 2; // a verse to be read wraps to at most two lines
-const TEXT_H = KICKER * 1.2 + KICKER_GAP + TITLE * 1.1 + 4 + SUB_LINES * SUB * 1.35;
-const KICKER_TEXT = "MAAK NOEL 2026";
-
-interface Slot { w: number; h: number }
-
-// The date slot, sized from the widest date the design shows (so the slot is the same for every day)
-function measureDate(ctx: CanvasRenderingContext2D, spec: Spec, s: number): Slot {
-  if (spec.date === "chip") {
-    ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, 0.18 * 14 * s);
-    const monW = ctx.measureText("DEC 2026").width;
-    setSpacing(ctx, 0);
-    ctx.font = `700 ${30 * s}px ${SERIF}`;
-    const dayW = ctx.measureText("31").width;
-    return { w: Math.max(monW, dayW) + 28 * s, h: 70 * s };
-  }
-  ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, 0.18 * 14 * s);
-  const kickW = ctx.measureText("DEC 31, 2026").width;
-  setSpacing(ctx, 0);
-  ctx.font = `700 ${26 * s}px ${SERIF}`;
-  const yrW = Math.max(ctx.measureText("NOEL \u201926").width, ctx.measureText("2026").width);
-  return { w: Math.max(kickW, yrW) + 21 * s, h: 40 * s };
-}
+const TEXT_H = TITLE * 1.1 + 4 + SUB_LINES * SUB * 1.35;
+const BRAND = "MAAK NOEL";
 
 // The mark slot, sized from its widest text
 function markWidth(ctx: CanvasRenderingContext2D, mark: Mark, s: number): number {
@@ -179,8 +160,27 @@ function twoLines(ctx: CanvasRenderingContext2D, lines: string[], max: number): 
   return lines.length <= SUB_LINES ? lines : [lines[0], fit(ctx, lines.slice(1).join(" "), max)];
 }
 
+// The brand box: MAAK NOEL / 2026 / DEC 15 (the recording day), centred in a fixed frame
+function drawBrandBox(ctx: CanvasRenderingContext2D, x: number, y0: number, s: number, d: ReturnType<typeof noelDate>) {
+  const w = BOX_W * s, h = BOX_H * s, mid = x + w / 2, sp = 0.18 * 14 * s;
+  ctx.fillStyle = "rgba(255, 250, 240, 0.06)";
+  ctx.beginPath(); ctx.roundRect(x, y0, w, h, BOX_R * s); ctx.fill();
+  ctx.strokeStyle = "rgba(232, 201, 126, 0.5)"; ctx.lineWidth = 1 * s;
+  ctx.beginPath(); ctx.roundRect(x, y0, w, h, BOX_R * s); ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, sp);
+  ctx.fillStyle = GOLD; ctx.fillText(BRAND, mid + sp / 2, y0 + 34 * s);
+  setSpacing(ctx, 0);
+  ctx.font = `700 ${34 * s}px ${SERIF}`; ctx.fillStyle = "#ffffff";
+  ctx.fillText("2026", mid, y0 + 74 * s);
+  ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, sp);
+  ctx.fillStyle = GOLD; ctx.fillText(d.dayLine, mid + sp / 2, y0 + 102 * s);
+  setSpacing(ctx, 0);
+  ctx.textAlign = "left";
+}
+
 // Draws one Noel lower third. p is the reveal (0 hidden, 1 shown). live: a caption is still wanted (the bar is changing,
-// not leaving). Then the panel, date and mark stay fully shown and only the text reveals from its left edge, as the
+// not leaving). Then the panel and the brand box stay fully shown and only the text reveals from its left edge, as the
 // Christmas strip does.
 export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: Caption, p: number, now: number, H: number, reading: boolean, live: boolean, when: Date = new Date()) {
   requestFonts();
@@ -191,25 +191,22 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   const left = 96 * s, bottom = H - 56 * s;
   const padX = PAD_X * s, padY = PAD_Y * s, gap = GAP * s, R = RADIUS * s;
   const cardW = CARD_W * s;
+  const boxW = BOX_W * s;
 
   ctx.save();
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
 
-  const dateEl = measureDate(ctx, spec, s);
   const markW = markWidth(ctx, spec.mark, s);
-  const cardH = Math.max(TEXT_H * s, dateEl.h) + 2 * padY;
+  const cardH = Math.max(TEXT_H * s, BOX_H * s) + 2 * padY;
   const top = bottom - cardH;
   const cy = top + cardH / 2;
-  const textMax = cardW - 2 * padX - dateEl.w - markW - 2 * gap;
+  const textMax = cardW - 2 * padX - boxW - markW - 2 * gap;
 
-  // Measure the words that go in the fixed slots
-  ctx.font = `700 ${KICKER * s}px ${SANS}`; setSpacing(ctx, 0.18 * KICKER * s);
-  const kickerW = ctx.measureText(KICKER_TEXT).width;
-  setSpacing(ctx, 0);
+  // Measure the words that go in the text column
   ctx.font = `700 ${TITLE * s}px ${SERIF}`;
   const title = fit(ctx, cap.title, textMax);
-  let textW = Math.max(ctx.measureText(title).width, kickerW);
+  let textW = ctx.measureText(title).width;
   let readLines: string[] = [];
   let em = "";
   let twoLine = false; // the date and the subtitle take one line each
@@ -268,49 +265,21 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
     ctx.beginPath(); ctx.roundRect(cx0 + 1 * s, top + 1 * s, cardW - 2 * s, cardH - 2 * s, R - 1 * s); ctx.stroke();
   }
 
-  // Date slot
+  // Brand box (fixed slot)
   const dx = cx0 + padX;
-  const dy0 = cy - dateEl.h / 2;
-  if (spec.date === "chip") {
-    ctx.fillStyle = "rgba(255, 250, 240, 0.06)";
-    ctx.beginPath(); ctx.roundRect(dx, dy0, dateEl.w, dateEl.h, 8 * s); ctx.fill();
-    ctx.strokeStyle = "rgba(232, 201, 126, 0.34)";
-    ctx.beginPath(); ctx.roundRect(dx, dy0, dateEl.w, dateEl.h, 8 * s); ctx.stroke();
-    ctx.textAlign = "center";
-    const mid = dx + dateEl.w / 2;
-    ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, 0.18 * 14 * s);
-    ctx.fillStyle = GOLD; ctx.fillText(d.mon, mid + (0.18 * 14 * s) / 2, dy0 + 9 * s + 14 * s * 0.92);
-    setSpacing(ctx, 0);
-    ctx.font = `700 ${30 * s}px ${SERIF}`; ctx.fillStyle = "#ffffff";
-    ctx.fillText(d.day, mid, dy0 + 9 * s + 14 * s * 1.2 + 2 * s + 30 * s * 0.9);
-    ctx.textAlign = "left";
-  } else {
-    const bw = dateEl.w - 21 * s; // slot width before the padding and the rule
-    const yr = spec.yr ?? d.year;
-    ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, 0.18 * 14 * s);
-    const kick = d.short.toUpperCase();
-    ctx.fillStyle = GOLD; ctx.fillText(kick, dx + bw - ctx.measureText(kick).width + 0.18 * 14 * s, dy0 + 14 * s * 0.92);
-    setSpacing(ctx, 0);
-    ctx.font = `700 ${26 * s}px ${SERIF}`; ctx.fillStyle = "#ffffff";
-    ctx.fillText(yr, dx + bw - ctx.measureText(yr).width, dy0 + 14 * s * 1.2 + 2 * s + 26 * s * 0.9);
-    ctx.strokeStyle = "rgba(232, 201, 126, 0.26)"; ctx.lineWidth = 1 * s;
-    ctx.beginPath(); ctx.moveTo(dx + bw + 20 * s, dy0); ctx.lineTo(dx + bw + 20 * s, dy0 + dateEl.h); ctx.stroke();
-  }
+  drawBrandBox(ctx, dx, cy - (BOX_H * s) / 2, s, d);
 
   // Text: anchored to the top of the panel, so the lines stay put when the words change.
   // It reveals from its left edge, like the Christmas strip.
-  const tx = dx + dateEl.w + gap;
+  const tx = dx + boxW + gap;
   const textY0 = top + padY;
   ctx.save();
   ctx.beginPath(); ctx.rect(tx - 2 * s, top - 2 * s, (textW + 4 * s) * reveal, cardH + 4 * s); ctx.clip();
   ctx.globalAlpha = Math.min(1, reveal * 1.25);
-  ctx.font = `700 ${KICKER * s}px ${SANS}`; setSpacing(ctx, 0.18 * KICKER * s);
-  ctx.fillStyle = GOLD; ctx.fillText(KICKER_TEXT, tx, textY0 + KICKER * s * 0.92);
-  setSpacing(ctx, 0);
-  const titleBase = textY0 + (KICKER * 1.2 + KICKER_GAP) * s + TITLE * s * 0.85;
+  const titleBase = textY0 + TITLE * s * 0.85;
   ctx.font = `700 ${TITLE * s}px ${SERIF}`; ctx.fillStyle = TITLE_COLOR;
   ctx.fillText(title, tx, titleBase);
-  const subTop = textY0 + (KICKER * 1.2 + KICKER_GAP) * s + TITLE * 1.1 * s + 4 * s;
+  const subTop = textY0 + TITLE * 1.1 * s + 4 * s;
   if (reading && readLines.length) {
     ctx.font = `400 ${SUB * s}px ${SANS}`; ctx.fillStyle = READ_COLOR;
     readLines.forEach((line, k) => ctx.fillText(line, tx, subTop + SUB * s * 0.85 + k * SUB * s * 1.35));
