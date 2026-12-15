@@ -58,6 +58,8 @@ export interface RemoteState {
   now: string; next: string;
   items: DeckItem[];
   sections: RemoteSection[];
+  // Each slide's passage reference and section label, for the recorder's lower third (optional: older screens send none)
+  cues?: { ref?: string; label?: string }[];
 }
 
 // How fresh the screen's last state is: live (green), slow (amber) or gone (red)
@@ -120,5 +122,6 @@ export function sectionsFor(deck: ProjDeck, index: number, items: DeckItem[]): R
 
 export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; waiting: boolean; logo: boolean; clear: boolean; locked?: boolean }): RemoteState {
   const items = deck.outline?.length ? deck.outline : [{ title: "Slides", first: 0, count: deck.slides.length }];
-  return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items) };
+  const cues = deck.slides.map((sl) => ({ ref: sl.ref || undefined, label: sl.label || undefined }));
+  return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items), cues };
 }

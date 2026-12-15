@@ -11,8 +11,8 @@ const H = 1080;
 
 export default function LowerThirdOverlay() {
   const code = cleanCode(window.location.hash.split(":")[1] || "");
-  const { connected, screen, outline, problem } = useFollowPresenter(code ? "code" : "local", code);
-  const caption = !hideCaption(screen) ? captionAt(outline, screen.index) : null;
+  const { connected, screen, outline, cues, problem } = useFollowPresenter(code ? "code" : "local", code);
+  const caption = !hideCaption(screen) ? captionAt(outline, screen.index, cues) : null;
   const live = useRef(caption);
   live.current = caption;
   const canvasRef = useRef<HTMLCanvasElement>(null);

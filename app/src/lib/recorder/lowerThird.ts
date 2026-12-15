@@ -4,13 +4,23 @@ import type { DeckItem } from "../../pages/Projector";
 
 export interface Caption { title: string; subtitle: string }
 
+// What one slide says about itself: a scripture reference, or a lyric section label
+export interface SlideCue { ref?: string; label?: string }
+
 // The Program Order item that holds slide `index`. Older decks have only the joined title ("Item: detail").
-export function captionAt(outline: DeckItem[] | undefined, index: number): Caption | null {
+// The subtitle is the slide's passage reference or section label when it has one, otherwise the item's detail.
+export function captionAt(outline: DeckItem[] | undefined, index: number, cues?: SlideCue[]): Caption | null {
   const it = outline?.find((o) => index >= o.first && index < o.first + o.count);
   if (!it) return null;
-  if (it.item !== undefined) return { title: it.item, subtitle: it.detail ?? "" };
-  const cut = it.title.indexOf(": ");
-  return cut > 0 ? { title: it.title.slice(0, cut), subtitle: it.title.slice(cut + 2) } : { title: it.title, subtitle: "" };
+  const cue = cues?.[index];
+  const own = cue?.ref?.trim() || cue?.label?.trim() || "";
+  const base = it.item !== undefined
+    ? { title: it.item, subtitle: it.detail ?? "" }
+    : (() => {
+      const cut = it.title.indexOf(": ");
+      return cut > 0 ? { title: it.title.slice(0, cut), subtitle: it.title.slice(cut + 2) } : { title: it.title, subtitle: "" };
+    })();
+  return own ? { title: base.title, subtitle: own } : base;
 }
 
 export const sameCaption = (a: Caption | null, b: Caption | null) =>

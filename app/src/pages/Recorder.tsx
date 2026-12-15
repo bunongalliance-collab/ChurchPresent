@@ -57,7 +57,7 @@ export default function Recorder() {
   // Following the presentation: on this computer, or on another one through the presenter's pairing code
   const [follow, setFollow] = useState<FollowMode>(() => (readPrefs().follow === "code" ? "code" : "local"));
   const [code, setCode] = useState(() => cleanCode(readPrefs().code));
-  const { connected, screen, outline, problem } = useFollowPresenter(follow, code);
+  const { connected, screen, outline, cues, problem } = useFollowPresenter(follow, code);
   const overlayCode = follow === "code" ? code : getRemoteCode();
   const overlayUrl = `${window.location.origin}${import.meta.env.BASE_URL}#lowerthird:${overlayCode}`;
   const [hidden, setHidden] = useState(false);
@@ -134,7 +134,7 @@ export default function Recorder() {
 
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
-  const caption = !hidden && !hideCaption(screen) ? captionAt(outline, screen.index) : null;
+  const caption = !hidden && !hideCaption(screen) ? captionAt(outline, screen.index, cues) : null;
   const live = useRef(caption);
   live.current = caption;
 

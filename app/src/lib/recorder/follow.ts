@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { remoteChannel, type RemoteState } from "../remote";
-import { loadDeck, PROJECTOR_KEY, type DeckItem } from "../../pages/Projector";
+import { loadDeck, PROJECTOR_KEY, type DeckItem, type ProjDeck } from "../../pages/Projector";
+import type { SlideCue } from "./lowerThird";
 
 export type FollowMode = "local" | "code";
 export interface ScreenState { index: number; blackout: boolean; waiting: boolean; logo: boolean }
@@ -15,16 +16,19 @@ export interface Follow {
   connected: boolean;
   screen: ScreenState;
   outline: DeckItem[] | undefined;
+  cues: SlideCue[] | undefined; // each slide's passage reference and section label
   problem: string; // why following cannot start (shown to the person), or ""
 }
 
 const LOCAL_CHANNEL = "church-projector";
 const START: ScreenState = { index: 0, blackout: false, waiting: false, logo: false };
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 8);
+const cuesOf = (deck: ProjDeck | null): SlideCue[] | undefined => deck?.slides.map((sl) => ({ ref: sl.ref, label: sl.label }));
 
 export function useFollowPresenter(mode: FollowMode, code: string): Follow {
   const [screen, setScreen] = useState<ScreenState>(START);
   const [outline, setOutline] = useState<DeckItem[] | undefined>(() => (mode === "local" ? loadDeck()?.outline : undefined));
+  const [cues, setCues] = useState<SlideCue[] | undefined>(() => (mode === "local" ? cuesOf(loadDeck()) : undefined));
   const [connected, setConnected] = useState(false);
   const c = cleanCode(code);
   const problem = mode === "code" && !supabase ? "Following another computer needs the app's database settings, which this copy of the app does not have."
@@ -35,6 +39,7 @@ export function useFollowPresenter(mode: FollowMode, code: string): Follow {
   useEffect(() => {
     if (mode !== "local" || typeof BroadcastChannel === "undefined") return;
     setOutline(loadDeck()?.outline);
+    setCues(cuesOf(loadDeck()));
     const ch = new BroadcastChannel(LOCAL_CHANNEL);
     let seen = 0;
     // Every open screen window may answer; follow the one that can be seen, then the one that changed last
@@ -60,7 +65,7 @@ export function useFollowPresenter(mode: FollowMode, code: string): Follow {
     hello();
     const t = window.setInterval(() => { hello(); setConnected(Date.now() - seen < 4000); }, 2000);
     // Pressing Present again saves a new deck
-    const onStorage = (e: StorageEvent) => { if (e.key === PROJECTOR_KEY) setOutline(loadDeck()?.outline); };
+    const onStorage = (e: StorageEvent) => { if (e.key === PROJECTOR_KEY) { setOutline(loadDeck()?.outline); setCues(cuesOf(loadDeck())); } };
     window.addEventListener("storage", onStorage);
     return () => { window.clearInterval(t); ch.close(); window.removeEventListener("storage", onStorage); setConnected(false); };
   }, [mode]);
@@ -77,6 +82,7 @@ export function useFollowPresenter(mode: FollowMode, code: string): Follow {
       setConnected(true);
       setScreen({ index: s.index ?? 0, blackout: !!s.blackout, waiting: !!s.waiting, logo: !!s.logo });
       setOutline(s.items);
+      setCues(s.cues);
     });
     // role: the screen window answers, but does not count this as a phone in the presenter's panel
     const hello = () => void ch.send({ type: "broadcast", event: "hello", payload: { role: "follower" } });
@@ -85,7 +91,7 @@ export function useFollowPresenter(mode: FollowMode, code: string): Follow {
     return () => { window.clearInterval(t); void sb.removeChannel(ch); setConnected(false); };
   }, [mode, c]);
 
-  return { connected, screen, outline, problem };
+  return { connected, screen, outline, cues, problem };
 }
 
 export const hideCaption = (s: ScreenState) => s.blackout || s.waiting || s.logo;
