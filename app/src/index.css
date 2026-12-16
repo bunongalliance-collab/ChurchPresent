@@ -5433,3 +5433,16 @@ html body .ct-app .rc .rc-pick-list { display: grid; grid-template-columns: repe
 html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 48px; padding: 6px 7px; font-size: 12px; line-height: 1.25; }
 html body .ct-app .rc .rc-pick-list .rc-lt-opt strong { font-size: 12px; }
 html body .ct-app .rc .rc-pick-list .rc-lt-opt span { font-size: 11px; }
+/* Phone: Start recording matches the approved sample: full width, 56 px tall, white with a red border and a red ring */
+html body .ct-app .rc .rc-phone-record > button.rc-rec { width: 100%; min-height: 56px; height: 56px; padding: 0 16px; border-radius: 12px; background: var(--panel) !important; border: 2px solid #b3261e !important; color: var(--text) !important; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px; }
+html body .ct-app .rc .rc-phone-record > button.rc-rec .rc-rec-dot { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #b3261e; background: transparent; box-shadow: none; flex: none; }
+html body .ct-app .rc .rc-phone-record > button.rc-rec .rc-rec-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #b3261e; }
+html body .ct-app .rc .rc-phone-record > button.rc-rec:disabled { opacity: .5; }
+html body .ct-app .rc .rc-phone-record > button.rc-rec { height: 56px !important; min-height: 56px !important; padding: 0 16px !important; font-size: 17px !important; }
+/* Phone: the three choices sit in three columns, icon above the name */
+html body .ct-app .rc .rc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html body .ct-app .rc .rc-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 6px; min-height: 96px; padding: 8px 4px; text-align: center; }
+html body .ct-app .rc .rc-tile-name { font-size: 12px; line-height: 1.2; font-weight: 700; }
+html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name::after { content: none; }
+html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name { color: var(--ok); }
+html body .ct-app .rc .rc-tile-ico { width: 52px; height: 40px; }
