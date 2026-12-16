@@ -686,12 +686,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         {phone ? (
           <div className="rc-phone">
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
+            {(rec || liveState.kind === "live") && (
             <section className="rc-card rc-p-status" aria-label="Recording">
               <div className="rc-row">
                 <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)} · ${size(bytes)}` : "Not recording"}</span>
                 {liveState.kind === "live" && <span className="rc-live" role="timer" aria-label="Time live"><span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}</span>}
               </div>
             </section>
+            )}
 
             <section className="rc-stage-wrap" aria-label="Recording preview">
               <section className="rc-stage" aria-label="Preview">
