@@ -5,7 +5,7 @@
   /* Slate & Indigo (light): canvas, surfaces, hairlines, text and the one accent */
   --bg: #F8FAFC; --panel: #FFFFFF; --sunken: #F1F5F9; --sunken-hover: #E2E8F0;
   --text: #0F172A; --text-2: #475569; --muted: #64748B;
-  --line: #E2E8F0; --line-strong: #CBD5E1; --ctrl: #CBD5E1; --text-rgb: 15 23 42;
+  --line: #E2E8F0; --line-strong: #CBD5E1; --ctrl: #CBD5E1; --text-rgb: 15 23 42; --scrim: rgb(15 23 42 / 0.45);
   --accent: #4F46E5; --accent-hover: #4338CA; --accent-rgb: 79 70 229; --on-accent: #FFFFFF; --accent-soft: rgba(79, 70, 229, 0.10); --on-soft: #3730A3;
   --info: #245F86; --danger: #B42318; --danger-rgb: 180 35 24; --hint: #7A4E00; --focus: #4F46E5;
   /* Confirmed / live (green): status dots and the phone remote's confirmed tap */
@@ -31,7 +31,7 @@
   /* Slate & Indigo (dark): canvas, surfaces, hairlines, text and the one accent */
   --bg: #0B0D14; --panel: #111420; --sunken: #161A29; --sunken-hover: #1E2336;
   --text: #F8FAFC; --text-2: #94A3B8; --muted: #64748B;
-  --line: #23283D; --line-strong: #2E354F; --ctrl: #2E354F; --text-rgb: 248 250 252;
+  --line: #23283D; --line-strong: #2E354F; --ctrl: #2E354F; --text-rgb: 248 250 252; --scrim: rgb(0 0 0 / 0.6);
   --accent: #5B5CE6; --accent-hover: #4F46E5; --accent-rgb: 91 92 230; --on-accent: #FFFFFF; --accent-soft: rgba(99, 102, 241, 0.14); --on-soft: #C7D2FE;
   --info: #8FB3D1; --danger: #E8836F; --danger-rgb: 232 131 111; --hint: #E8BF5A; --focus: #5B5CE6;
   --ok: #2FA35A;
@@ -5264,3 +5264,16 @@ html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid va
 
 /* Video screens (Recorder): the Logo and Welcome buttons */
 .rc-cards { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Live leave warning (components/LeaveWarning.tsx). Approved sample: "Live: leave warning (sample)". */
+.leave-scrim { position: fixed; inset: 0; z-index: 200; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
+.leave-warn { width: min(440px, 100%); background: var(--panel); color: var(--text); border: 2px solid var(--danger); border-radius: 12px; padding: 20px; box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.35); }
+.leave-warn-head { display: flex; gap: 12px; align-items: center; }
+.leave-warn-icon { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--danger-rgb) / 0.14); color: var(--danger); font-weight: 800; font-size: 22px; }
+.leave-warn h2 { margin: 0; font-size: 18px; color: var(--danger); }
+.leave-warn p { margin: 12px 0 0; color: var(--text-2); }
+.leave-warn-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
+.leave-warn-btn { font: inherit; font-weight: 600; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--sunken); color: var(--text); cursor: pointer; }
+.leave-warn-btn:hover { border-color: var(--muted); }
+.leave-warn-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.leave-warn-danger { background: var(--danger); color: var(--panel); border-color: var(--danger); }

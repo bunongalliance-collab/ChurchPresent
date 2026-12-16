@@ -22,6 +22,7 @@ import Home from "./pages/Home";
 import Demos from "./pages/Demos";
 import Readings from "./pages/Readings";
 import Toasts from "./components/Toasts";
+import LeaveWarning from "./components/LeaveWarning";
 
 // Pages in one app, chosen by the address hash:
 // "#projector" = projector view, "#builder" = presentation builder, "#scripture" = scripture slides,
@@ -37,7 +38,7 @@ export default function App() {
   const page = hash.split(":")[0];
   // Back from Facebook sign-in: wait a moment while the sign-in is read and the page's own #route is put back
   const body = isAuthReturn(hash) ? null : renderPage(page);
-  return <div className="ct-app">{body}<Toasts /></div>;
+  return <div className="ct-app">{body}<Toasts /><LeaveWarning /></div>;
 }
 
 function renderPage(page: string) {

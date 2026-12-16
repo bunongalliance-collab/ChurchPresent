@@ -10,6 +10,8 @@ import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRe
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, type HoldKind } from "../lib/recorder/holdCards";
+import { setLiveGuard } from "../lib/recorder/liveGuard";
+import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
@@ -78,7 +80,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const svcLabel = (r: ServiceRef) => [serviceDateLabel(r.serviceDate) || r.serviceDate, r.title].filter(Boolean).join(" · ");
   const overlayCode = follow === "code" ? code : getRemoteCode();
   const overlayUrl = `${window.location.origin}${import.meta.env.BASE_URL}#lowerthird:${overlayCode}`;
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(() => readSetup().hidden);
 
   // Recording
   const recRef = useRef<MediaRecorder | null>(null);
@@ -98,7 +100,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [guides, setGuides] = useState(false);
   // On a phone the page has three plain screens in a bottom bar: Record, Lower third, Setup
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches);
-  const [phoneTab, setPhoneTab] = useState<"record" | "lower" | "setup">("record");
+  const [phoneTab, setPhoneTab] = useState<"record" | "lower" | "setup">(() => readSetup().phoneTab);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 860px)");
     const on = () => setPhone(mq.matches);
@@ -106,7 +108,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     return () => mq.removeEventListener("change", on);
   }, []);
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
-  const [lowerStyle, setLowerStyle] = useState<LowerStyle>("classic");
+  const [lowerStyle, setLowerStyle] = useState<LowerStyle>(() => readSetup().lowerStyle);
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
   // The operator's own full-screen cards for the video (Logo or Welcome). Separate from the presenter's screens.
   // The draw loop reads cardRef; the buttons set both.
@@ -125,6 +127,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   }
   useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
+  // While streaming, moving to another page asks first (LeaveWarning), and closing the tab asks too
+  useEffect(() => {
+    if (liveState.kind !== "live" && liveState.kind !== "connecting") return;
+    setLiveGuard(endLive);
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => { setLiveGuard(null); window.removeEventListener("beforeunload", warn); };
+  }, [liveState.kind]);
   const [liveNow, setLiveNow] = useState(Date.now());
   useEffect(() => {
     if (liveState.kind !== "live") return;
@@ -179,8 +189,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
   // A typed caption (the Custom lower third) replaces the presentation's; it does not need slides or a presenter
-  const [custom, setCustom] = useState({ title: "", subtitle: "" });
+  // The typed text is kept when leaving the page; the on-screen switch is not (the operator turns it on again)
+  const [custom, setCustom] = useState(() => readSetup().custom);
   const [customOn, setCustomOn] = useState(false);
+  // Keep the setup in this browser so it is still there after leaving the page
+  useEffect(() => { writeSetup({ custom, lowerStyle, hidden, phoneTab }); }, [custom, lowerStyle, hidden, phoneTab]);
   const customCaption = useMemo<Caption | null>(
     () => (custom.title.trim() ? { title: custom.title.trim(), subtitle: custom.subtitle.trim() } : null),
     [custom],
@@ -655,7 +668,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <ol className="rc-help-steps">
           <li>Open the <b>Live</b> page. Sign in to the church, and choose <b>Church's live service</b> under Lower third. No code is needed.</li>
           <li>The lower third follows the service, including the reference, label, and read flag.</li>
-          <li>Add the sermon title, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
+          <li>Add a file name for the recording, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
         </ol>
         <h3>Another computer, with no sign-in</h3>
         <ol className="rc-help-steps">
@@ -686,9 +699,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   const sermonInput = (
     <>
-      <label htmlFor="rc-title" className={phone ? undefined : "rc-sermon-k"}>{phone ? "Sermon title" : "Sermon"}</label>
+      <label htmlFor="rc-title" className={phone ? undefined : "rc-sermon-k"}>{phone ? "Recording file name" : "File name"}</label>
       <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} className="rc-code"
-        placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} aria-label="Sermon title" />
+        placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} aria-label="Recording file name" />
     </>
   );
 
@@ -880,7 +893,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
                 <video ref={videoRef} muted playsInline className="rc-video" />
                 <div className="rc-pills">
-                  <span className="rc-pill rc-pgm">PGM</span>
                   <span className={`rc-pill ${hidden ? "off" : "on"}`}>{hidden || videoCard ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
                 </div>
                 <button type="button" className="rc-guide-btn" aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>

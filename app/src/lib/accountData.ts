@@ -19,6 +19,8 @@ const KEYS = [
   "lyricsFavorites", "lyricsRecent", "readingFavourites", "readingRecent", "scriptureFavorites", "scriptureRecent",
   // The projector deck and its position, notes, the current church
   "lyricsDeck", "projectorIndex", "liveService", "userNotes", "builtInNotesAdded", "church.current",
+  // The Live page's setup: custom lower third text, lower third style, hidden, phone tab
+  "recorderSetup",
   // The Pastor page's saved lists (prayer requests, Sunday, work, plans), kept per account and church
   "pastorCache",
   // The Recorder's sermon title (names the recording)
