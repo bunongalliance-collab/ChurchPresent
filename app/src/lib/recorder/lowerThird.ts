@@ -116,9 +116,9 @@ export class LowerThird {
     if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, H, !!cap.read && now - this.shownAt < cap.read.ms, !!this.target); return; }
     if (!cap || p <= 0) return;
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
-    // Every style sits at the same inset: 96 px from the left, 54 px above the bottom (1080p units)
-    const margin = 96 * s;
-    const bottom = 54 * s;
+    // Every style sits on the video's left and bottom edges (no inset)
+    const margin = 0;
+    const bottom = 0;
     const serif = style === "serif" || style === "cream" || style === "bare";
     const fam = serif ? SERIF : style === "classic" ? look.font : SANS;
     const titlePx = (serif ? 66 : 62) * s;
@@ -233,8 +233,8 @@ export class LowerThird {
   // live: a caption is still wanted (the bar is changing or staying). Then the badge stays fully shown; only when the
   // whole bar is leaving does the badge fade with the strip.
   private drawChristmas(ctx: CanvasRenderingContext2D, cap: Caption, p: number, now: number, W: number, H: number, s: number, live: boolean) {
-    const left = 96 * s;
-    const bottom = H - 54 * s;
+    const left = 0;
+    const bottom = H;
     const padY = 16 * s;
     const NAME = 36 * s;
     const ROLE = 20 * s;

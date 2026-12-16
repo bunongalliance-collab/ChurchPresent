@@ -188,7 +188,7 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   const s = H / 1080;
   const t = now / 1000;
   const d = noelDate(when);
-  const left = 96 * s, bottom = H - 54 * s;
+  const left = 0, bottom = H;
   const padX = PAD_X * s, padY = PAD_Y * s, gap = GAP * s, R = RADIUS * s;
   const cardW = CARD_W * s;
   const boxW = BOX_W * s;
