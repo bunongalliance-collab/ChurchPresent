@@ -70,6 +70,14 @@ Commit and push only when the user asks, even after the plan is approved.
 - Run `npx tsc -b` from `app/` before reporting that code compiles.
 - Say clearly what was not tested.
 
+## Testing (required before a change is reported as done)
+- From `app/`: `npx tsc -b` and `npx vitest run` must pass with no failures.
+- Run the Playwright e2e specs for every page the change touches, on both the `desktop` and `phone` projects (`npx playwright test`). Add an e2e spec for each new control or behaviour. If a spec fails, fix the cause; do not skip or delete the spec.
+- Phone layout changes (below 860px) are measured, not only looked at: report the top and bottom of the camera, the header buttons, the bottom bar and any open panel with `getBoundingClientRect`. Each control must be on screen (not under the camera, navbar or panel) and tappable.
+- Check every tab, button and panel on phone and desktop: open, close, switch, and the active state. Check light and dark mode. Check that the page has no horizontal scroll and no page errors.
+- Check the Recorder page's lower third at each style after any change to its text or position.
+- If a browser test cannot run here (for example Playwright's bundled browser is missing), say so, and use the Chrome installed on the machine (`/usr/bin/google-chrome` with `--no-sandbox`) instead. Do not report the change as tested until the run is done.
+
 ## Code notes
 - The PDF is built in `app/src/lib/programPdf.ts` with pdf-lib. Fonts live in `app/public/fonts`.
 - The thumbnail engine is ported in `app/src/lib/thumbnail.ts`. It is untyped by design.
