@@ -22,3 +22,11 @@ test("custom lower third text is still there after leaving and coming back", asy
   await expect(page.locator("#rc-custom-sub")).toHaveValue("Mpăn Ta Neh");
   expect(errors).toEqual([]);
 });
+
+test("blank Noel lower third button clears the custom text", async ({ page }) => {
+  await page.goto("/#live");
+  if ((await page.locator("#rc-custom-title").count()) === 0) await page.getByRole("button", { name: "Lower third", exact: true }).first().click();
+  await page.locator("#rc-custom-title").fill("Old text");
+  await page.getByRole("button", { name: "Blank Noel lower third" }).first().click();
+  await expect(page.locator("#rc-custom-title")).toHaveValue("");
+});

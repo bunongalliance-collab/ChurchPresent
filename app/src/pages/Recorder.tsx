@@ -608,6 +608,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
           <button type="button" className={videoCard === "welcome" ? "secondary" : "primary"} aria-pressed={videoCard === "welcome"}
             onClick={() => showCard("welcome")}>{videoCard === "welcome" ? "Take off welcome" : "Welcome screen"}</button>
+          <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
         </div>
         <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
       </section>
@@ -696,6 +697,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       {mismatch && <p className="rc-msg rc-warn" role="status">Presenter is showing <span className="rc-cut" title={svcLabel(mismatch.presenter)}>{svcLabel(mismatch.presenter)}</span>; your open program is <span className="rc-cut" title={svcLabel(mismatch.openProgram)}>{svcLabel(mismatch.openProgram)}</span> (lower third still follows presenter).</p>}
     </>
   );
+
+  // General preset: a blank lower third in the Noel style, ready to type into
+  function blankNoel() {
+    setCustom({ title: "", subtitle: "" });
+    setCustomOn(false);
+    setLowerStyle("noel-evergreen");
+    setHidden(false);
+  }
 
   const sermonInput = (
     <>
@@ -819,6 +828,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                     onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
                   <button type="button" className={videoCard === "welcome" ? "secondary" : "primary"} aria-pressed={videoCard === "welcome"}
                     onClick={() => showCard("welcome")}>{videoCard === "welcome" ? "Take off welcome" : "Welcome screen"}</button>
+                  <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
                 </div>
                 <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
               </section>
