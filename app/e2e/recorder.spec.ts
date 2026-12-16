@@ -29,10 +29,9 @@ test("lower third follows the presentation", async ({ context }) => {
   recorder.on("pageerror", (e) => errors.push(e.message));
   await recorder.goto("/#recorder");
   await expect(recorder.getByRole("heading", { name: "Recorder" })).toBeVisible();
-  // On a phone the status lives under "More options and setup"; open it first. The "On screen now" copy shown
-  // under the preview on phones is aria-hidden, so the test reads the visible status only.
+  // On a phone the status lives under "Advanced and OBS"; open it first. "On screen now" sits under the preview.
   if (test.info().project.name === "phone") await recorder.locator("details.rc-more > summary").click();
-  const now = recorder.locator(".rc-now:not(.rc-now-mobile)");
+  const now = recorder.locator(test.info().project.name === "phone" ? ".rc-now-line" : ".rc-now:not(.rc-now-mobile)");
   await expect(recorder.getByText("Following the presentation.")).toBeVisible();
   await expect(now).toContainText("Welcome");
 

@@ -536,17 +536,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   );
 
   // Phone Setup screen cards
-  const cameraCard = (
-    <div className="rc-card">
-      <h2>Inputs</h2>
-      <label htmlFor="rc-cam">Camera</label>
-      <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>{videoOptions}</select>
-      <label htmlFor="rc-mic">Sound</label>
-      <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
-      {micError && <p className="rc-note rc-error">{micError}</p>}
-      <p className="rc-note">A camcorder connects through an HDMI-to-USB capture card and shows up here as a camera. For its sound, choose the capture card under Sound.</p>
-    </div>
-  );
   const qualityCard = (
     <div className="rc-card">
       <h2>Quality</h2>
@@ -607,65 +596,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <button type="button" className="secondary" disabled={overlayCode.length !== 8} onClick={() => void navigator.clipboard?.writeText(overlayUrl)}>Copy address</button>
       </div>
     </>
-  );
-
-  // Phone Lower third screen (presentation, look, hide)
-  const lowerCard = (
-    <div className="rc-card">
-      <h2>Lower third</h2>
-      <section className="rc-sec">
-        <h3>Video screens</h3>
-        <div className="rc-cards">
-          <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
-            onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
-          <button type="button" className={videoCard === "welcome" && !cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && !cardSolid}
-            onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
-          <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
-            onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
-          <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
-        </div>
-        <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
-      </section>
-      <section className="rc-sec">
-        <h3>Presentation</h3>
-        <fieldset className="rc-mode">
-          <legend>Presentation is on</legend>
-          <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
-          <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
-          <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
-        </fieldset>
-        {follow === "church" && (
-          <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>
-        )}
-        {follow === "code" && (
-          <>
-            <label htmlFor="rc-code">Presenter's pairing code</label>
-            <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
-              value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
-            <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
-          </>
-        )}
-        <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
-        <div className="rc-now" aria-live="polite">
-          <span className="rc-now-k">On screen now</span>
-          {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
-        </div>
-      </section>
-
-      <section className="rc-sec">
-        <h3>Look</h3>
-        <label htmlFor="rc-lowerstyle">Style</label>
-        <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
-          {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select>
-        <p className="rc-note">Applies to the presentation's lower third and to the custom one.</p>
-      </section>
-
-      <section className="rc-sec">
-        <button type="button" className="secondary rc-big" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
-        <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
-      </section>
-    </div>
   );
 
   const helpDialog = helpOpen && (
@@ -732,38 +662,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     <>
       <NavBar />
       <div className={`rc${phone ? "" : " rc-studio"}`}>
-        {phone ? (
-          <>
-            {page === "live" && (
-              <nav className="rc-steps" aria-label="Steps">
-                <span className={`rc-step${liveRow?.active ? " done" : ""}`}><span className="rc-step-n">{liveRow?.active ? "✓" : "1"}</span>Program</span>
-                <span className="rc-step-arrow" aria-hidden="true">→</span>
-                <span className={`rc-step${rec ? " now" : ""}`}><span className="rc-step-n">2</span>Record</span>
-                <span className="rc-step-arrow" aria-hidden="true">→</span>
-                <span className={`rc-step${liveState.kind === "live" ? " now" : ""}`}><span className="rc-step-n">3</span>Go live</span>
-              </nav>
-            )}
-            <header className="rc-top">
-              <div>
-                <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
-                {page === "live" && <p className="rc-service" role="status">{serviceLine}</p>}
-                <div className="rc-chips" aria-label="Status">
-                  <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)}` : "Not recording"}</span>
-                  <span className={`rc-chip${hidden ? "" : " on"}`}>{hidden || videoCard ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
-                  <span className="rc-chip">{follow === "local" ? "Following this computer" : follow === "code" ? "Following another computer" : "Following the church's service"}</span>
-                </div>
-              </div>
-              <div className="rc-actions">
-                {liveState.kind === "live" && (
-                  <span className="rc-live rc-live-badge" role="timer" aria-label="Time live">
-                    <span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}
-                  </span>
-                )}
-                {rec && <span className="rc-live" role="status"><span className="rc-dot" aria-hidden="true" />REC {clock(now - rec.start)} · {size(bytes)}</span>}
-              </div>
-            </header>
-          </>
-        ) : (
+        {phone ? null : (
           <header className="rc-bar">
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
             <div className="rc-bar-l">
@@ -782,54 +681,124 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         {messages}
 
         {phone ? (
-          <div className="rc-grid">
-            <div className="rc-main">
-              <p className="rc-stage-label">What the recording shows</p>
-              <section className="rc-stage" aria-label="Recording preview">
+          <div className="rc-phone">
+            <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
+            <section className="rc-card rc-p-status" aria-label="Recording">
+              <div className="rc-row">
+                <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)} · ${size(bytes)}` : "Not recording"}</span>
+                {liveState.kind === "live" && <span className="rc-live" role="timer" aria-label="Time live"><span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}</span>}
+              </div>
+              <div className="rc-actions rc-phone-record">{liveButtons}</div>
+            </section>
+
+            <section className="rc-stage-wrap" aria-label="Recording preview">
+              <section className="rc-stage" aria-label="Preview">
                 <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
                 <video ref={videoRef} muted playsInline className="rc-video" />
                 {camError && <p className="rc-camerr" role="alert">{camError}</p>}
               </section>
-              <div className="rc-now rc-now-mobile" aria-hidden="true">
-                <span className="rc-now-k">On screen now</span>
-                {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
+              <p className="rc-now-line"><span className="rc-now-k">On screen now:</span>{" "}
+                {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <> · {caption.subtitle}</>}</> : <span className="rc-none">Nothing</span>}</p>
+            </section>
+
+            <section className="rc-card rc-p-lt" aria-label="Lower third">
+              <div className="rc-switch-row">
+                <div>
+                  <div className="rc-switch-title" id="rc-lt-switch-label">Lower third</div>
+                  <div className="rc-note">Show name and title bar on screen</div>
+                </div>
+                <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
+                  onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
               </div>
-              <div className="rc-actions rc-phone-record">{liveButtons}</div>
-            </div>
-            <aside className="rc-side">
-              <section className="rc-card rc-switch-card" aria-label="Lower third">
-                <div className="rc-switch-row">
-                  <div>
-                    <div className="rc-switch-title" id="rc-lt-switch-label">Lower third</div>
-                    <div className="rc-note">Show name and title bar on screen</div>
+              {!hidden && (
+                <>
+                  <div className="rc-lt-options" role="radiogroup" aria-label="Lower third options">
+                    <button type="button" role="radio" aria-checked={!customOn} className="rc-lt-opt" onClick={() => setCustomOn(false)}>Follow the presentation</button>
+                    <button type="button" role="radio" aria-checked={customOn} className="rc-lt-opt" onClick={() => setCustomOn(true)}>Custom text</button>
                   </div>
-                  <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
-                    onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
+                  {customOn && (
+                    <div className="rc-stack">
+                      <label htmlFor="rc-custom-title">Title</label>
+                      <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="For example Pastor Nguyen"
+                        value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+                      <label htmlFor="rc-custom-sub">Subtitle (optional)</label>
+                      <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle"
+                        value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+                      <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            <section className="rc-card" aria-label="Video screens">
+              <div className="rc-label">Video screens</div>
+              <div className="rc-chips-row">
+                <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
+                  onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
+                <button type="button" className={videoCard === "welcome" && !cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && !cardSolid}
+                  onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
+                <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
+                  onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
+                <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
+              </div>
+              <p className="rc-note">For the recording and the live stream only.</p>
+            </section>
+
+            <section className="rc-card" aria-label="Camera and sound">
+              <div className="rc-label">Camera and sound</div>
+              <label htmlFor="rc-cam">Camera</label>
+              <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>{videoOptions}</select>
+              <label htmlFor="rc-mic">Sound</label>
+              <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
+              {micError && <p className="rc-note rc-error">{micError}</p>}
+            </section>
+
+            <section className="rc-card rc-file-card" aria-label="Saved file">
+              <div className="rc-switch-row">
+                <div>
+                  <div className="rc-switch-title">Saved file</div>
+                  <div className="rc-file-name">{titledFileName(fileBase, title)}</div>
                 </div>
-              </section>
-              {customBar}
-              <section className="rc-card rc-file-card" aria-label="Saved file">
-                <div className="rc-switch-row">
-                  <div>
-                    <div className="rc-switch-title">Saved file</div>
-                    <div className="rc-file-name">{titledFileName(fileBase, title)}</div>
-                  </div>
-                  <button type="button" className="secondary" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>{renaming ? "Done" : "Rename"}</button>
-                </div>
-                {renaming && sermonInput}
-              </section>
-              <details className="rc-more">
-                <summary>More options and setup</summary>
-                <div className="rc-more-body">
-                  {lowerCard}
-                  {cameraCard}
-                  {qualityCard}
-                  {streamCards}
-                </div>
-              </details>
-              <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
-              <p className="rc-note">Names the recording on this computer. It is not sent to Facebook.</p>
-            </aside>
+                <button type="button" className="secondary" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>{renaming ? "Done" : "Rename"}</button>
+              </div>
+              {renaming && sermonInput}
+            </section>
+
+            <details className="rc-more">
+              <summary>Advanced and OBS</summary>
+              <div className="rc-more-body">
+                <section className="rc-card">
+                  <h2>Look</h2>
+                  <label htmlFor="rc-lowerstyle">Lower third look</label>
+                  <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
+                    {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </section>
+                <section className="rc-card">
+                  <h2>Presentation</h2>
+                  <fieldset className="rc-mode">
+                    <legend>Presentation is on</legend>
+                    <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
+                    <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
+                    <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
+                  </fieldset>
+                  {follow === "church" && <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>}
+                  {follow === "code" && (
+                    <>
+                      <label htmlFor="rc-code">Presenter's pairing code</label>
+                      <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
+                        value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
+                      <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
+                    </>
+                  )}
+                  <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
+                </section>
+                {qualityCard}
+                {streamCards}
+              </div>
+            </details>
+            <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
           </div>
         ) : (
           <div className="rc-studio-grid">
