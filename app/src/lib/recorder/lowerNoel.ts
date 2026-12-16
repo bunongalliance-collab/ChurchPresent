@@ -189,7 +189,8 @@ function drawBrandBox(ctx: CanvasRenderingContext2D, x: number, y0: number, w: n
 // Draws one Noel lower third. p is the reveal (0 hidden, 1 shown). live: a caption is still wanted (the bar is changing,
 // not leaving). Then the panel and the brand box stay fully shown and only the text reveals from its left edge, as the
 // Christmas strip does.
-export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: Caption, p: number, now: number, H: number, reading: boolean, live: boolean, when: Date = new Date()) {
+// fade: 0 while a verse is read, rising to 1 when the reference line is back (the verse and the reference share one place)
+export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: Caption, p: number, now: number, H: number, fade: number, live: boolean, when: Date = new Date()) {
   requestFonts();
   const spec = SPECS[style];
   const s = H / 1080;
@@ -220,11 +221,12 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   let em = "";
   let twoLine = false; // the date and the subtitle take one line each
   let dateW = 0, sepW = 0;
-  if (reading && cap.read) {
+  if (cap.read) {
     ctx.font = `400 ${SUB * s}px ${SANS}`;
     readLines = twoLines(ctx, wrapLines(ctx, cap.read.text, textMax), textMax);
     textW = Math.max(textW, ...readLines.map((l) => ctx.measureText(l).width));
-  } else {
+  }
+  {
     ctx.font = `400 ${SUB * s}px ${SANS}`;
     dateW = ctx.measureText(d.long).width;
     sepW = ctx.measureText(" · ").width;
@@ -289,11 +291,15 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   ctx.font = `700 ${TITLE * s}px ${SERIF}`; ctx.fillStyle = TITLE_COLOR;
   ctx.fillText(title, tx, titleBase);
   const subTop = titleBase + SUB_GAP * s;
-  if (reading && readLines.length) {
+  const base = ctx.globalAlpha;
+  if (cap.read && readLines.length && fade < 1) {
+    ctx.globalAlpha = base * (1 - fade);
     ctx.font = `400 ${SUB * s}px ${SANS}`; ctx.fillStyle = READ_COLOR;
     // The first row sits on the same baseline as the date row; a second line ends on the box's bottom edge
     readLines.forEach((line, k) => ctx.fillText(line, tx, subTop + EM * s * 0.8 + k * SUB * s * 1.35));
-  } else {
+  }
+  if (fade > 0) {
+    ctx.globalAlpha = base * fade;
     ctx.font = `400 ${SUB * s}px ${SANS}`; ctx.fillStyle = SUB_COLOR;
     ctx.fillText(d.long, tx, subTop + EM * s * 0.8);
     if (em) {
@@ -307,6 +313,7 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
       }
     }
   }
+  ctx.globalAlpha = base;
   ctx.restore();
 
   // Right-hand mark

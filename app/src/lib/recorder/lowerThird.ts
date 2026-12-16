@@ -72,6 +72,7 @@ const OUT_MS = 700;
 // The Christmas style is slower and softer
 const SLOW_IN_MS = 1100;
 const SLOW_OUT_MS = 800;
+const SUB_FADE_MS = 500; // a verse fades out and the reference line fades in over this time
 
 // Keeps what is on screen and animates between captions: the old bar slides out, then the new one slides in.
 export class LowerThird {
@@ -80,16 +81,24 @@ export class LowerThird {
   private phase: "idle" | "in" | "out" = "idle";
   private t0 = 0;
   private shownAt = 0; // when the current caption came on screen
+  private layoutLines = 0; // the tallest verse under the current title, so the bar and title keep their place
   private slow = false; // the Christmas style moves more slowly, so its changes are soft
 
   set(next: Caption | null, now: number) {
     if (sameCaption(next, this.target)) return;
     this.target = next;
+    // The same title with a different verse: the title stays where it is; only the verse changes
+    if (next && this.shown && this.phase !== "out" && next.title === this.shown.title) {
+      this.shown = next;
+      this.shownAt = now;
+      return;
+    }
     if (this.shown && this.phase !== "out") { this.phase = "out"; this.t0 = now; }
     else if (!this.shown) this.startIn(now);
   }
 
   private startIn(now: number) {
+    if (this.target?.title !== this.shown?.title) this.layoutLines = 0;
     this.shown = this.target;
     this.phase = this.shown ? "in" : "idle";
     this.t0 = now;
@@ -116,7 +125,7 @@ export class LowerThird {
     const cap = this.shown;
     // The Christmas badge stays still while one caption changes to the next; only the strip moves
     if (style === "christmas") { if (cap) this.drawChristmas(ctx, cap, p, now, W, H, H / 1080, !!this.target); return; }
-    if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, H, !!cap.read && now - this.shownAt < cap.read.ms, !!this.target); return; }
+    if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, H, cap.read ? soft((now - (this.shownAt + cap.read.ms)) / SUB_FADE_MS) : 1, !!this.target); return; }
     if (!cap || p <= 0) return;
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
     // Every style sits on the video's left and bottom edges (no inset)
@@ -138,17 +147,22 @@ export class LowerThird {
     if (spaced) ctx.letterSpacing = `${3 * s}px`;
     ctx.font = `400 ${subPx}px ${fam}`;
     // While a verse is read it replaces the subtitle, wrapped over several lines; otherwise the subtitle is shortened as before
-    const reading = !!cap.read && now - this.shownAt < cap.read.ms;
-    const subLines = reading
-      ? wrapLines(ctx, style === "caps" ? cap.read!.text.toUpperCase() : cap.read!.text, maxText)
-      : cap.subtitle ? [fit(ctx, style === "caps" ? cap.subtitle.toUpperCase() : cap.subtitle, maxText)] : [];
-    const sub = subLines.length ? subLines.join(" ") : "";
+    // The line under the title: a verse while it is read, then the reference line. Both sit in the same place.
+    const hasSlot = !!cap.read || !!cap.subtitle;
+    const verseLines = cap.read ? wrapLines(ctx, style === "caps" ? cap.read.text.toUpperCase() : cap.read.text, maxText) : [];
+    // Keep the tallest verse seen under this title: the bar keeps its height, so the title does not move
+    this.layoutLines = Math.max(this.layoutLines, verseLines.length);
+    const refLine = cap.subtitle ? fit(ctx, style === "caps" ? cap.subtitle.toUpperCase() : cap.subtitle, maxText) : "";
+    // 0 while the verse shows, rising to 1 after its reading time: the verse fades out and the reference fades in
+    const fade = cap.read ? soft((now - (this.shownAt + cap.read.ms)) / SUB_FADE_MS) : 1;
+    const sub = hasSlot;
     const lh = subPx * 1.3;
     if (spaced) ctx.letterSpacing = "0px";
     const boxW = W; // full width of the video
     const boxH0 = 164 * s; // the Noel bars' height (its card with two subtitle lines)
     // A wrapped verse makes the bar taller: it grows upward, and its bottom edge stays where it is
-    const boxH = boxH0 + Math.max(0, subLines.length - 1) * lh;
+    const reserved = hasSlot ? Math.max(1, this.layoutLines) : 0;
+    const boxH = boxH0 + Math.max(0, reserved - 1) * lh;
     const x = margin - (1 - p) * (boxW * 0.35);
     const y = H - bottom - boxH;
     ctx.globalAlpha = p;
@@ -215,13 +229,22 @@ export class LowerThird {
     ctx.fillStyle = titleColor;
     ctx.font = `700 ${titlePx}px ${fam}`;
     ctx.fillText(title, tx, titleY);
-    if (subLines.length) {
+    if (hasSlot) {
       ctx.fillStyle = subColor;
       ctx.font = `400 ${subPx}px ${fam}`;
       if (spaced && "letterSpacing" in ctx) ctx.letterSpacing = `${3 * s}px`;
-      // The last line keeps the single-line position from the bottom; earlier lines stack above it
+      // The last line keeps the single-line position from the bottom; earlier verse lines stack above it
       const lastBase = y + boxH - (boxH0 - (subY - y));
-      subLines.forEach((line, k) => ctx.fillText(line, tx, lastBase - (subLines.length - 1 - k) * lh));
+      const baseAlpha = ctx.globalAlpha;
+      if (verseLines.length && fade < 1) {
+        ctx.globalAlpha = baseAlpha * (1 - fade);
+        verseLines.forEach((line, k) => ctx.fillText(line, tx, lastBase - (verseLines.length - 1 - k) * lh));
+      }
+      if (refLine && fade > 0) {
+        ctx.globalAlpha = baseAlpha * fade;
+        ctx.fillText(refLine, tx, lastBase);
+      }
+      ctx.globalAlpha = baseAlpha;
     }
     ctx.restore();
   }
@@ -241,7 +264,6 @@ export class LowerThird {
     const stripPadL = 28 * s;
     const stripPadR = 36 * s;
     const overlap = 10 * s;
-    const reading = !!cap.read && now - this.shownAt < cap.read.ms;
     const setSpacing = (px: number) => { if ("letterSpacing" in ctx) ctx.letterSpacing = `${px}px`; };
 
     // Badge: three lines, centred
@@ -260,26 +282,26 @@ export class LowerThird {
     }
     const badgeW = Math.max(210 * s, badgeTextW + 2 * 26 * s);
 
-    // Strip: the title, then the subtitle (or the verse being read)
+    // Strip: the title, then the subtitle (or the verse being read). The verse and the subtitle share one line.
     const textMax = W - 2 * left - badgeW + overlap - stripPadL - stripPadR;
     ctx.font = `700 ${NAME}px ${SANS}`;
     const name = fit(ctx, cap.title, textMax);
-    // The subtitle (or the verse being read) is measured with the spacing it is drawn with
-    const roleSize = reading ? READ : ROLE;
-    const roleFont = `${reading ? 400 : 700} ${roleSize}px ${SANS}`;
-    const roleLh = reading ? READ * 1.3 : ROLE * 1.25;
+    // 0 while the verse shows, rising to 1 after its reading time: the verse fades out and the subtitle fades in
+    const fade = cap.read ? soft((now - (this.shownAt + cap.read.ms)) / SUB_FADE_MS) : 1;
     const GAP = 12 * s; // from the title's baseline to the top of the subtitle's capitals
-    let roleLines: string[] = [];
-    if (reading || cap.subtitle) {
-      ctx.font = roleFont;
-      if (!reading) setSpacing(0.05 * ROLE);
-      roleLines = reading ? wrapLines(ctx, cap.read!.text, textMax) : [fit(ctx, cap.subtitle.toUpperCase(), textMax)];
-      setSpacing(0);
-    }
-    // The strip is tall enough for the title, the gap, every subtitle line and a little room below the last line
+    ctx.font = `400 ${READ}px ${SANS}`;
+    const verseLines = cap.read ? wrapLines(ctx, cap.read.text, textMax) : [];
+    // Keep the tallest verse seen under this title, so the strip keeps its height and the title does not move
+    this.layoutLines = Math.max(this.layoutLines, verseLines.length);
+    ctx.font = `700 ${ROLE}px ${SANS}`; setSpacing(0.05 * ROLE);
+    const refLines = cap.subtitle ? [fit(ctx, cap.subtitle.toUpperCase(), textMax)] : [];
+    setSpacing(0);
+    const hasSlot = !!cap.read || !!cap.subtitle;
+    const slotLines = hasSlot ? Math.max(1, this.layoutLines) : 0;
+    const roleLh = READ * 1.3;
     const nameBaseRel = padY + NAME * 0.95;
-    const bottomRel = roleLines.length
-      ? nameBaseRel + GAP + roleSize * 0.72 + (roleLines.length - 1) * roleLh + roleSize * 0.3
+    const bottomRel = slotLines
+      ? nameBaseRel + GAP + READ * 0.72 + (slotLines - 1) * roleLh + READ * 0.3
       : nameBaseRel + NAME * 0.25;
     const stripH = bottomRel + padY;
     const stripX = left + badgeW - overlap;
@@ -304,12 +326,21 @@ export class LowerThird {
     const tx = stripX + stripPadL;
     const nameBase = top + nameBaseRel;
     ctx.fillStyle = "#ffffff"; ctx.font = `700 ${NAME}px ${SANS}`; ctx.fillText(name, tx, nameBase);
-    ctx.fillStyle = reading ? "#f3ead2" : "#e6c373";
-    ctx.font = roleFont;
-    if (!reading) setSpacing(0.05 * ROLE);
-    roleLines.forEach((line, k) => {
-      ctx.fillText(line, tx, nameBase + GAP + roleSize * 0.72 + k * roleLh);
-    });
+    // The verse fades out and the subtitle fades in, on the same baseline
+    const base = ctx.globalAlpha;
+    const lineY = nameBase + GAP + READ * 0.72;
+    if (verseLines.length && fade < 1) {
+      ctx.globalAlpha = base * (1 - fade);
+      ctx.fillStyle = "#f3ead2"; ctx.font = `400 ${READ}px ${SANS}`;
+      verseLines.forEach((line, k) => ctx.fillText(line, tx, lineY + k * roleLh));
+    }
+    if (refLines.length && fade > 0) {
+      ctx.globalAlpha = base * fade;
+      ctx.fillStyle = "#e6c373"; ctx.font = `700 ${ROLE}px ${SANS}`; setSpacing(0.05 * ROLE);
+      ctx.fillText(refLines[0], tx, lineY);
+      setSpacing(0);
+    }
+    ctx.globalAlpha = base;
     setSpacing(0);
     ctx.restore();
 
