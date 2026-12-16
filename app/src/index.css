@@ -5428,3 +5428,8 @@ html body .ct-app .rc .rc-phone .rc-p-status { padding: 8px 12px; }
 html body .ct-app .rc .rc-phone .rc-p-status .rc-row { min-height: 0; }
 html body .ct-app .rc .rc-p-video > summary { min-height: 40px; }
 html body .ct-app .rc .rc-phone-record .rc-rec { margin-top: 0; }
+/* Phone: the order items sit in three columns, smaller type, scrolling down */
+html body .ct-app .rc .rc-pick-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: none; overflow: visible; }
+html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 48px; padding: 6px 7px; font-size: 12px; line-height: 1.25; }
+html body .ct-app .rc .rc-pick-list .rc-lt-opt strong { font-size: 12px; }
+html body .ct-app .rc .rc-pick-list .rc-lt-opt span { font-size: 11px; }
