@@ -714,6 +714,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </div>
 
               <div className="rc-tiles" role="radiogroup" aria-label="What the lower third shows">
+                <button type="button" role="radio" aria-checked={customOn} className="rc-tile"
+                  onClick={() => { setLtPick(null); setCustomOn(true); }}>
+                  <span className="rc-tile-ico rc-ico-pen" aria-hidden="true"><span className="rc-tile-pen" /></span>
+                  <span className="rc-tile-name">Type my own</span>
+                </button>
                 <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-tile"
                   onClick={() => { setCustomOn(false); setLtPick(null); }}>
                   <span className="rc-tile-ico rc-ico-live" aria-hidden="true"><span className="rc-tile-dot" /><span className="rc-tile-lines"><i /><i /></span></span>
@@ -723,11 +728,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                   onClick={() => { setCustomOn(false); setLtPick((p) => p ?? (outline?.length ? 0 : null)); }}>
                   <span className="rc-tile-ico rc-ico-list" aria-hidden="true"><span className="rc-tile-lines"><i /><i /><i /></span></span>
                   <span className="rc-tile-name">Pick from the order</span>
-                </button>
-                <button type="button" role="radio" aria-checked={customOn} className="rc-tile"
-                  onClick={() => { setLtPick(null); setCustomOn(true); }}>
-                  <span className="rc-tile-ico rc-ico-pen" aria-hidden="true"><span className="rc-tile-pen" /></span>
-                  <span className="rc-tile-name">Type my own</span>
                 </button>
               </div>
 
@@ -754,7 +754,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 </div>
               )}
 
-              <div className="rc-label rc-look-label">Look</div>
+              <div className="rc-label rc-look-label">Look: <strong key={lowerStyle} className="rc-flash">{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></div>
               <div className="rc-looks rc-looks-row" role="group" aria-label="Look">
                 {LOWER_STYLES.map((o) => (
                   <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>

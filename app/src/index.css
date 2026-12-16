@@ -5446,3 +5446,8 @@ html body .ct-app .rc .rc-tile-name { font-size: 12px; line-height: 1.2; font-we
 html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name::after { content: none; }
 html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name { color: var(--ok); }
 html body .ct-app .rc .rc-tile-ico { width: 52px; height: 40px; }
+/* Phone: the chosen Look is named above the row and ticked, and it flashes when tapped */
+html body .ct-app .rc .rc-look-label strong { color: var(--ok); text-transform: none; letter-spacing: 0; font-size: 0.95em; }
+html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"] { position: relative; }
+html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"]::after { content: "\2713"; position: absolute; top: 4px; right: 6px; color: var(--ok); font-weight: 800; }
+html body .ct-app .rc .rc-looks-row .rc-look:active { transform: scale(.97); }
