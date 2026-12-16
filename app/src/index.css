@@ -2730,13 +2730,22 @@ button.primary.rc-stop { background: var(--danger); border-color: var(--danger);
 /* A long service title is cut to one line; the full title shows on hover */
 .rc-msg .rc-cut { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .rc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-.rc-stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
+.rc-stage { position: relative; background: #000; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
 .rc-canvas { display: block; width: 100%; height: 100%; }
 .rc-video { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; left: 0; top: 0; }
 .rc-camerr { position: absolute; inset: auto 16px 16px; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--panel); color: var(--danger); }
 .rc-side { display: flex; flex-direction: column; gap: 14px; }
-.rc-card { background: var(--panel); border-radius: 10px; padding: 14px; }
-.rc-card h2 { font-size: 1rem; font-weight: 600; margin: 0 0 6px; }
+.rc-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.rc-card h2 { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
+/* Three steps at the top of the Live page (Program, Record, Go live), as in the studio layout */
+.rc-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.rc-step { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; color: var(--muted); font-size: 0.88rem; font-weight: 600; }
+.rc-step.now { background: var(--sunken); color: var(--text); border-color: var(--line); }
+.rc-step-n { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; background: var(--sunken-hover); color: var(--text-2); }
+.rc-step.done .rc-step-n { background: var(--ok); color: #fff; }
+.rc-step.now .rc-step-n { background: var(--accent); color: var(--on-accent); }
+.rc-step-arrow { color: var(--line-strong); font-size: 0.8rem; }
+@media (max-width: 720px) { .rc-step-arrow { display: none; } }
 .rc-card select { margin-bottom: 4px; }
 .rc-card button { width: 100%; margin-top: 10px; }
 .rc-note { color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
@@ -2803,6 +2812,39 @@ html body .ct-app .rc-rec { background: #b3261e !important; border-color: #b3261
   .rc-tab { min-height: 44px; padding: 8px 14px; }
 }
 .rc-tab { width: auto; margin: 0; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 0.9rem; }
+
+/* ===== Studio look (Live page): same hierarchy, colours from the app's tokens ===== */
+html body .ct-app .rc .rc-step.now .rc-step-n, html body .ct-app .rc .rc-step.done .rc-step-n { background: var(--ok); color: #fff; }
+html body .ct-app .rc .rc-actions .secondary { min-height: 44px; border-radius: 10px; }
+html body .ct-app .rc .rc-rec { background: var(--ok); border-color: var(--ok); color: #fff; min-height: 44px; padding: 10px 18px; border-radius: 10px; font-weight: 700; }
+html body .ct-app .rc .rc-stop { background: var(--danger); border-color: var(--danger); color: #fff; min-height: 44px; border-radius: 10px; font-weight: 700; }
+html body .ct-app .rc .rc-stage { border-radius: 12px; border: 1px solid var(--line); }
+html body .ct-app .rc .rc-side { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; gap: 0; }
+html body .ct-app .rc .rc-card { background: transparent; border: 0; border-radius: 0; padding: 0; }
+html body .ct-app .rc .rc-card + .rc-card { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+html body .ct-app .rc .rc-now { background: var(--sunken); border-left: 4px solid var(--ok); border-radius: 10px; }
+html body .ct-app .rc .rc-big { min-height: 46px; border-radius: 10px; border: 1px solid var(--ok); background: transparent; color: var(--ok); font-weight: 700; }
+html body .ct-app .rc .rc-custombar { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+html body .ct-app .rc .rc-msg.rc-warn { background: var(--sunken); color: var(--hint); }
+
+/* Program strip under the page (the studio's filmstrip): one tile per Program item, the one on screen marked */
+.rc-film { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.rc-film-top { font-size: 0.8rem; color: var(--muted); }
+.rc-film-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.rc-film-tile { flex: 0 0 185px; min-height: 64px; background: var(--sunken); border: 2px solid var(--line); border-radius: 9px; padding: 8px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.rc-film-tile.on { border-color: var(--ok); }
+.rc-film-k { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.rc-film-tile.on .rc-film-k { color: var(--ok); }
+.rc-film-t { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 720px) { .rc-film-tile { flex-basis: 156px; } }
+
+/* Phone: the three bottom buttons look like the studio's buttons; the open one takes the green edge */
+@media (max-width: 860px) {
+  html body .ct-app .rc .rc-tabs { background: var(--panel); border-top: 1px solid var(--line); }
+  html body .ct-app .rc .rc-tabs .rc-tab { border-radius: 10px; border: 1px solid var(--line-strong); background: var(--sunken); color: var(--text); font-weight: 700; min-height: 48px; }
+  html body .ct-app .rc .rc-tabs .rc-tab.on { border-color: var(--ok) !important; background: transparent !important; color: var(--ok) !important; }
+  html body .ct-app .rc .rc-side { border-radius: 14px 14px 0 0; }
+}
 html body .ct-app .rc-tab { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 html body .ct-app .rc-tab.on { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--on-accent) !important; }
 @media (max-width: 860px) {

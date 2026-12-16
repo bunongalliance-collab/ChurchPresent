@@ -385,6 +385,15 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     <>
       <NavBar />
       <div className="rc">
+        {page === "live" && (
+          <nav className="rc-steps" aria-label="Steps">
+            <span className={`rc-step${liveRow?.active ? " done" : ""}`}><span className="rc-step-n">{liveRow?.active ? "✓" : "1"}</span>Program</span>
+            <span className="rc-step-arrow" aria-hidden="true">→</span>
+            <span className={`rc-step${rec ? " now" : ""}`}><span className="rc-step-n">2</span>Record</span>
+            <span className="rc-step-arrow" aria-hidden="true">→</span>
+            <span className={`rc-step${liveState.kind === "live" ? " now" : ""}`}><span className="rc-step-n">3</span>Go live</span>
+          </nav>
+        )}
         <header className="rc-top">
           <div>
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
@@ -586,7 +595,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </section>
 
               <section className="rc-sec">
-                <button type="button" className="secondary" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
+                <button type="button" className="secondary rc-big" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
                 <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
               </section>
             </div>
@@ -649,6 +658,22 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             )}
           </aside>
         </div>
+        {page === "live" && !!outline?.length && (
+          <section className="rc-film" aria-label="Program">
+            <div className="rc-film-top"><span><strong>Program</strong> · the lower third changes with each slide</span></div>
+            <div className="rc-film-row">
+              {outline.map((item, i) => {
+                const on = screen.index >= item.first && screen.index < item.first + item.count;
+                return (
+                  <div key={`${i}-${item.first}`} className={`rc-film-tile${on ? " on" : ""}`} aria-current={on ? "true" : undefined}>
+                    <span className="rc-film-k">{on ? "On screen" : `${i + 1}`}</span>
+                    <span className="rc-film-t" title={item.title}>{item.title}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
         {phone && (
           // The three buttons stay at the bottom. Tapping one slides its screen up; tapping the open one again closes it.
           <nav className="rc-tabs" aria-label="Recorder sections">
