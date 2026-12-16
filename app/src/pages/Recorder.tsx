@@ -691,7 +691,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)} · ${size(bytes)}` : "Not recording"}</span>
                 {liveState.kind === "live" && <span className="rc-live" role="timer" aria-label="Time live"><span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}</span>}
               </div>
-              <div className="rc-actions rc-phone-record">{liveButtons}</div>
             </section>
 
             <section className="rc-stage-wrap" aria-label="Recording preview">
@@ -701,10 +700,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 {camError && <p className="rc-camerr" role="alert">{camError}</p>}
               </section>
               <p className="rc-now-line"><span className="rc-now-k">On screen now:</span>{" "}
-                {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <> · {caption.subtitle}</>}</> : <span className="rc-none">Nothing</span>}</p>
+                {caption ? <strong key={`${caption.title}|${caption.subtitle ?? ""}`} className="rc-flash">{caption.title}{caption.subtitle && <> · {caption.subtitle}</>}</strong> : <span className="rc-none">Nothing</span>}</p>
             </section>
 
-            <section className="rc-card rc-p-lt" aria-label="Lower third">
+            <section className={`rc-card rc-p-lt${hidden ? " off" : ""}`} aria-label="Lower third">
               <div className="rc-switch-row">
                 <div>
                   <div className="rc-switch-title" id="rc-lt-switch-label">Lower third</div>
@@ -713,19 +712,61 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
                   onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
               </div>
-              <div className="rc-look-wrap">
-                <div className="rc-label">Look</div>
-                <div className="rc-looks rc-phone-looks" role="group" aria-label="Look">
-                  {LOWER_STYLES.map((o) => (
-                    <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>
+
+              <div className="rc-tiles" role="radiogroup" aria-label="What the lower third shows">
+                <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-tile"
+                  onClick={() => { setCustomOn(false); setLtPick(null); }}>
+                  <span className="rc-tile-ico rc-ico-live" aria-hidden="true"><span className="rc-tile-dot" /><span className="rc-tile-lines"><i /><i /></span></span>
+                  <span className="rc-tile-name">Follows the service</span>
+                </button>
+                <button type="button" role="radio" aria-checked={!customOn && ltPick !== null} className="rc-tile"
+                  onClick={() => { setCustomOn(false); setLtPick((p) => p ?? (outline?.length ? 0 : null)); }}>
+                  <span className="rc-tile-ico rc-ico-list" aria-hidden="true"><span className="rc-tile-lines"><i /><i /><i /></span></span>
+                  <span className="rc-tile-name">Pick from the order</span>
+                </button>
+                <button type="button" role="radio" aria-checked={customOn} className="rc-tile"
+                  onClick={() => { setLtPick(null); setCustomOn(true); }}>
+                  <span className="rc-tile-ico rc-ico-pen" aria-hidden="true"><span className="rc-tile-pen" /></span>
+                  <span className="rc-tile-name">Type my own</span>
+                </button>
+              </div>
+
+              {!customOn && ltPick !== null && (outline ?? []).length > 0 && (
+                <div className="rc-pick-list" role="radiogroup" aria-label="Items in the order">
+                  {(outline ?? []).map((o, i) => (
+                    <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={ltPick === i} className="rc-lt-opt"
+                      onClick={() => { setCustomOn(false); setLtPick(i); }}>
+                      <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
+                    </button>
                   ))}
                 </div>
+              )}
+
+              {customOn && (
+                <div className="rc-stack">
+                  <label htmlFor="rc-custom-title">Title</label>
+                  <input id="rc-custom-title" type="text" className={`rc-name${custom.title ? " typed" : " empty"}`} maxLength={80} placeholder="For example Pastor Nguyen"
+                    value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+                  <label htmlFor="rc-custom-sub">Subtitle (optional)</label>
+                  <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle"
+                    value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+                  <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
+                </div>
+              )}
+
+              <div className="rc-label rc-look-label">Look</div>
+              <div className="rc-looks rc-looks-row" role="group" aria-label="Look">
+                {LOWER_STYLES.map((o) => (
+                  <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>
+                ))}
               </div>
             </section>
 
-            <section className="rc-card" aria-label="Video screens">
-              <div className="rc-label">Video screens</div>
-              <p className="rc-showing"><span className="rc-now-k">Showing now:</span>{" "}
+            <div className="rc-actions rc-phone-record">{liveButtons}</div>
+
+            <details className="rc-card rc-p-video" aria-label="Video screens">
+              <summary>Video screens</summary>
+              <p className="rc-showing rc-showing-line"><span className="rc-now-k">Showing now:</span>{" "}
                 {videoCard === "logo" ? <strong>Logo screen</strong> : videoCard === "welcome" ? <strong>{cardSolid ? "Welcome, solid" : "Welcome screen"}</strong> : <span className="rc-none">Nothing</span>}</p>
               <div className="rc-chips-row">
                 <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
@@ -737,38 +778,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
               </div>
               <p className="rc-note">For the recording and the live stream only.</p>
-            </section>
-
-            {!hidden && (
-              <section className="rc-card rc-p-opts" aria-label="Lower third options">
-                <div className="rc-label">What the lower third shows</div>
-                <p className="rc-showing"><span className="rc-now-k">On screen now:</span>{" "}
-                  {caption ? <strong>{caption.title}{caption.subtitle && <> · {caption.subtitle}</>}</strong> : <span className="rc-none">Nothing</span>}</p>
-                  <div className="rc-lt-options" role="radiogroup" aria-label="Lower third options">
-                  <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-lt-opt"
-                    onClick={() => { setCustomOn(false); setLtPick(null); }}>Follow the presentation</button>
-                  {(outline ?? []).map((o, i) => (
-                    <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={!customOn && ltPick === i} className="rc-lt-opt"
-                      onClick={() => { setCustomOn(false); setLtPick(i); }}>
-                      <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
-                    </button>
-                  ))}
-                  <button type="button" role="radio" aria-checked={customOn} className="rc-lt-opt"
-                    onClick={() => { setLtPick(null); setCustomOn(true); }}>Custom text</button>
-                </div>
-                {customOn && (
-                  <div className="rc-stack">
-                    <label htmlFor="rc-custom-title">Title</label>
-                    <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="For example Pastor Nguyen"
-                      value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-                    <label htmlFor="rc-custom-sub">Subtitle (optional)</label>
-                    <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle"
-                      value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
-                    <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
-                  </div>
-                )}
-              </section>
-            )}
+            </details>
 
             <section className="rc-card" aria-label="Camera and sound">
               <div className="rc-label">Camera and sound</div>

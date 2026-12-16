@@ -5377,3 +5377,54 @@ html body .ct-app .rc .rc-showing { margin: 0 0 8px; font-size: 14px; }
 html body .ct-app .rc .rc-phone-record { margin-top: 8px; }
 html body .ct-app .rc .rc-p-lt .rc-look-wrap { margin-top: 8px; }
 html body .ct-app .rc .rc-p-opts { padding-top: 12px; }
+/* Phone Live, built to match the approved sample (picture-led lower third) */
+html body .ct-app .rc .rc-p-lt { display: grid; gap: 10px; }
+html body .ct-app .rc .rc-tiles { display: grid; gap: 8px; min-width: 0; }
+html body .ct-app .rc .rc-tile { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 10px; text-align: left; border: 2px solid var(--line-strong); border-radius: 12px; background: var(--sunken); color: var(--text); font-weight: 700; transition: border-color .2s, background .2s, opacity .2s; }
+html body .ct-app .rc .rc-tile[aria-checked="true"] { border-color: var(--ok); background: transparent; }
+/* On air: the chosen tile has a pulsing red dot and a tick */
+html body .ct-app .rc .rc-tile[aria-checked="true"]::after { content: ""; position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border-radius: 50%; background: #b3261e; border: 2px solid var(--panel); animation: rc-onair 1.4s ease-in-out infinite; }
+html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name::after { content: " \2713"; color: var(--ok); }
+@keyframes rc-onair { 0%, 100% { box-shadow: 0 0 0 0 rgba(179, 38, 30, .55); } 50% { box-shadow: 0 0 0 7px rgba(179, 38, 30, 0); } }
+html body .ct-app .rc .rc-tile-name { min-width: 0; overflow-wrap: anywhere; }
+html body .ct-app .rc .rc-tile-ico { position: relative; display: grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line-strong); overflow: hidden; }
+html body .ct-app .rc .rc-tile-lines { display: grid; gap: 4px; width: 40px; }
+html body .ct-app .rc .rc-tile-lines i { display: block; height: 5px; border-radius: 3px; background: var(--muted); }
+html body .ct-app .rc .rc-tile-lines i:first-child { background: var(--text); }
+html body .ct-app .rc .rc-tile-dot { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #b3261e; }
+html body .ct-app .rc .rc-ico-live .rc-tile-lines { width: 36px; }
+html body .ct-app .rc .rc-tile-pen { display: block; width: 34px; height: 6px; border-bottom: 2px solid var(--text); }
+/* Pick from the order: three rows at a time, then scroll */
+html body .ct-app .rc .rc-pick-list { display: grid; gap: 6px; max-height: 150px; overflow-y: auto; padding-right: 2px; min-width: 0; }
+html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 44px; }
+/* Empty custom title: dashed amber until typed */
+html body .ct-app .rc .rc-stack input.rc-name.empty { border: 2px dashed #d97706; background: #fffbeb; }
+html body .ct-app .rc .rc-stack input.rc-name.typed { border: 1px solid var(--line-strong); }
+/* Look: one row of three, scrolls sideways */
+html body .ct-app .rc .rc-look-label { margin-top: 2px; }
+html body .ct-app .rc .rc-looks-row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px; min-width: 0; }
+html body .ct-app .rc .rc-looks-row .rc-look { flex: 0 0 31%; min-height: 44px; scroll-snap-align: start; white-space: normal; text-align: center; }
+/* Lower third off: the choices stay in view but cannot be tapped */
+html body .ct-app .rc .rc-p-lt.off .rc-tiles, html body .ct-app .rc .rc-p-lt.off .rc-looks-row { opacity: .45; pointer-events: none; }
+/* Flash when the on-screen line changes */
+@keyframes rc-flash { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+html body .ct-app .rc .rc-now-line .rc-flash { display: inline-block; animation: rc-flash .45s ease; }
+/* Video screens: closed by default, under the record button */
+html body .ct-app .rc .rc-p-video > summary { cursor: pointer; font-weight: 700; list-style: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
+html body .ct-app .rc .rc-p-video > summary::after { content: "⌄"; transition: transform .2s; }
+html body .ct-app .rc .rc-p-video[open] > summary::after { transform: rotate(180deg); }
+html body .ct-app .rc .rc-p-video .rc-chips-row { margin-top: 8px; }
+/* Record button ring pulses gently when ready */
+html body .ct-app .rc .rc-phone-record .rc-rec .rc-rec-dot { animation: rc-ready 2s ease-in-out infinite; }
+@keyframes rc-ready { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+/* Tighter vertical space on the phone */
+html body .ct-app .rc .rc-phone .rc-card { padding: 12px; }
+html body .ct-app .rc .rc-phone-record { margin-top: 0; }
+/* Phone: Look tiles look like tiles; less empty space */
+html body .ct-app .rc .rc-looks-row .rc-look { border: 2px solid var(--line-strong) !important; border-radius: 10px; padding: 10px 6px; font-size: 0.8rem; background: var(--panel) !important; }
+html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"] { border-color: var(--ok) !important; }
+html body .ct-app .rc .rc-look-label { margin: 4px 0 0; }
+html body .ct-app .rc .rc-phone .rc-p-status { padding: 8px 12px; }
+html body .ct-app .rc .rc-phone .rc-p-status .rc-row { min-height: 0; }
+html body .ct-app .rc .rc-p-video > summary { min-height: 40px; }
+html body .ct-app .rc .rc-phone-record .rc-rec { margin-top: 0; }
