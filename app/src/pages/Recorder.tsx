@@ -198,6 +198,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The typed text is kept when leaving the page; the on-screen switch is not (the operator turns it on again)
   const [custom, setCustom] = useState(() => readSetup().custom);
   const [customOn, setCustomOn] = useState(false);
+  // The Program Order item picked from the Lower third list on a phone (null = follow the presentation)
+  const [ltPick, setLtPick] = useState<number | null>(null);
   // Keep the setup in this browser so it is still there after leaving the page
   useEffect(() => { writeSetup({ custom, lowerStyle, hidden }); }, [custom, lowerStyle, hidden]);
   const customCaption = useMemo<Caption | null>(
@@ -207,6 +209,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // A full-screen card on the video hides the lower third; the presenter's logo and welcome do not
   const caption = hidden || videoCard ? null
     : customOn ? customCaption
+    : ltPick !== null && outline?.[ltPick] ? captionAt(outline, outline[ltPick].first)
     : hideCaption(screen) ? null
     : captionAt(outline, screen.index, cues);
   const live = useRef(caption);
@@ -713,8 +716,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               {!hidden && (
                 <>
                   <div className="rc-lt-options" role="radiogroup" aria-label="Lower third options">
-                    <button type="button" role="radio" aria-checked={!customOn} className="rc-lt-opt" onClick={() => setCustomOn(false)}>Follow the presentation</button>
-                    <button type="button" role="radio" aria-checked={customOn} className="rc-lt-opt" onClick={() => setCustomOn(true)}>Custom text</button>
+                    <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-lt-opt"
+                      onClick={() => { setCustomOn(false); setLtPick(null); }}>Follow the presentation</button>
+                    {(outline ?? []).map((o, i) => (
+                      <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={!customOn && ltPick === i} className="rc-lt-opt"
+                        onClick={() => { setCustomOn(false); setLtPick(i); }}>
+                        <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
+                      </button>
+                    ))}
+                    <button type="button" role="radio" aria-checked={customOn} className="rc-lt-opt"
+                      onClick={() => { setLtPick(null); setCustomOn(true); }}>Custom text</button>
                   </div>
                   {customOn && (
                     <div className="rc-stack">
