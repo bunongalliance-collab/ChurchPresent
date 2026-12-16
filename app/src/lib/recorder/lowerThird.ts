@@ -116,13 +116,13 @@ export class LowerThird {
     if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, H, !!cap.read && now - this.shownAt < cap.read.ms, !!this.target); return; }
     if (!cap || p <= 0) return;
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas
-    const margin = 80 * s;
-    // The new styles sit closer to the bottom edge, with more room inside the box around the text
-    const bottom = style === "classic" ? margin : 56 * s;
+    // Every style sits at the same inset: 96 px from the left, 54 px above the bottom (1080p units)
+    const margin = 96 * s;
+    const bottom = 54 * s;
     const serif = style === "serif" || style === "cream" || style === "bare";
     const fam = serif ? SERIF : style === "classic" ? look.font : SANS;
-    const titlePx = (serif ? 60 : 56) * s;
-    const subPx = (serif ? 34 : style === "caps" ? 26 : 36) * s;
+    const titlePx = (serif ? 66 : 62) * s;
+    const subPx = (serif ? 38 : style === "caps" ? 29 : 40) * s;
     const padX = (style === "classic" ? 34 : style === "glass" ? 44 : style === "bare" ? 8 : style === "caps" ? 48 : 48) * s;
     const accentW = style === "classic" ? 14 * s : 0;
     const maxText = W - 2 * margin - accentW - 2 * padX;
@@ -234,11 +234,11 @@ export class LowerThird {
   // whole bar is leaving does the badge fade with the strip.
   private drawChristmas(ctx: CanvasRenderingContext2D, cap: Caption, p: number, now: number, W: number, H: number, s: number, live: boolean) {
     const left = 96 * s;
-    const bottom = H - 36 * s;
+    const bottom = H - 54 * s;
     const padY = 16 * s;
-    const NAME = 32 * s;
-    const ROLE = 17 * s;
-    const READ = 22 * s;
+    const NAME = 36 * s;
+    const ROLE = 20 * s;
+    const READ = 25 * s;
     const stripPadL = 28 * s;
     const stripPadR = 36 * s;
     const overlap = 10 * s;

@@ -134,8 +134,8 @@ function flake(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number)
 // recording day, so only its words change inside the box.
 const BOX_W = 190, BOX_H = 116, BOX_R = 10;
 const CARD_W = 1040;
-const PAD_X = 28, PAD_Y = 16, GAP = 20, RADIUS = 12;
-const TITLE = 50, SUB = 27, EM = 32;
+const PAD_X = 28, PAD_Y = 11, GAP = 20, RADIUS = 12;
+const TITLE = 54, SUB = 29, EM = 34; // PAD_Y is smaller so the bar keeps its height with the bigger text
 const SUB_LINES = 2; // a verse to be read wraps to at most two lines
 const TEXT_H = TITLE * 1.1 + 4 + SUB_LINES * SUB * 1.35;
 const BRAND = "MAAK NOEL";
@@ -188,7 +188,7 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   const s = H / 1080;
   const t = now / 1000;
   const d = noelDate(when);
-  const left = 96 * s, bottom = H - 56 * s;
+  const left = 96 * s, bottom = H - 54 * s;
   const padX = PAD_X * s, padY = PAD_Y * s, gap = GAP * s, R = RADIUS * s;
   const cardW = CARD_W * s;
   const boxW = BOX_W * s;
