@@ -88,7 +88,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // On a phone the page has three plain screens in a bottom bar: Record, Lower third, Setup
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches);
   const [phoneTab, setPhoneTab] = useState<"record" | "lower" | "setup">("record");
-  const [menuOpen, setMenuOpen] = useState(false); // the phone's Go to menu, opened from the bottom-left button
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 860px)");
     const on = () => setPhone(mq.matches);
@@ -476,7 +475,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
 
         <div className="rc-grid">
-          <div className={`rc-main${phone && phoneTab !== "record" ? " rc-away" : ""}`}>
+          <div className="rc-main">
           <p className="rc-stage-label">What the recording shows</p>
           <section className="rc-stage" aria-label="Recording preview">
             <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
@@ -643,23 +642,19 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             </>
             )}
 
-            <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
+            {!(phone && phoneTab === "record") && (
+              <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
+            )}
           </aside>
         </div>
         {phone && (
-          <>
-            <button type="button" className="rc-menu-btn" aria-haspopup="true" aria-expanded={menuOpen} aria-controls="rc-menu"
-              onClick={() => setMenuOpen((v) => !v)}>Menu · {({ record: "Record", lower: "Lower third", setup: "Setup" })[phoneTab]}</button>
-            {menuOpen && <div className="rc-menu-scrim" onClick={() => setMenuOpen(false)} />}
-            <nav id="rc-menu" className={`rc-menu${menuOpen ? " open" : ""}`} aria-label="Go to">
-              <h3>Go to</h3>
-              {([["record", "Record", "Camera and Stop"], ["lower", "Lower third", "Custom text, look, hide"], ["setup", "Setup", "Camera, sound, quality, OBS"]] as const).map(([id, label, hint]) => (
-                <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-menu-item${phoneTab === id ? " on" : ""}`} aria-pressed={phoneTab === id}
-                  onClick={() => { setPhoneTab(id); setMenuOpen(false); }}>{label}<small>{hint}</small></button>
-              ))}
-              <button type="button" className="rc-menu-close" onClick={() => setMenuOpen(false)}>Close</button>
-            </nav>
-          </>
+          // The three buttons stay at the bottom. Tapping one slides its screen up; tapping the open one again closes it.
+          <nav className="rc-tabs" aria-label="Recorder sections">
+            {([["record", "Record"], ["lower", "Lower third"], ["setup", "Setup"]] as const).map(([id, label]) => (
+              <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${phoneTab === id ? " on" : ""}`} aria-pressed={phoneTab === id}
+                onClick={() => setPhoneTab((cur) => (cur === id && id !== "record" ? "record" : id))}>{label}</button>
+            ))}
+          </nav>
         )}
       </div>
     </>
