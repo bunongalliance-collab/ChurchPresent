@@ -721,37 +721,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                   ))}
                 </div>
               </div>
-              {!hidden && (
-                <>
-                  <div className="rc-lt-options" role="radiogroup" aria-label="Lower third options">
-                    <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-lt-opt"
-                      onClick={() => { setCustomOn(false); setLtPick(null); }}>Follow the presentation</button>
-                    {(outline ?? []).map((o, i) => (
-                      <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={!customOn && ltPick === i} className="rc-lt-opt"
-                        onClick={() => { setCustomOn(false); setLtPick(i); }}>
-                        <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
-                      </button>
-                    ))}
-                    <button type="button" role="radio" aria-checked={customOn} className="rc-lt-opt"
-                      onClick={() => { setLtPick(null); setCustomOn(true); }}>Custom text</button>
-                  </div>
-                  {customOn && (
-                    <div className="rc-stack">
-                      <label htmlFor="rc-custom-title">Title</label>
-                      <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="For example Pastor Nguyen"
-                        value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-                      <label htmlFor="rc-custom-sub">Subtitle (optional)</label>
-                      <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle"
-                        value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
-                      <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
-                    </div>
-                  )}
-                </>
-              )}
             </section>
 
             <section className="rc-card" aria-label="Video screens">
               <div className="rc-label">Video screens</div>
+              <p className="rc-showing"><span className="rc-now-k">Showing now:</span>{" "}
+                {videoCard === "logo" ? <strong>Logo screen</strong> : videoCard === "welcome" ? <strong>{cardSolid ? "Welcome, solid" : "Welcome screen"}</strong> : <span className="rc-none">Nothing</span>}</p>
               <div className="rc-chips-row">
                 <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
                   onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
@@ -763,6 +738,37 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </div>
               <p className="rc-note">For the recording and the live stream only.</p>
             </section>
+
+            {!hidden && (
+              <section className="rc-card rc-p-opts" aria-label="Lower third options">
+                <div className="rc-label">What the lower third shows</div>
+                <p className="rc-showing"><span className="rc-now-k">On screen now:</span>{" "}
+                  {caption ? <strong>{caption.title}{caption.subtitle && <> · {caption.subtitle}</>}</strong> : <span className="rc-none">Nothing</span>}</p>
+                  <div className="rc-lt-options" role="radiogroup" aria-label="Lower third options">
+                  <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-lt-opt"
+                    onClick={() => { setCustomOn(false); setLtPick(null); }}>Follow the presentation</button>
+                  {(outline ?? []).map((o, i) => (
+                    <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={!customOn && ltPick === i} className="rc-lt-opt"
+                      onClick={() => { setCustomOn(false); setLtPick(i); }}>
+                      <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
+                    </button>
+                  ))}
+                  <button type="button" role="radio" aria-checked={customOn} className="rc-lt-opt"
+                    onClick={() => { setLtPick(null); setCustomOn(true); }}>Custom text</button>
+                </div>
+                {customOn && (
+                  <div className="rc-stack">
+                    <label htmlFor="rc-custom-title">Title</label>
+                    <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="For example Pastor Nguyen"
+                      value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+                    <label htmlFor="rc-custom-sub">Subtitle (optional)</label>
+                    <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle"
+                      value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+                    <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
+                  </div>
+                )}
+              </section>
+            )}
 
             <section className="rc-card" aria-label="Camera and sound">
               <div className="rc-label">Camera and sound</div>

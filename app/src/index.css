@@ -5366,3 +5366,14 @@ html body .ct-app .rc .rc-lt-opt span { display: block; font-weight: 400; font-s
 html body .ct-app .rc .rc-look-wrap { margin-top: 12px; min-width: 0; }
 html body .ct-app .rc .rc-phone-looks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 40vh; overflow-y: auto; }
 html body .ct-app .rc .rc-phone-looks .rc-look { width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
+/* Phone: the Look list shows three choices at a time and scrolls for the rest */
+html body .ct-app .rc .rc-phone-looks { max-height: 150px; overflow-y: auto; gap: 6px; padding-right: 2px; }
+html body .ct-app .rc .rc-phone-looks .rc-look { min-height: 44px; }
+/* Phone: a record symbol (white ring with a red centre), not a dot that reads as a warning mark */
+html body .ct-app .rc .rc-rec .rc-rec-dot { width: 16px; height: 16px; background: #fff; box-shadow: inset 0 0 0 5px #b3261e; }
+/* Phone: which Video screen is on, in words */
+html body .ct-app .rc .rc-showing { margin: 0 0 8px; font-size: 14px; }
+/* Phone: tighter vertical rhythm */
+html body .ct-app .rc .rc-phone-record { margin-top: 8px; }
+html body .ct-app .rc .rc-p-lt .rc-look-wrap { margin-top: 8px; }
+html body .ct-app .rc .rc-p-opts { padding-top: 12px; }
