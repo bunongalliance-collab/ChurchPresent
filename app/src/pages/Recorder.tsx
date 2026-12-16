@@ -9,7 +9,7 @@ import { useChurch } from "../lib/church";
 import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
-import { drawHoldCard, type HoldKind } from "../lib/recorder/holdCards";
+import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
@@ -333,22 +333,29 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const stopTicker = startTicker(fps, () => {
       const t = performance.now();
       drawn++;
+      // The camera picture, filled to the frame and cropped at the edges if the camera is not 16:9
+      const drawCamera = () => {
+        const v = videoRef.current;
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, W, H);
+        if (v && v.readyState >= 2 && v.videoWidth) {
+          const k = Math.max(W / v.videoWidth, H / v.videoHeight);
+          const dw = v.videoWidth * k;
+          const dh = v.videoHeight * k;
+          ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        }
+      };
       const card = cardRef.current;
       if (card.kind) {
-        // The operator's card fills the whole frame in place of the camera
-        drawHoldCard(ctx, W, H, card.kind, { age: t - card.since, now: t, logo: logoImg.current });
+        // The operator's card covers the camera. The Welcome card lets the camera show through its background.
+        if (card.kind === "welcome") drawCamera();
+        drawHoldCard(ctx, W, H, card.kind, {
+          age: t - card.since, now: t, logo: logoImg.current,
+          backdropAlpha: card.kind === "welcome" ? WELCOME_CAMERA_BACKDROP : 1,
+        });
         return;
       }
-      const v = videoRef.current;
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, W, H);
-      if (v && v.readyState >= 2 && v.videoWidth) {
-        // Fill the frame, cropping the edges if the camera is not 16:9
-        const k = Math.max(W / v.videoWidth, H / v.videoHeight);
-        const dw = v.videoWidth * k;
-        const dh = v.videoHeight * k;
-        ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      }
+      drawCamera();
       lt.set(live.current, t);
       lt.draw(ctx, W, H, t, lookRef.current);
     });

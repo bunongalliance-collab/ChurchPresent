@@ -21,7 +21,11 @@ export interface HoldOptions {
   age: number;          // ms since this card came on: drives the words' rise-in
   now: number;          // ms on the shared clock: drives the slow loops (star, shimmer, flakes, sweep, glow)
   logo?: HTMLImageElement | null; // the Logo card's picture; without one the church name shows
+  backdropAlpha?: number;         // 0-1: how solid the dark background is; below 1, what is behind the card shows through
 }
+
+// The operator's Welcome card over the camera: how solid its background is (1 = solid, as the projector shows it)
+export const WELCOME_CAMERA_BACKDROP = 0.55;
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (p: number) => 1 - Math.pow(1 - clamp01(p), 3);
@@ -132,11 +136,13 @@ function lightSweep(ctx: CanvasRenderingContext2D, W: number, H: number, t: numb
 }
 
 // The background, the frame and the flakes (shared by both cards). The Welcome card adds its glow and depth flakes.
-function backdrop(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, t: number, welcome: boolean) {
+function backdrop(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, t: number, welcome: boolean, alpha = 1) {
   const g = ctx.createRadialGradient(W * 0.5, H * 0.35, 0, W * 0.5, H * 0.35, W * 0.75);
   g.addColorStop(0, "#1b4a3c"); g.addColorStop(0.55, "#10302a"); g.addColorStop(1, "#0a211b");
   ctx.fillStyle = g;
+  ctx.globalAlpha = alpha;
   ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
   if (welcome) glow(ctx, W, H, u, t);
   frame(ctx, W, H, u);
 
@@ -281,7 +287,7 @@ export function drawHoldCard(ctx: CanvasRenderingContext2D, W: number, H: number
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "center";
   const welcome = kind === "welcome";
-  backdrop(ctx, W, H, u, t, welcome);
+  backdrop(ctx, W, H, u, t, welcome, o.backdropAlpha ?? 1);
   if (welcome) {
     vignette(ctx, W, H);
     drawWelcome(ctx, W, H, u, s, o, t);
