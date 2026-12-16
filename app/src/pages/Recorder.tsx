@@ -113,17 +113,21 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The operator's own full-screen cards for the video (Logo or Welcome). Separate from the presenter's screens.
   // The draw loop reads cardRef; the buttons set both.
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
-  const cardRef = useRef<{ kind: HoldKind | null; since: number }>({ kind: null, since: 0 });
+  const [cardSolid, setCardSolid] = useState(false);
+  const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean }>({ kind: null, since: 0, solid: false });
   const logoImg = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
     const im = new Image();
     im.onload = () => { logoImg.current = im; };
     im.src = churchLogo;
   }, []);
-  function showCard(kind: HoldKind) {
-    const next = videoCard === kind ? null : kind;
+  // solid: the Welcome card at full opacity (no camera behind it). Otherwise the camera shows through.
+  function showCard(kind: HoldKind, solid = false) {
+    const on = videoCard === kind && (kind !== "welcome" || cardSolid === solid);
+    const next = on ? null : kind;
     setVideoCard(next);
-    cardRef.current = { kind: next, since: performance.now() };
+    setCardSolid(solid);
+    cardRef.current = { kind: next, since: performance.now(), solid };
   }
   useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
@@ -348,10 +352,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       const card = cardRef.current;
       if (card.kind) {
         // The operator's card covers the camera. The Welcome card lets the camera show through its background.
-        if (card.kind === "welcome") drawCamera();
+        if (card.kind === "welcome" && !card.solid) drawCamera();
         drawHoldCard(ctx, W, H, card.kind, {
           age: t - card.since, now: t, logo: logoImg.current,
-          backdropAlpha: card.kind === "welcome" ? WELCOME_CAMERA_BACKDROP : 1,
+          backdropAlpha: card.kind === "welcome" && !card.solid ? WELCOME_CAMERA_BACKDROP : 1,
         });
         return;
       }
@@ -613,8 +617,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <div className="rc-cards">
           <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
             onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
-          <button type="button" className={videoCard === "welcome" ? "secondary" : "primary"} aria-pressed={videoCard === "welcome"}
-            onClick={() => showCard("welcome")}>{videoCard === "welcome" ? "Take off welcome" : "Welcome screen"}</button>
+          <button type="button" className={videoCard === "welcome" && !cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && !cardSolid}
+            onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
+          <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
+            onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
           <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
         </div>
         <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
@@ -833,8 +839,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <div className="rc-cards">
                   <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
                     onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
-                  <button type="button" className={videoCard === "welcome" ? "secondary" : "primary"} aria-pressed={videoCard === "welcome"}
-                    onClick={() => showCard("welcome")}>{videoCard === "welcome" ? "Take off welcome" : "Welcome screen"}</button>
+                  <button type="button" className={videoCard === "welcome" && !cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && !cardSolid}
+                    onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
+                  <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
+                    onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
                   <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
                 </div>
                 <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
