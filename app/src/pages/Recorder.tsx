@@ -44,6 +44,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [inputs, setInputs] = useState<Inputs>({ video: [], audio: [] });
   const [videoId, setVideoId] = useState(() => readPrefs().video);
   const [audioId, setAudioId] = useState(() => readPrefs().audio);
+  // The sound the level meter listens to (the same stream the recording uses)
+  const [meterStream, setMeterStream] = useState<MediaStream | null>(null);
+  const barL = useRef<HTMLDivElement>(null);
+  const barR = useRef<HTMLDivElement>(null);
   const [camError, setCamError] = useState("");
   const [micError, setMicError] = useState("");
 
@@ -88,8 +92,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false); // the "How it works" walkthrough
-  // Which group of cards the side column shows: one at a time, so the page stays short
-  const [tab, setTab] = useState<"lower" | "camera" | "quality" | "stream">("lower");
+  // Desktop studio layout: the safe-grid guide over the picture (a view only)
+  const [guides, setGuides] = useState(false);
   // On a phone the page has three plain screens in a bottom bar: Record, Lower third, Setup
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches);
   const [phoneTab, setPhoneTab] = useState<"record" | "lower" | "setup">("record");
@@ -222,14 +226,45 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     let cancelled = false;
     stopStream(audioStream.current);
     audioStream.current = null;
+    setMeterStream(null);
     if (audioId === NO_AUDIO) { setMicError(""); return; }
     openAudio(audioId).then((s) => {
       if (cancelled) { stopStream(s); return; }
       audioStream.current = s;
+      setMeterStream(s);
       setMicError("");
     }).catch(() => { if (!cancelled) setMicError("The sound input could not be opened. Choose another one."); });
     return () => { cancelled = true; };
   }, [audioId]);
+
+  // The level meter: left and right channel levels in dB, read about 60 times a second (no re-render)
+  useEffect(() => {
+    const setBars = (l: number, r: number) => {
+      if (barL.current) barL.current.style.height = `${l}%`;
+      if (barR.current) barR.current.style.height = `${r}%`;
+    };
+    if (!meterStream || typeof AudioContext === "undefined") { setBars(0, 0); return; }
+    const ctx = new AudioContext();
+    void ctx.resume().catch(() => {});
+    const src = ctx.createMediaStreamSource(meterStream);
+    const split = ctx.createChannelSplitter(2);
+    src.connect(split);
+    const aL = ctx.createAnalyser(); aL.fftSize = 512; split.connect(aL, 0);
+    const aR = ctx.createAnalyser(); aR.fftSize = 512; split.connect(aR, 1);
+    const bufL = new Float32Array(new ArrayBuffer(aL.fftSize * 4));
+    const bufR = new Float32Array(new ArrayBuffer(aR.fftSize * 4));
+    const level = (a: AnalyserNode, buf: Float32Array<ArrayBuffer>) => {
+      a.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      const db = 20 * Math.log10(Math.sqrt(sum / buf.length) || 1e-6);
+      return Math.min(100, Math.max(0, ((db + 60) / 60) * 100));
+    };
+    let raf = 0;
+    const tick = () => { setBars(level(aL, bufL), level(aR, bufR)); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); src.disconnect(); split.disconnect(); void ctx.close(); setBars(0, 0); };
+  }, [meterStream]);
 
   useEffect(() => {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ video: videoId, audio: audioId, quality: qualityId, fps, follow, code })); } catch { /* storage blocked */ }
@@ -381,283 +416,442 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     </div>
   );
 
+  const sourceName = follow === "local" ? "This computer" : follow === "code" ? "Another computer" : "Church's live service";
+  const serviceLine = follow !== "church" || problem ? "Live page"
+    : connected ? <><span className="rc-follow-dot" aria-hidden="true" />Following <strong>{liveRow?.title || "the service"}</strong>{liveRow?.serviceDate && serviceDateLabel(liveRow.serviceDate) && <> · {serviceDateLabel(liveRow.serviceDate)}</>}</>
+    : liveRow?.active ? <>Service <strong>{liveRow.title}</strong> · waiting for its screen</>
+    : "No service running. Start one on the Program page.";
+
+  // The live and record buttons (one set, used by the desktop bar and the phone header)
+  const liveButtons = (
+    <>
+      {liveState.kind === "live" || liveState.kind === "connecting" ? (
+        <button type="button" className="secondary rc-live-stop" onClick={endLive}>
+          {liveState.kind === "live" ? "Stop live" : "Connecting…"}
+        </button>
+      ) : liveConfirm ? (
+        <>
+          <button type="button" className="primary" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
+          <button type="button" className="secondary" onClick={() => setLiveConfirm(false)}>Cancel</button>
+        </>
+      ) : isAdmin ? (
+        <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
+      ) : null}
+      <button type="button" className="secondary" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
+      {rec ? (
+        <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
+      ) : (
+        <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
+      )}
+    </>
+  );
+
+  // Picture readouts and warnings (shared by the desktop details and the phone Setup screen)
+  const picture = (
+    <>
+      <dl className="rc-readout">
+        <dt>Camera sends</dt>
+        <dd className={lowRes || lowFps ? "warn" : ""}>{mode ? `${mode.width}×${mode.height} · ${mode.fps || "?"} fps` : "—"}</dd>
+        <dt>Recording</dt>
+        <dd>{W}×{H} · {fps} fps · {q.videoBps / 1e6} Mbps</dd>
+        <dt>Frames now</dt>
+        <dd className={slowCam || slowDraw ? "warn" : ""}>camera {camFps || "—"} · drawn {drawFps || "—"} per second</dd>
+      </dl>
+      {lowRes && <p className="rc-note rc-warn">The camera sends a smaller picture than the recording, so it will look soft. Set the camcorder's HDMI output to 1080p, use a USB 3 port, or choose 720p.</p>}
+      {lowFps && <p className="rc-note rc-warn">The camera sends only {mode?.fps} fps. Try a USB 3 port, or choose 30 fps.</p>}
+      {slowCam && <p className="rc-note rc-warn">Fewer camera frames are arriving than expected. Check the USB cable and port.</p>}
+      {slowDraw && <p className="rc-note rc-warn" role="alert">This computer is falling behind and the recording will stutter. Close other apps, or choose 720p or 30 fps.</p>}
+    </>
+  );
+
+  const videoOptions = (
+    <>
+      <option value="">Default camera</option>
+      {inputs.video.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Camera")}</option>)}
+    </>
+  );
+  const audioOptions = (
+    <>
+      <option value="">Default microphone</option>
+      {inputs.audio.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Microphone")}</option>)}
+      <option value={NO_AUDIO}>No sound</option>
+    </>
+  );
+  const qualityOptions = QUALITIES.map((x) => <option key={x.id} value={x.id}>{x.label} · about {gbPerHour(x).toFixed(1)} GB per hour</option>);
+  const frameOptions = (
+    <>
+      <option value={30}>30 fps</option>
+      <option value={60}>60 fps (smoother, needs a 60 fps camera and a fast computer)</option>
+    </>
+  );
+
+  // Phone Setup screen cards
+  const cameraCard = (
+    <div className="rc-card">
+      <h2>Inputs</h2>
+      <label htmlFor="rc-cam">Camera</label>
+      <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>{videoOptions}</select>
+      <label htmlFor="rc-mic">Sound</label>
+      <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
+      {micError && <p className="rc-note rc-error">{micError}</p>}
+      <p className="rc-note">A camcorder connects through an HDMI-to-USB capture card and shows up here as a camera. For its sound, choose the capture card under Sound.</p>
+    </div>
+  );
+  const qualityCard = (
+    <div className="rc-card">
+      <h2>Quality</h2>
+      <label htmlFor="rc-q">Recording</label>
+      <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={!!rec}>{qualityOptions}</select>
+      <label htmlFor="rc-fps">Frame rate</label>
+      <select id="rc-fps" value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={!!rec}>{frameOptions}</select>
+      {picture}
+    </div>
+  );
+  const streamCards = (
+    <>
+      <div className="rc-card">
+        <h2>Live stream setup</h2>
+        <p className="rc-note"><a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
+      </div>
+
+      {isAdmin && (
+        <div className="rc-card">
+          <h2>Facebook live</h2>
+          <p className="rc-note"><a href="https://www.facebook.com/live/producer/v2/1556160436331940/stream_setup" target="_blank" rel="noopener noreferrer">Open Live Producer</a></p>
+          {relay && relay.keys.length > 0 ? (
+            <>
+              <label htmlFor="rc-keypick">Key in use for going live</label>
+              <select id="rc-keypick" className="rc-name" value={keyInUse?.id ?? ""} disabled={savingRelay}
+                onChange={(e) => void changeKey({ select: e.target.value })}>
+                {relay.keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+              </select>
+              <button type="button" className="secondary" onClick={() => void changeKey({ remove: keyInUse?.id })}
+                disabled={savingRelay || !keyInUse}>Remove this key</button>
+            </>
+          ) : (
+            <p className="rc-note">No stream key is saved yet.</p>
+          )}
+          <label htmlFor="rc-keyname">Name for the new key</label>
+          <input id="rc-keyname" type="text" maxLength={60} value={nameDraft} placeholder="e.g. Sunday main"
+            onChange={(e) => setNameDraft(e.target.value)} className="rc-name" />
+          <label htmlFor="rc-fbkey">Add a stream key</label>
+          <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
+            onChange={(e) => setKeyDraft(e.target.value)} className="rc-code"
+            placeholder="Paste the persistent stream key" />
+          <label htmlFor="rc-fbpage">Facebook Page name</label>
+          <input id="rc-fbpage" type="text" value={pageDraft} maxLength={100}
+            onChange={(e) => setPageDraft(e.target.value)} className="rc-code" />
+          <button type="button" className="secondary" onClick={() => void saveRelay()}
+            disabled={savingRelay || (!keyDraft && pageDraft === (relay?.page ?? ""))}>
+            {savingRelay ? "Saving…" : "Save"}
+          </button>
+          {relayErr && <p className="rc-note rc-warn" role="alert">{relayErr}</p>}
+          <p className="rc-note">The key is kept only on this computer, in the relay. It is never shown again.</p>
+        </div>
+      )}
+
+      <div className="rc-card">
+        <h2>Using OBS instead</h2>
+        <p className="rc-note">Add a Browser Source in OBS with this address, size 1920 × 1080, above the camera. It shows only the lower third, on a transparent background, and follows the presenter{follow === "code" ? "" : " (through this computer's pairing code, so it needs internet)"}.</p>
+        <input type="text" readOnly value={overlayCode.length === 8 ? overlayUrl : "Enter the pairing code first"} className="rc-url" aria-label="Lower-third address for OBS" onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="secondary" disabled={overlayCode.length !== 8} onClick={() => void navigator.clipboard?.writeText(overlayUrl)}>Copy address</button>
+      </div>
+    </>
+  );
+
+  // Phone Lower third screen (presentation, look, hide)
+  const lowerCard = (
+    <div className="rc-card">
+      <h2>Lower third</h2>
+      {phone && customBar}
+      <section className="rc-sec">
+        <h3>Presentation</h3>
+        <fieldset className="rc-mode">
+          <legend>Presentation is on</legend>
+          <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
+          <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
+          <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
+        </fieldset>
+        {follow === "church" && (
+          <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>
+        )}
+        {follow === "code" && (
+          <>
+            <label htmlFor="rc-code">Presenter's pairing code</label>
+            <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
+              value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
+            <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
+          </>
+        )}
+        <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
+        <div className="rc-now" aria-live="polite">
+          <span className="rc-now-k">On screen now</span>
+          {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
+        </div>
+      </section>
+
+      <section className="rc-sec">
+        <h3>Look</h3>
+        <label htmlFor="rc-lowerstyle">Style</label>
+        <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
+          {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        <p className="rc-note">Applies to the presentation's lower third and to the custom one.</p>
+      </section>
+
+      <section className="rc-sec">
+        <button type="button" className="secondary rc-big" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
+        <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
+      </section>
+    </div>
+  );
+
+  const helpDialog = helpOpen && (
+    <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
+      <div className="rc-help-scrim" onClick={() => setHelpOpen(false)} />
+      <div className="rc-help" role="dialog" aria-modal="true" aria-labelledby="rc-help-h">
+        <h2 id="rc-help-h">How it works</h2>
+        <h3>Presenter (computer A)</h3>
+        <ol className="rc-help-steps">
+          <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
+          <li>On the <b>Program</b> page, click <b>Start service</b>. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
+          <li>Next and Back work once the screen window is open. Its status shows at the top of the Presenter view.</li>
+        </ol>
+        <h3>Live page (computer B)</h3>
+        <ol className="rc-help-steps">
+          <li>Open the <b>Live</b> page. Sign in to the church, and choose <b>Church's live service</b> under Lower third. No code is needed.</li>
+          <li>The lower third follows the service, including the reference, label, and read flag.</li>
+          <li>Add the sermon title, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
+        </ol>
+        <h3>Another computer, with no sign-in</h3>
+        <ol className="rc-help-steps">
+          <li>On computer A, open the <b>Presenter view</b> and note the 8-letter <b>pairing code</b> under Phone remote.</li>
+          <li>On computer B, choose <b>Another computer</b> under Lower third and type the code.</li>
+        </ol>
+        <h3>Things to check on the day</h3>
+        <ul className="rc-help-steps">
+          <li>Following needs the app's database settings. Without them, the page says it can't follow the service.</li>
+          <li>The screen window must keep advancing. If it closes, the lower third stops moving.</li>
+          <li>The read flag comes from the deck saved by Start service, so start the service again after ticking a verse.</li>
+        </ul>
+        <div className="rc-help-actions"><button type="button" className="primary" autoFocus onClick={() => setHelpOpen(false)}>Close</button></div>
+      </div>
+    </div>
+  );
+
+  const messages = (
+    <>
+      {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
+      {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
+      {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
+      {liveConfirm && <p className="rc-msg" role="status">Going live{relay?.page ? ` on ${relay.page}` : " on Facebook"}. Check the picture below, then confirm.</p>}
+      {saved && <p className="rc-msg" role="status">{saved}</p>}
+      {mismatch && <p className="rc-msg rc-warn" role="status">Presenter is showing <span className="rc-cut" title={svcLabel(mismatch.presenter)}>{svcLabel(mismatch.presenter)}</span>; your open program is <span className="rc-cut" title={svcLabel(mismatch.openProgram)}>{svcLabel(mismatch.openProgram)}</span> (lower third still follows presenter).</p>}
+    </>
+  );
+
+  const sermonInput = (
+    <>
+      <label htmlFor="rc-title" className={phone ? undefined : "rc-sermon-k"}>{phone ? "Sermon title" : "Sermon"}</label>
+      <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} className="rc-code"
+        placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} aria-label="Sermon title" />
+    </>
+  );
+
   return (
     <>
       <NavBar />
-      <div className="rc">
-        {page === "live" && (
-          <nav className="rc-steps" aria-label="Steps">
-            <span className={`rc-step${liveRow?.active ? " done" : ""}`}><span className="rc-step-n">{liveRow?.active ? "✓" : "1"}</span>Program</span>
-            <span className="rc-step-arrow" aria-hidden="true">→</span>
-            <span className={`rc-step${rec ? " now" : ""}`}><span className="rc-step-n">2</span>Record</span>
-            <span className="rc-step-arrow" aria-hidden="true">→</span>
-            <span className={`rc-step${liveState.kind === "live" ? " now" : ""}`}><span className="rc-step-n">3</span>Go live</span>
-          </nav>
-        )}
-        <header className="rc-top">
-          <div>
-            <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
+      <div className={`rc${phone ? "" : " rc-studio"}`}>
+        {phone ? (
+          <>
             {page === "live" && (
-              <p className="rc-service" role="status">
-                {follow !== "church" || problem ? "Live page" : connected ? <><span className="rc-follow-dot" aria-hidden="true" />Following <strong>{liveRow?.title || "the service"}</strong>{liveRow?.serviceDate && serviceDateLabel(liveRow.serviceDate) && <> · {serviceDateLabel(liveRow.serviceDate)}</>}</>
-                  : liveRow?.active ? <>Service <strong>{liveRow.title}</strong> · waiting for its screen</>
-                  : "No service running. Start one on the Program page."}
-              </p>
+              <nav className="rc-steps" aria-label="Steps">
+                <span className={`rc-step${liveRow?.active ? " done" : ""}`}><span className="rc-step-n">{liveRow?.active ? "✓" : "1"}</span>Program</span>
+                <span className="rc-step-arrow" aria-hidden="true">→</span>
+                <span className={`rc-step${rec ? " now" : ""}`}><span className="rc-step-n">2</span>Record</span>
+                <span className="rc-step-arrow" aria-hidden="true">→</span>
+                <span className={`rc-step${liveState.kind === "live" ? " now" : ""}`}><span className="rc-step-n">3</span>Go live</span>
+              </nav>
             )}
-            <div className="rc-chips" aria-label="Status">
-              <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)}` : "Not recording"}</span>
-              <span className={`rc-chip${hidden ? "" : " on"}`}>{hidden ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
-              <span className="rc-chip">{follow === "local" ? "Following this computer" : follow === "code" ? "Following another computer" : "Following the church's service"}</span>
+            <header className="rc-top">
+              <div>
+                <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
+                {page === "live" && <p className="rc-service" role="status">{serviceLine}</p>}
+                <div className="rc-chips" aria-label="Status">
+                  <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)}` : "Not recording"}</span>
+                  <span className={`rc-chip${hidden ? "" : " on"}`}>{hidden ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
+                  <span className="rc-chip">{follow === "local" ? "Following this computer" : follow === "code" ? "Following another computer" : "Following the church's service"}</span>
+                </div>
+              </div>
+              <div className="rc-actions">
+                {liveState.kind === "live" && (
+                  <span className="rc-live rc-live-badge" role="timer" aria-label="Time live">
+                    <span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}
+                  </span>
+                )}
+                {liveButtons}
+                {rec && <span className="rc-live" role="status"><span className="rc-dot" aria-hidden="true" />REC {clock(now - rec.start)} · {size(bytes)}</span>}
+              </div>
+            </header>
+          </>
+        ) : (
+          <header className="rc-bar">
+            <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
+            <div className="rc-bar-l">
+              <a href="#program" className="rc-brand">Program</a>
+              <div className="rc-sermon">{sermonInput}</div>
             </div>
-          </div>
-          <div className="rc-actions">
-            {liveState.kind === "live" && (
-              <span className="rc-live rc-live-badge" role="timer" aria-label="Time live">
-                <span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}
-              </span>
-            )}
-            {liveState.kind === "live" || liveState.kind === "connecting" ? (
-              <button type="button" className="secondary rc-live-stop" onClick={endLive}>
-                {liveState.kind === "live" ? "Stop live" : "Connecting…"}
-              </button>
-            ) : liveConfirm ? (
-              <>
-                <button type="button" className="primary" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
-                <button type="button" className="secondary" onClick={() => setLiveConfirm(false)}>Cancel</button>
-              </>
-            ) : isAdmin ? (
-              <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
-            ) : null}
-            <button type="button" className="secondary" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
-            {rec ? (
-              <>
-                <span className="rc-live" role="status"><span className="rc-dot" aria-hidden="true" />REC {clock(now - rec.start)} · {size(bytes)}</span>
-                <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
-              </>
-            ) : (
-              <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
-            )}
-          </div>
-        </header>
-        {helpOpen && (
-          <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
-            <div className="rc-help-scrim" onClick={() => setHelpOpen(false)} />
-            <div className="rc-help" role="dialog" aria-modal="true" aria-labelledby="rc-help-h">
-              <h2 id="rc-help-h">How it works</h2>
-              <h3>Presenter (computer A)</h3>
-              <ol className="rc-help-steps">
-                <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
-                <li>On the <b>Program</b> page, click <b>Start service</b>. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
-                <li>Next and Back work once the screen window is open. Its status shows at the top of the Presenter view.</li>
-              </ol>
-              <h3>Live page (computer B)</h3>
-              <ol className="rc-help-steps">
-                <li>Open the <b>Live</b> page. Sign in to the church, and choose <b>Church's live service</b> under Lower third. No code is needed.</li>
-                <li>The lower third follows the service, including the reference, label, and read flag.</li>
-                <li>Add the sermon title, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
-              </ol>
-              <h3>Another computer, with no sign-in</h3>
-              <ol className="rc-help-steps">
-                <li>On computer A, open the <b>Presenter view</b> and note the 8-letter <b>pairing code</b> under Phone remote.</li>
-                <li>On computer B, choose <b>Another computer</b> under Lower third and type the code.</li>
-              </ol>
-              <h3>Things to check on the day</h3>
-              <ul className="rc-help-steps">
-                <li>Following needs the app's database settings. Without them, the page says it can't follow the service.</li>
-                <li>The screen window must keep advancing. If it closes, the lower third stops moving.</li>
-                <li>The read flag comes from the deck saved by Start service, so start the service again after ticking a verse.</li>
-              </ul>
-              <div className="rc-help-actions"><button type="button" className="primary" autoFocus onClick={() => setHelpOpen(false)}>Close</button></div>
+            <div className="rc-bar-m">
+              <span className={`rc-dot-s${liveState.kind === "live" ? " live" : rec ? " rec" : ""}`} aria-hidden="true" />
+              <span className="rc-clock">{liveState.kind === "live" ? `LIVE ${clock(liveNow - liveState.since)}` : rec ? `REC ${clock(now - rec.start)} · ${size(bytes)}` : "STANDBY"}</span>
+              <span className="rc-src">{sourceName}</span>
             </div>
+            <div className="rc-bar-r">{liveButtons}</div>
+          </header>
+        )}
+        {helpDialog}
+        {messages}
+        {phone && (
+          <div className="rc-title">
+            {sermonInput}
+            <p className="rc-note">Names the recording on this computer. It is not sent to Facebook.</p>
           </div>
         )}
-        {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
-        {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
-        {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
-        {liveConfirm && <p className="rc-msg" role="status">Going live{relay?.page ? ` on ${relay.page}` : " on Facebook"}. Check the picture below, then confirm.</p>}
-        {saved && <p className="rc-msg" role="status">{saved}</p>}
-        {mismatch && <p className="rc-msg rc-warn" role="status">Presenter is showing <span className="rc-cut" title={svcLabel(mismatch.presenter)}>{svcLabel(mismatch.presenter)}</span>; your open program is <span className="rc-cut" title={svcLabel(mismatch.openProgram)}>{svcLabel(mismatch.openProgram)}</span> (lower third still follows presenter).</p>}
 
-        <div className="rc-title">
-          <label htmlFor="rc-title">Sermon title</label>
-          <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} className="rc-code"
-            placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} />
-          <p className="rc-note">Names the recording on this computer. It is not sent to Facebook.</p>
-        </div>
-
-        <div className="rc-grid">
-          <div className="rc-main">
-          <p className="rc-stage-label">What the recording shows</p>
-          <section className="rc-stage" aria-label="Recording preview">
-            <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
-            <video ref={videoRef} muted playsInline className="rc-video" />
-            {camError && <p className="rc-camerr" role="alert">{camError}</p>}
-          </section>
-            <div className="rc-now rc-now-mobile" aria-hidden="true">
-              <span className="rc-now-k">On screen now</span>
-              {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
+        {phone ? (
+          <div className="rc-grid">
+            <div className="rc-main">
+              <p className="rc-stage-label">What the recording shows</p>
+              <section className="rc-stage" aria-label="Recording preview">
+                <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
+                <video ref={videoRef} muted playsInline className="rc-video" />
+                {camError && <p className="rc-camerr" role="alert">{camError}</p>}
+              </section>
+              <div className="rc-now rc-now-mobile" aria-hidden="true">
+                <span className="rc-now-k">On screen now</span>
+                {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
+              </div>
             </div>
-            {!phone && customBar}
+            <aside className="rc-side">
+              {/* The three buttons stay at the bottom. Tapping one slides its screen up; tapping the open one again closes it. */}
+              {phoneTab === "setup" && (
+                <>
+                  {cameraCard}
+                  {qualityCard}
+                  {streamCards}
+                </>
+              )}
+              {phoneTab === "lower" && lowerCard}
+              {phoneTab !== "record" && (
+                <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
+              )}
+            </aside>
           </div>
+        ) : (
+          <div className="rc-studio-grid">
+            <aside className="rc-left" aria-label="Controls">
+              <section className="rc-panel">
+                <div className="rc-panel-head">
+                  <h3 className="rc-label">Lower third</h3>
+                  <div className="rc-row">
+                    <button type="button" className="rc-kbtn" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>
+                      {hidden ? "Show" : "Hide"} <kbd>H</kbd>
+                    </button>
+                    <button type="button" className="rc-kbtn" onClick={() => { setCustom({ title: "", subtitle: "" }); setCustomOn(false); }}>Clear</button>
+                  </div>
+                </div>
+                {customBar}
+              </section>
 
-          <aside className="rc-side">
-            {!phone && (
-            <nav className="rc-tabs" aria-label="Recorder sections">
-              {([["lower", "Lower third"], ["camera", "Camera"], ["quality", "Quality"], ["stream", "Stream"]] as const).map(([id, label]) => (
-                <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${tab === id ? " on" : ""}`} aria-pressed={tab === id}
-                  onClick={() => setTab(id)}>{label}</button>
-              ))}
-            </nav>
-            )}
-            {(phone ? phoneTab === "setup" : tab === "camera") && (
-            <div className="rc-card">
-              <h2>Inputs</h2>
-              <label htmlFor="rc-cam">Camera</label>
-              <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>
-                <option value="">Default camera</option>
-                {inputs.video.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Camera")}</option>)}
-              </select>
-              <label htmlFor="rc-mic">Sound</label>
-              <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>
-                <option value="">Default microphone</option>
-                {inputs.audio.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Microphone")}</option>)}
-                <option value={NO_AUDIO}>No sound</option>
-              </select>
-              {micError && <p className="rc-note rc-error">{micError}</p>}
-              <p className="rc-note">A camcorder connects through an HDMI-to-USB capture card and shows up here as a camera. For its sound, choose the capture card under Sound.</p>
-            </div>
-            )}
-
-            {(phone ? phoneTab === "setup" : tab === "quality") && (
-            <div className="rc-card">
-              <h2>Quality</h2>
-              <label htmlFor="rc-q">Recording</label>
-              <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={!!rec}>
-                {QUALITIES.map((x) => <option key={x.id} value={x.id}>{x.label} · about {gbPerHour(x).toFixed(1)} GB per hour</option>)}
-              </select>
-              <label htmlFor="rc-fps">Frame rate</label>
-              <select id="rc-fps" value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={!!rec}>
-                <option value={30}>30 fps</option>
-                <option value={60}>60 fps (smoother, needs a 60 fps camera and a fast computer)</option>
-              </select>
-              <dl className="rc-readout">
-                <dt>Camera sends</dt>
-                <dd className={lowRes || lowFps ? "warn" : ""}>{mode ? `${mode.width}×${mode.height} · ${mode.fps || "?"} fps` : "—"}</dd>
-                <dt>Recording</dt>
-                <dd>{W}×{H} · {fps} fps · {q.videoBps / 1e6} Mbps</dd>
-                <dt>Frames now</dt>
-                <dd className={slowCam || slowDraw ? "warn" : ""}>camera {camFps || "—"} · drawn {drawFps || "—"} per second</dd>
-              </dl>
-              {lowRes && <p className="rc-note rc-warn">The camera sends a smaller picture than the recording, so it will look soft. Set the camcorder's HDMI output to 1080p, use a USB 3 port, or choose 720p.</p>}
-              {lowFps && <p className="rc-note rc-warn">The camera sends only {mode?.fps} fps. Try a USB 3 port, or choose 30 fps.</p>}
-              {slowCam && <p className="rc-note rc-warn">Fewer camera frames are arriving than expected. Check the USB cable and port.</p>}
-              {slowDraw && <p className="rc-note rc-warn" role="alert">This computer is falling behind and the recording will stutter. Close other apps, or choose 720p or 30 fps.</p>}
-            </div>
-            )}
-
-            {(phone ? phoneTab === "lower" : tab === "lower") && (
-            <div className="rc-card">
-              <h2>Lower third</h2>
-              {phone && customBar}
-              <section className="rc-sec">
-                <h3>Presentation</h3>
-                <fieldset className="rc-mode">
-                  <legend>Presentation is on</legend>
-                  <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
-                  <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
-                  <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
-                </fieldset>
-                {follow === "church" && (
-                  <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>
-                )}
+              <section className="rc-panel">
+                <h3 className="rc-label">Source</h3>
+                <div className="rc-seg" role="group" aria-label="Presentation source">
+                  <button type="button" aria-pressed={follow === "local"} title="This computer" onClick={() => setFollow("local")}>Local</button>
+                  <button type="button" aria-pressed={follow === "code"} title="Another computer, with the presenter's pairing code" onClick={() => setFollow("code")}>Code</button>
+                  <button type="button" aria-pressed={follow === "church"} title="Church's live service" onClick={() => setFollow("church")}>Service</button>
+                </div>
                 {follow === "code" && (
                   <>
-                    <label htmlFor="rc-code">Presenter's pairing code</label>
-                    <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
+                    <label htmlFor="rc-code" className="sr-only">Presenter's pairing code</label>
+                    <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="Pairing code, e.g. ABCD2345"
                       value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
-                    <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
                   </>
                 )}
-                <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
+                <p className="rc-service" role="status">{serviceLine}</p>
+                <p className={`rc-follow${connected ? " on" : ""}`}>{status}</p>
                 <div className="rc-now" aria-live="polite">
                   <span className="rc-now-k">On screen now</span>
                   {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
                 </div>
               </section>
 
-              <section className="rc-sec">
-                <h3>Look</h3>
-                <label htmlFor="rc-lowerstyle">Style</label>
-                <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
-                  {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-                <p className="rc-note">Applies to the presentation's lower third and to the custom one.</p>
+              <section className="rc-panel">
+                <h3 className="rc-label">Look</h3>
+                <div className="rc-looks" role="group" aria-label="Look">
+                  {LOWER_STYLES.map((o) => (
+                    <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>
+                  ))}
+                </div>
               </section>
 
-              <section className="rc-sec">
-                <button type="button" className="secondary rc-big" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>{hidden ? "Show lower third (H)" : "Hide lower third (H)"}</button>
-                <p className="rc-note">The title changes when the presenter moves to the next Program Order item. Keep this window open and visible while recording.</p>
+              <section className="rc-panel rc-panel-foot">
+                <div className="rc-grid2">
+                  <div>
+                    <label htmlFor="rc-cam">Video</label>
+                    <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>{videoOptions}</select>
+                  </div>
+                  <div>
+                    <label htmlFor="rc-mic">Audio</label>
+                    <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
+                  </div>
+                </div>
+                <div className="rc-grid2">
+                  <div>
+                    <label htmlFor="rc-q">Quality</label>
+                    <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={!!rec}>{qualityOptions}</select>
+                  </div>
+                  <div>
+                    <label htmlFor="rc-fps">Frame rate</label>
+                    <select id="rc-fps" value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={!!rec}>{frameOptions}</select>
+                  </div>
+                </div>
+                {micError && <p className="rc-note rc-error">{micError}</p>}
+                <details className="rc-details">
+                  <summary>Picture details</summary>
+                  {picture}
+                </details>
+                <details className="rc-details">
+                  <summary>Stream and OBS</summary>
+                  {streamCards}
+                </details>
+                <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
               </section>
-            </div>
-            )}
+            </aside>
 
-            {(phone ? phoneTab === "setup" : tab === "stream") && (
-            <>
-            <div className="rc-card">
-              <h2>Live stream setup</h2>
-              <p className="rc-note"><a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
-            </div>
-
-            {isAdmin && (
-              <div className="rc-card">
-                <h2>Facebook live</h2>
-                <p className="rc-note"><a href="https://www.facebook.com/live/producer/v2/1556160436331940/stream_setup" target="_blank" rel="noopener noreferrer">Open Live Producer</a></p>
-                {relay && relay.keys.length > 0 ? (
-                  <>
-                    <label htmlFor="rc-keypick">Key in use for going live</label>
-                    <select id="rc-keypick" className="rc-name" value={keyInUse?.id ?? ""} disabled={savingRelay}
-                      onChange={(e) => void changeKey({ select: e.target.value })}>
-                      {relay.keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-                    </select>
-                    <button type="button" className="secondary" onClick={() => void changeKey({ remove: keyInUse?.id })}
-                      disabled={savingRelay || !keyInUse}>Remove this key</button>
-                  </>
-                ) : (
-                  <p className="rc-note">No stream key is saved yet.</p>
-                )}
-                <label htmlFor="rc-keyname">Name for the new key</label>
-                <input id="rc-keyname" type="text" maxLength={60} value={nameDraft} placeholder="e.g. Sunday main"
-                  onChange={(e) => setNameDraft(e.target.value)} className="rc-name" />
-                <label htmlFor="rc-fbkey">Add a stream key</label>
-                <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
-                  onChange={(e) => setKeyDraft(e.target.value)} className="rc-code"
-                  placeholder="Paste the persistent stream key" />
-                <label htmlFor="rc-fbpage">Facebook Page name</label>
-                <input id="rc-fbpage" type="text" value={pageDraft} maxLength={100}
-                  onChange={(e) => setPageDraft(e.target.value)} className="rc-code" />
-                <button type="button" className="secondary" onClick={() => void saveRelay()}
-                  disabled={savingRelay || (!keyDraft && pageDraft === (relay?.page ?? ""))}>
-                  {savingRelay ? "Saving…" : "Save"}
-                </button>
-                {relayErr && <p className="rc-note rc-warn" role="alert">{relayErr}</p>}
-                <p className="rc-note">The key is kept only on this computer, in the relay. It is never shown again.</p>
+            <section className="rc-monitor" aria-label="Program monitor">
+              <div className="rc-screen">
+                <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
+                <video ref={videoRef} muted playsInline className="rc-video" />
+                <div className="rc-pills">
+                  <span className="rc-pill rc-pgm">PGM</span>
+                  <span className={`rc-pill ${hidden ? "off" : "on"}`}>{hidden ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
+                </div>
+                <button type="button" className="rc-guide-btn" aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
+                {guides && <div className="rc-safe" aria-hidden="true" />}
+                {camError && <p className="rc-camerr" role="alert">{camError}</p>}
               </div>
-            )}
+              <div className="rc-vu" aria-label="Sound level, left and right">
+                <span className="rc-vu-k">dB</span>
+                <div className="rc-vu-bars">
+                  <div className="rc-vu-bar"><div ref={barL} className="rc-vu-fill" /></div>
+                  <div className="rc-vu-bar"><div ref={barR} className="rc-vu-fill" /></div>
+                </div>
+                <span className="rc-vu-k">L R</span>
+              </div>
+            </section>
+          </div>
+        )}
 
-            <div className="rc-card">
-              <h2>Using OBS instead</h2>
-              <p className="rc-note">Add a Browser Source in OBS with this address, size 1920 × 1080, above the camera. It shows only the lower third, on a transparent background, and follows the presenter{follow === "code" ? "" : " (through this computer's pairing code, so it needs internet)"}.</p>
-              <input type="text" readOnly value={overlayCode.length === 8 ? overlayUrl : "Enter the pairing code first"} className="rc-url" aria-label="Lower-third address for OBS" onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="secondary" disabled={overlayCode.length !== 8} onClick={() => void navigator.clipboard?.writeText(overlayUrl)}>Copy address</button>
-            </div>
-            </>
-            )}
-
-            {!(phone && phoneTab === "record") && (
-              <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
-            )}
-          </aside>
-        </div>
         {page === "live" && !!outline?.length && (
           <section className="rc-film" aria-label="Program">
             <div className="rc-film-top"><span><strong>Program</strong> · the lower third changes with each slide</span></div>
@@ -675,7 +869,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </section>
         )}
         {phone && (
-          // The three buttons stay at the bottom. Tapping one slides its screen up; tapping the open one again closes it.
           <nav className="rc-tabs" aria-label="Recorder sections">
             {([["record", "Record"], ["lower", "Lower third"], ["setup", "Setup"]] as const).map(([id, label]) => (
               <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${phoneTab === id ? " on" : ""}`} aria-pressed={phoneTab === id}

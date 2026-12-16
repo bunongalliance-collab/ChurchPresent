@@ -2845,6 +2845,78 @@ html body .ct-app .rc .rc-msg.rc-warn { background: var(--sunken); color: var(--
   html body .ct-app .rc .rc-tabs .rc-tab.on { border-color: var(--ok) !important; background: transparent !important; color: var(--ok) !important; }
   html body .ct-app .rc .rc-side { border-radius: 14px 14px 0 0; }
 }
+
+/* ===== Desktop studio layout (Live page): top bar, controls left, program monitor right =====
+   The studio palette is kept here as tokens: charcoal in dark mode, the app's own light colours in light mode. */
+.rc-studio { --st-bg: #0c0d10; --st-panel: #12141a; --st-elev: #181b23; --st-border: #242936; --st-muted: #7c8497; }
+:root[data-theme="light"] .rc-studio { --st-bg: var(--bg); --st-panel: var(--panel); --st-elev: var(--sunken); --st-border: var(--line); --st-muted: var(--muted); }
+.rc-studio .rc-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 52px; padding: 6px 12px; background: var(--st-panel); border: 1px solid var(--st-border); border-radius: 12px; margin: 0 0 10px; }
+.rc-bar-l, .rc-bar-m, .rc-bar-r { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.rc-bar-r { margin-left: auto; }
+html body .ct-app .rc .rc-brand { font-size: 0.8rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--st-elev); border: 1px solid var(--st-border); color: var(--text); text-decoration: none; }
+.rc-sermon { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 220px; max-width: 360px; background: var(--st-bg); border: 1px solid var(--st-border); border-radius: 8px; padding: 4px 10px; }
+html body .ct-app .rc .rc-sermon label { margin: 0; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--st-muted); font-weight: 700; white-space: nowrap; }
+html body .ct-app .rc .rc-sermon input { border: 0; background: transparent; box-shadow: none; padding: 4px 0; min-height: 0; margin: 0; width: 100%; min-width: 0; font: 600 0.95rem/1.3 var(--font-ui); letter-spacing: normal; text-transform: none; color: var(--text); }
+.rc-bar-m { background: var(--st-bg); border: 1px solid var(--st-border); border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; }
+.rc-dot-s { width: 8px; height: 8px; border-radius: 50%; background: var(--st-muted); flex: none; }
+.rc-dot-s.rec, .rc-dot-s.live { background: var(--danger); }
+.rc-dot-s.live { animation: rc-pulse 1.2s ease-in-out infinite; }
+@keyframes rc-pulse { 50% { opacity: 0.35; } }
+.rc-clock { font: 600 0.78rem/1 ui-monospace, Menlo, monospace; color: var(--text); white-space: nowrap; }
+.rc-src { color: var(--ok); font-weight: 600; font-size: 0.78rem; white-space: nowrap; }
+
+.rc-studio-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 10px; align-items: start; }
+.rc-left { display: flex; flex-direction: column; min-width: 0; background: var(--st-panel); border: 1px solid var(--st-border); border-radius: 12px; padding: 10px 12px; gap: 0; }
+.rc-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--st-border); }
+.rc-panel:first-child { border-top: 0; padding-top: 2px; }
+.rc-label { margin: 0; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--st-muted); font-weight: 700; }
+.rc-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rc-row { display: flex; gap: 6px; align-items: center; }
+html body .ct-app .rc .rc-kbtn { min-height: 30px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--st-border) !important; background: var(--st-elev) !important; color: var(--text) !important; font-size: 0.78rem; width: auto; margin: 0; }
+html body .ct-app .rc .rc-kbtn kbd { font: 600 0.68rem ui-monospace, Menlo, monospace; color: var(--st-muted); }
+html body .ct-app .rc .rc-custombar { display: grid; grid-template-columns: 1fr; gap: 6px; background: transparent; border: 0; padding: 0; }
+html body .ct-app .rc .rc-custombar-k { display: none; }
+html body .ct-app .rc .rc-custombar button { width: 100%; }
+html body .ct-app .rc .rc-custombar .rc-note { margin: 0; font-size: 0.78rem; }
+html body .ct-app .rc .rc-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--st-bg); border: 1px solid var(--st-border); border-radius: 8px; padding: 3px; }
+html body .ct-app .rc .rc-seg button { min-height: 30px; border-radius: 6px; border: 0 !important; background: transparent !important; color: var(--st-muted) !important; font-size: 0.8rem; font-weight: 600; width: auto; margin: 0; padding: 4px 6px; }
+html body .ct-app .rc .rc-seg button[aria-pressed="true"] { background: var(--st-elev) !important; color: var(--text) !important; box-shadow: inset 0 0 0 1px var(--ok); }
+.rc-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+html body .ct-app .rc .rc-look { text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--st-border) !important; background: var(--st-bg) !important; color: var(--st-muted) !important; font-size: 0.78rem; font-weight: 500; width: auto; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .ct-app .rc .rc-look[aria-pressed="true"] { border-color: var(--ok) !important; color: var(--text) !important; font-weight: 600; }
+.rc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.rc-grid2 > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rc-grid2 label { margin: 0; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--st-muted); font-weight: 700; }
+.rc-grid2 select { margin: 0; font-size: 0.82rem; min-width: 0; text-overflow: ellipsis; }
+.rc-panel-foot .rc-note { margin: 0; font-size: 0.76rem; }
+.rc-details { border-top: 1px solid var(--st-border); padding-top: 6px; }
+.rc-details summary { cursor: pointer; font-size: 0.78rem; font-weight: 600; color: var(--st-muted); }
+.rc-details > *:not(summary) { margin-top: 8px; }
+
+.rc-monitor { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.rc-screen { position: relative; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--st-border); border-radius: 10px; overflow: hidden; }
+.rc-screen .rc-canvas { position: absolute; inset: 0; }
+.rc-pills { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; z-index: 2; }
+.rc-pill { font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.02em; }
+.rc-pill.rc-pgm { background: var(--hint); color: #0c0d10; }
+.rc-pill.on { background: rgba(0, 0, 0, 0.6); color: #fff; }
+.rc-pill.off { background: rgba(0, 0, 0, 0.6); color: #a3a8b5; }
+html body .ct-app .rc .rc-guide-btn { position: absolute; top: 10px; right: 10px; z-index: 2; font-size: 0.7rem; padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.6) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; width: auto; margin: 0; }
+html body .ct-app .rc .rc-guide-btn[aria-pressed="true"] { border-color: var(--hint) !important; }
+.rc-safe { position: absolute; inset: 6%; border: 1px dashed rgba(255, 255, 255, 0.35); pointer-events: none; z-index: 1; }
+.rc-screen .rc-camerr { z-index: 3; }
+.rc-vu { flex: 0 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 4px; background: var(--st-panel); border: 1px solid var(--st-border); border-radius: 8px; }
+.rc-vu-k { font: 600 0.6rem/1 ui-monospace, Menlo, monospace; color: var(--st-muted); }
+.rc-vu-bars { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; justify-content: center; gap: 3px; }
+.rc-vu-bar { width: 9px; height: 100%; background: var(--st-bg); border-radius: 3px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.rc-vu-fill { width: 100%; height: 0%; background: linear-gradient(to top, var(--ok), var(--hint) 70%, var(--danger)); }
+
+@media (max-width: 960px) {
+  .rc-studio-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .rc-studio .rc-bar { display: none; }
+}
 html body .ct-app .rc-tab { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 html body .ct-app .rc-tab.on { background: var(--accent) !important; border-color: var(--accent) !important; color: var(--on-accent) !important; }
 @media (max-width: 860px) {
