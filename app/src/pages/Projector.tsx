@@ -7,6 +7,7 @@ import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
 import { LIVE_KEY, liveChannel, readLocalService } from "../lib/liveService";
+import { drawHoldCard } from "../lib/recorder/holdCards";
 
 // The running service's title and date, sent to the Live page with each slide (empty when none is running here)
 const serviceFields = () => { const svc = readLocalService(); return { title: svc?.title ?? "", serviceDate: svc?.serviceDate ?? "" }; };
@@ -110,6 +111,27 @@ const INDEX_KEY = "projectorIndex";
 // The image for the Logo screen, chosen in the presenter window (a data URL kept in this browser)
 export const LOGO_KEY = "projectorLogo";
 const CHURCH_NAME = "Montagnard Bunong Alliance Church";
+
+// The Welcome screen: the Christmas 2026 card, drawn on a canvas each frame (the same drawing as the video's card).
+// It is mounted when the screen comes on, so its words rise in from that moment. The canvas keeps 16:9 in any window.
+function HoldCanvas() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    const canvas = ref.current;
+    if (!ctx || !canvas) return;
+    const since = performance.now();
+    let raf = 0;
+    const frame = () => {
+      const now = performance.now();
+      drawHoldCard(ctx, canvas.width, canvas.height, "welcome", { age: now - since, now });
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} width={1920} height={1080} style={{ width: "100vw", height: "100vh", objectFit: "contain", display: "block" }} />;
+}
 
 // Open the audience window (the screen people see). With second = true, Chrome and Edge move it onto
 // another connected screen and fill it; other browsers open it as a normal window to drag across.
@@ -515,9 +537,7 @@ export default function Projector() {
   }
 
   if (waiting) {
-    let welcome = "Welcome";
-    try { welcome = localStorage.getItem("projectorWelcome") || welcome; } catch { /* storage blocked */ }
-    return <div className="projector-waiting"><div>{welcome}</div><ExitButton show={showExit} /></div>;
+    return <div className="projector-waiting"><HoldCanvas /><ExitButton show={showExit} /></div>;
   }
 
   const slide = clear ? { ...deck.slides[index], rows: [], segs: [], ref: undefined, label: undefined } : deck.slides[index];

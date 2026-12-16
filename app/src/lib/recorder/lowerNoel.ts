@@ -132,13 +132,18 @@ function flake(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number)
 
 // The brand and date box: one fixed slot in every style. "MAAK NOEL" and "2026" never change; the date line is the
 // recording day, so only its words change inside the box.
-const BOX_W = 190, BOX_H = 116, BOX_R = 10;
-const CARD_W = 1040;
-const PAD_X = 28, PAD_Y = 11, GAP = 20, RADIUS = 12;
-const TITLE = 54, SUB = 29, EM = 34; // PAD_Y is smaller so the bar keeps its height with the bigger text
+const BOX_W = 190, BOX_R = 10;
+const PAD = 22, GAP = 20, RADIUS = 12; // one inset on every side: top, bottom, left and right of the card
+const TITLE = 54, SUB = 29, EM = 34;
+const SUB_GAP = 17.5; // title baseline to the first subtitle row
 const SUB_LINES = 2; // a verse to be read wraps to at most two lines
-const TEXT_H = TITLE * 1.1 + 4 + SUB_LINES * SUB * 1.35;
 const BRAND = "MAAK NOEL";
+
+// The height of a title's capital letters in the serif, so the text block can start on the cap line
+function titleCap(ctx: CanvasRenderingContext2D, s: number): number {
+  ctx.font = `700 ${TITLE * s}px ${SERIF}`;
+  return ctx.measureText("H").actualBoundingBoxAscent || TITLE * 0.66 * s;
+}
 
 // The mark slot, sized from its widest text
 function markWidth(ctx: CanvasRenderingContext2D, mark: Mark, s: number): number {
@@ -160,21 +165,23 @@ function twoLines(ctx: CanvasRenderingContext2D, lines: string[], max: number): 
   return lines.length <= SUB_LINES ? lines : [lines[0], fit(ctx, lines.slice(1).join(" "), max)];
 }
 
-// The brand box: MAAK NOEL / 2026 / DEC 15 (the recording day), centred in a fixed frame
-function drawBrandBox(ctx: CanvasRenderingContext2D, x: number, y0: number, s: number, d: ReturnType<typeof noelDate>) {
-  const w = BOX_W * s, h = BOX_H * s, mid = x + w / 2, sp = 0.18 * 14 * s;
+// The brand box: MAAK NOEL / 2026 / DEC 15 (the recording day). Its top and bottom edges are the text block's
+// top (the title's cap line) and bottom (the last subtitle baseline); its three lines are centred between them.
+function drawBrandBox(ctx: CanvasRenderingContext2D, x: number, y0: number, w: number, h: number, s: number, d: ReturnType<typeof noelDate>) {
+  const mid = x + w / 2, my = y0 + h / 2, sp = 0.18 * 14 * s;
   ctx.fillStyle = "rgba(255, 250, 240, 0.06)";
   ctx.beginPath(); ctx.roundRect(x, y0, w, h, BOX_R * s); ctx.fill();
   ctx.strokeStyle = "rgba(232, 201, 126, 0.5)"; ctx.lineWidth = 1 * s;
   ctx.beginPath(); ctx.roundRect(x, y0, w, h, BOX_R * s); ctx.stroke();
+  const b1 = my - 29 * s, b2 = b1 + 40 * s, b3 = b1 + 68 * s; // the lines' baselines; their ink is centred on the box
   ctx.textAlign = "center";
   ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, sp);
-  ctx.fillStyle = GOLD; ctx.fillText(BRAND, mid + sp / 2, y0 + 34 * s);
+  ctx.fillStyle = GOLD; ctx.fillText(BRAND, mid + sp / 2, b1);
   setSpacing(ctx, 0);
   ctx.font = `700 ${34 * s}px ${SERIF}`; ctx.fillStyle = "#ffffff";
-  ctx.fillText("2026", mid, y0 + 74 * s);
+  ctx.fillText("2026", mid, b2);
   ctx.font = `700 ${14 * s}px ${SANS}`; setSpacing(ctx, sp);
-  ctx.fillStyle = GOLD; ctx.fillText(d.dayLine, mid + sp / 2, y0 + 102 * s);
+  ctx.fillStyle = GOLD; ctx.fillText(d.dayLine, mid + sp / 2, b3);
   setSpacing(ctx, 0);
   ctx.textAlign = "left";
 }
@@ -189,8 +196,8 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   const t = now / 1000;
   const d = noelDate(when);
   const left = 0, bottom = H;
-  const padX = PAD_X * s, padY = PAD_Y * s, gap = GAP * s, R = RADIUS * s;
-  const cardW = CARD_W * s;
+  const padX = PAD * s, padY = PAD * s, gap = GAP * s, R = RADIUS * s;
+  const cardW = (ctx.canvas?.width || (H * 16) / 9); // full width of the video (16:9)
   const boxW = BOX_W * s;
 
   ctx.save();
@@ -198,7 +205,9 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
   ctx.textAlign = "left";
 
   const markW = markWidth(ctx, spec.mark, s);
-  const cardH = Math.max(TEXT_H * s, BOX_H * s) + 2 * padY;
+  const capH = titleCap(ctx, s);
+  const block = capH + SUB_GAP * s + EM * 1.95 * s; // the text, from the title's cap line to the last subtitle baseline
+  const cardH = block + 2 * padY;
   const top = bottom - cardH;
   const cy = top + cardH / 2;
   const textMax = cardW - 2 * padX - boxW - markW - 2 * gap;
@@ -267,22 +276,23 @@ export function drawNoel(ctx: CanvasRenderingContext2D, style: NoelStyle, cap: C
 
   // Brand box (fixed slot)
   const dx = cx0 + padX;
-  drawBrandBox(ctx, dx, cy - (BOX_H * s) / 2, s, d);
+  const textY0 = top + padY; // the title's cap line, which is also the top of the brand box
+  drawBrandBox(ctx, dx, textY0, boxW, block, s, d);
 
   // Text: anchored to the top of the panel, so the lines stay put when the words change.
   // It reveals from its left edge, like the Christmas strip.
   const tx = dx + boxW + gap;
-  const textY0 = top + padY;
   ctx.save();
   ctx.beginPath(); ctx.rect(tx - 2 * s, top - 2 * s, (textW + 4 * s) * reveal, cardH + 4 * s); ctx.clip();
   ctx.globalAlpha = Math.min(1, reveal * 1.25);
-  const titleBase = textY0 + TITLE * s * 0.85;
+  const titleBase = textY0 + capH;
   ctx.font = `700 ${TITLE * s}px ${SERIF}`; ctx.fillStyle = TITLE_COLOR;
   ctx.fillText(title, tx, titleBase);
-  const subTop = textY0 + TITLE * 1.1 * s + 4 * s;
+  const subTop = titleBase + SUB_GAP * s;
   if (reading && readLines.length) {
     ctx.font = `400 ${SUB * s}px ${SANS}`; ctx.fillStyle = READ_COLOR;
-    readLines.forEach((line, k) => ctx.fillText(line, tx, subTop + SUB * s * 0.85 + k * SUB * s * 1.35));
+    // The first row sits on the same baseline as the date row; a second line ends on the box's bottom edge
+    readLines.forEach((line, k) => ctx.fillText(line, tx, subTop + EM * s * 0.8 + k * SUB * s * 1.35));
   } else {
     ctx.font = `400 ${SUB * s}px ${SANS}`; ctx.fillStyle = SUB_COLOR;
     ctx.fillText(d.long, tx, subTop + EM * s * 0.8);

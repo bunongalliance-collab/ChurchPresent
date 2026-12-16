@@ -9,6 +9,8 @@ import { useChurch } from "../lib/church";
 import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
+import { drawHoldCard, type HoldKind } from "../lib/recorder/holdCards";
+import churchLogo from "../assets/church-logo.png?url";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
 // Recorder: the camera (a camcorder through a capture card, or a webcam) with the current Program Order item as a
@@ -106,6 +108,21 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
   const [lowerStyle, setLowerStyle] = useState<LowerStyle>("classic");
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
+  // The operator's own full-screen cards for the video (Logo or Welcome). Separate from the presenter's screens.
+  // The draw loop reads cardRef; the buttons set both.
+  const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
+  const cardRef = useRef<{ kind: HoldKind | null; since: number }>({ kind: null, since: 0 });
+  const logoImg = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const im = new Image();
+    im.onload = () => { logoImg.current = im; };
+    im.src = churchLogo;
+  }, []);
+  function showCard(kind: HoldKind) {
+    const next = videoCard === kind ? null : kind;
+    setVideoCard(next);
+    cardRef.current = { kind: next, since: performance.now() };
+  }
   useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
   const [liveNow, setLiveNow] = useState(Date.now());
@@ -168,7 +185,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     () => (custom.title.trim() ? { title: custom.title.trim(), subtitle: custom.subtitle.trim() } : null),
     [custom],
   );
-  const caption = hidden ? null
+  // A full-screen card on the video hides the lower third; the presenter's logo and welcome do not
+  const caption = hidden || videoCard ? null
     : customOn ? customCaption
     : hideCaption(screen) ? null
     : captionAt(outline, screen.index, cues);
@@ -302,6 +320,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const stopTicker = startTicker(fps, () => {
       const t = performance.now();
       drawn++;
+      const card = cardRef.current;
+      if (card.kind) {
+        // The operator's card fills the whole frame in place of the camera
+        drawHoldCard(ctx, W, H, card.kind, { age: t - card.since, now: t, logo: logoImg.current });
+        return;
+      }
       const v = videoRef.current;
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, W, H);
@@ -388,12 +412,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const slowCam = camFps > 0 && camFps < fps * 0.8 && !lowFps;
   const slowDraw = !!rec && drawFps > 0 && drawFps < fps * 0.85;
   const status = problem ? problem
+    : videoCard ? `The video shows the ${videoCard === "logo" ? "logo" : "welcome"} screen: lower third hidden.`
     : !connected ? (follow === "code" ? "Connecting to the presenter's computer… (both computers need internet, and the presentation must be showing)"
       : follow === "church" ? (liveRow?.active ? "Waiting for the service's screen window. It must be open on the presenter's computer." : "No service running. Start one on the Program page.")
       : "Waiting for the screen window. Start the service on the Program page.")
     : !outline?.length ? "No Program Order in this presentation. Start the service on the Program page."
     : screen.blackout ? "Screen is black: lower third hidden."
-    : screen.waiting || screen.logo ? "Screen shows the welcome or logo: lower third hidden."
     : hidden ? "Lower third hidden (press H to show)." : "Following the presentation.";
 
   // The custom text bar: in the Lower third screen on a phone, beside the preview on a desktop
@@ -565,6 +589,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       <h2>Lower third</h2>
       {phone && customBar}
       <section className="rc-sec">
+        <h3>Video screens</h3>
+        <div className="rc-cards">
+          <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
+            onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
+          <button type="button" className={videoCard === "welcome" ? "secondary" : "primary"} aria-pressed={videoCard === "welcome"}
+            onClick={() => showCard("welcome")}>{videoCard === "welcome" ? "Take off welcome" : "Welcome screen"}</button>
+        </div>
+        <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
+      </section>
+      <section className="rc-sec">
         <h3>Presentation</h3>
         <fieldset className="rc-mode">
           <legend>Presentation is on</legend>
@@ -679,7 +713,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 {page === "live" && <p className="rc-service" role="status">{serviceLine}</p>}
                 <div className="rc-chips" aria-label="Status">
                   <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)}` : "Not recording"}</span>
-                  <span className={`rc-chip${hidden ? "" : " on"}`}>{hidden ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
+                  <span className={`rc-chip${hidden ? "" : " on"}`}>{hidden || videoCard ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
                   <span className="rc-chip">{follow === "local" ? "Following this computer" : follow === "code" ? "Following another computer" : "Following the church's service"}</span>
                 </div>
               </div>
@@ -764,6 +798,19 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </section>
 
               <section className="rc-panel">
+                <div className="rc-panel-head">
+                  <h3 className="rc-label">Video screens</h3>
+                </div>
+                <div className="rc-cards">
+                  <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
+                    onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
+                  <button type="button" className={videoCard === "welcome" ? "secondary" : "primary"} aria-pressed={videoCard === "welcome"}
+                    onClick={() => showCard("welcome")}>{videoCard === "welcome" ? "Take off welcome" : "Welcome screen"}</button>
+                </div>
+                <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
+              </section>
+
+              <section className="rc-panel">
                 <h3 className="rc-label">Source</h3>
                 <div className="rc-seg" role="group" aria-label="Presentation source">
                   <button type="button" aria-pressed={follow === "local"} title="This computer" onClick={() => setFollow("local")}>Local</button>
@@ -834,7 +881,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <video ref={videoRef} muted playsInline className="rc-video" />
                 <div className="rc-pills">
                   <span className="rc-pill rc-pgm">PGM</span>
-                  <span className={`rc-pill ${hidden ? "off" : "on"}`}>{hidden ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
+                  <span className={`rc-pill ${hidden ? "off" : "on"}`}>{hidden || videoCard ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
                 </div>
                 <button type="button" className="rc-guide-btn" aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
                 {guides && <div className="rc-safe" aria-hidden="true" />}

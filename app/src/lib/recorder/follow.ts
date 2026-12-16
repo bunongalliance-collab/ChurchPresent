@@ -117,4 +117,6 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
   return { connected, screen, outline, cues, problem, presenter };
 }
 
-export const hideCaption = (s: ScreenState) => s.blackout || s.waiting || s.logo;
+// Only a black screen hides the video's lower third. The presenter's logo and welcome screens are for the projector,
+// so they do not change the video; the operator has its own Logo and Welcome buttons for the video.
+export const hideCaption = (s: ScreenState) => s.blackout;

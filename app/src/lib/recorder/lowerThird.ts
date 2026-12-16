@@ -2,7 +2,10 @@
 // like a news broadcast name bar. Pure lookup plus canvas drawing; no React.
 import type { DeckItem, ProjSlide } from "../../pages/Projector";
 import { stripMarkers } from "../richtext";
-import { fit, wrapLines, ease } from "./lowerText";
+import { fit, wrapLines } from "./lowerText";
+
+// Smooth start and end (no fast jump at either end), so the changes stay subtle
+const soft = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 import { drawNoel, isNoelStyle, NOEL_STYLES, type NoelStyle } from "./lowerNoel";
 
 // read: a verse shown in place of the subtitle while it is read (ms = reading time)
@@ -64,11 +67,11 @@ export const DEFAULT_LOOK: LowerThirdLook = {
   panel: "rgba(18, 46, 37, 0.88)", accent: "#F2C14E", title: "#FFFFFF", subtitle: "#D3E7DB", font: "Nunito, Arial, sans-serif",
 };
 
-const IN_MS = 450;
-const OUT_MS = 250;
+const IN_MS = 900; // subtle: the bar eases in and out over about a second
+const OUT_MS = 700;
 // The Christmas style is slower and softer
-const SLOW_IN_MS = 800;
-const SLOW_OUT_MS = 550;
+const SLOW_IN_MS = 1100;
+const SLOW_OUT_MS = 800;
 
 // Keeps what is on screen and animates between captions: the old bar slides out, then the new one slides in.
 export class LowerThird {
@@ -98,10 +101,10 @@ export class LowerThird {
     const t = now - this.t0;
     const inMs = this.slow ? SLOW_IN_MS : IN_MS;
     const outMs = this.slow ? SLOW_OUT_MS : OUT_MS;
-    if (this.phase === "in") { if (t >= inMs) { this.phase = "idle"; return 1; } return ease(t / inMs); }
+    if (this.phase === "in") { if (t >= inMs) { this.phase = "idle"; return 1; } return soft(t / inMs); }
     if (this.phase === "out") {
       if (t >= outMs) { this.startIn(now); return 0; }
-      return 1 - ease(t / outMs);
+      return 1 - soft(t / outMs);
     }
     return this.shown ? 1 : 0;
   }
@@ -121,8 +124,9 @@ export class LowerThird {
     const bottom = 0;
     const serif = style === "serif" || style === "cream" || style === "bare";
     const fam = serif ? SERIF : style === "classic" ? look.font : SANS;
-    const titlePx = (serif ? 66 : 62) * s;
-    const subPx = (serif ? 38 : style === "caps" ? 29 : 40) * s;
+    // The same text sizes and height as the Noel bars, and the bar spans the full width of the video
+    const titlePx = 54 * s;
+    const subPx = 29 * s;
     const padX = (style === "classic" ? 34 : style === "glass" ? 44 : style === "bare" ? 8 : style === "caps" ? 48 : 48) * s;
     const accentW = style === "classic" ? 14 * s : 0;
     const maxText = W - 2 * margin - accentW - 2 * padX;
@@ -130,7 +134,6 @@ export class LowerThird {
     ctx.textBaseline = "alphabetic";
     ctx.font = `700 ${titlePx}px ${fam}`;
     const title = fit(ctx, cap.title, maxText);
-    const tw = ctx.measureText(title).width;
     const spaced = style === "caps" && "letterSpacing" in ctx;
     if (spaced) ctx.letterSpacing = `${3 * s}px`;
     ctx.font = `400 ${subPx}px ${fam}`;
@@ -140,14 +143,10 @@ export class LowerThird {
       ? wrapLines(ctx, style === "caps" ? cap.read!.text.toUpperCase() : cap.read!.text, maxText)
       : cap.subtitle ? [fit(ctx, style === "caps" ? cap.subtitle.toUpperCase() : cap.subtitle, maxText)] : [];
     const sub = subLines.length ? subLines.join(" ") : "";
-    const sw = subLines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0);
     const lh = subPx * 1.3;
     if (spaced) ctx.letterSpacing = "0px";
-    const boxW = accentW + 2 * padX + Math.max(tw, sw);
-    const boxH0 = style === "classic" ? (sub ? 150 : 104) * s
-      : style === "bare" ? (sub ? 140 : 100) * s
-      : style === "caps" ? (sub ? 170 : 120) * s
-      : (sub ? 196 : 132) * s;
+    const boxW = W; // full width of the video
+    const boxH0 = 164 * s; // the Noel bars' height (its card with two subtitle lines)
     // A wrapped verse makes the bar taller: it grows upward, and its bottom edge stays where it is
     const boxH = boxH0 + Math.max(0, subLines.length - 1) * lh;
     const x = margin - (1 - p) * (boxW * 0.35);
@@ -159,7 +158,7 @@ export class LowerThird {
       : style === "caps" ? 74
       : style === "cream" ? (sub ? 84 : 88)
       : (sub ? 84 : 88)) * s;
-    const subY = y + (style === "classic" ? 122 : style === "bare" ? 128 : style === "caps" ? 130 : style === "cream" ? 150 : 150) * s;
+    const subY = y + 150 * s;
 
     if (style === "classic") {
       ctx.fillStyle = look.panel;
@@ -265,19 +264,16 @@ export class LowerThird {
     const textMax = W - 2 * left - badgeW + overlap - stripPadL - stripPadR;
     ctx.font = `700 ${NAME}px ${SANS}`;
     const name = fit(ctx, cap.title, textMax);
-    const nameW = ctx.measureText(name).width; // measured now, while the title's font is set
     // The subtitle (or the verse being read) is measured with the spacing it is drawn with
     const roleSize = reading ? READ : ROLE;
     const roleFont = `${reading ? 400 : 700} ${roleSize}px ${SANS}`;
     const roleLh = reading ? READ * 1.3 : ROLE * 1.25;
     const GAP = 12 * s; // from the title's baseline to the top of the subtitle's capitals
     let roleLines: string[] = [];
-    let roleWidths: number[] = [];
     if (reading || cap.subtitle) {
       ctx.font = roleFont;
       if (!reading) setSpacing(0.05 * ROLE);
       roleLines = reading ? wrapLines(ctx, cap.read!.text, textMax) : [fit(ctx, cap.subtitle.toUpperCase(), textMax)];
-      roleWidths = roleLines.map((l) => ctx.measureText(l).width);
       setSpacing(0);
     }
     // The strip is tall enough for the title, the gap, every subtitle line and a little room below the last line
@@ -286,9 +282,9 @@ export class LowerThird {
       ? nameBaseRel + GAP + roleSize * 0.72 + (roleLines.length - 1) * roleLh + roleSize * 0.3
       : nameBaseRel + NAME * 0.25;
     const stripH = bottomRel + padY;
-    const stripW = stripPadL + Math.max(nameW, ...roleWidths) + stripPadR;
-    const top = bottom - stripH;
     const stripX = left + badgeW - overlap;
+    const stripW = W - stripX; // the strip runs to the right edge of the video
+    const top = bottom - stripH;
 
     // Strip, revealed from its left edge
     // Soft start and end: the strip eases in and out, and fades with its reveal

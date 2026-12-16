@@ -5261,3 +5261,6 @@ html body .ct-app .sc-pick-text strong { white-space: normal; overflow-wrap: any
 html body .photo-bg .photo-bg-thumb { width: 34px !important; height: 23px !important; min-width: 0 !important; padding: 0 !important; border: 1px solid var(--line) !important; border-radius: 6px !important; background-color: var(--sunken) !important; background-size: cover !important; background-position: center !important; box-shadow: none !important; }
 html body .photo-bg .photo-bg-thumb:hover { border-color: var(--accent) !important; }
 html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
+
+/* Video screens (Recorder): the Logo and Welcome buttons */
+.rc-cards { display: flex; flex-wrap: wrap; gap: 8px; }
