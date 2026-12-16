@@ -12,6 +12,35 @@ export const LIVE_KEY = "liveService";
 export interface LocalService { churchId: string; title: string; serviceDate: string; startedAt: number }
 export interface LiveRow { churchId: string; title: string; serviceDate: string; startedAt: string; active: boolean }
 
+// Which service a title and date name. The date must match exactly; the title ignores spacing and capitals.
+export interface ServiceRef { title: string; serviceDate: string }
+export function sameService(a: ServiceRef, b: ServiceRef): boolean {
+  const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return a.serviceDate === b.serviceDate && norm(a.title) === norm(b.title);
+}
+
+// The program open in this browser's Program page (its saved draft), as a service: the cover label and the date
+export function programRefOf(raw: string | null): ServiceRef | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as { coverKind?: unknown; date?: unknown } | null;
+    if (!v || typeof v.date !== "string" || !v.date) return null;
+    return { title: typeof v.coverKind === "string" ? v.coverKind : "", serviceDate: v.date };
+  } catch {
+    return null;
+  }
+}
+
+// "2026-12-13" → "Sun 13 Dec" (empty when the date is missing or not a date). Noon avoids time-zone day shifts.
+export function serviceDateLabel(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return "";
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+}
+
 // The channel the screen window and the Live page share for one church (the church id is public, as it is in the Nau Mpro App)
 export const liveChannel = (churchId: string) => `church-live-${churchId}`;
 

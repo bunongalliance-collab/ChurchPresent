@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { remoteChannel, type RemoteState } from "../remote";
-import { liveChannel } from "../liveService";
+import { liveChannel, type ServiceRef } from "../liveService";
 import { loadDeck, PROJECTOR_KEY, type DeckItem, type ProjDeck } from "../../pages/Projector";
 import { slideCue, type SlideCue } from "./lowerThird";
 
@@ -21,6 +21,7 @@ export interface Follow {
   outline: DeckItem[] | undefined;
   cues: SlideCue[] | undefined; // each slide's passage reference and section label
   problem: string; // why following cannot start (shown to the person), or ""
+  presenter: ServiceRef | null; // the service the presenter's screen reports (church mode; null when not reported)
 }
 
 const LOCAL_CHANNEL = "church-projector";
@@ -48,6 +49,7 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
   const [outline, setOutline] = useState<DeckItem[] | undefined>(() => (mode === "local" ? loadDeck()?.outline : undefined));
   const [cues, setCues] = useState<SlideCue[] | undefined>(() => (mode === "local" ? cuesOf(loadDeck()) : undefined));
   const [connected, setConnected] = useState(false);
+  const [presenter, setPresenter] = useState<ServiceRef | null>(null);
   const c = cleanCode(code);
   const problem = followProblem(mode, !!supabase, c, churchId, typeof BroadcastChannel !== "undefined");
   // The channel this mode listens on ("" when none): the presenter's pairing code, or the church's live service
@@ -101,6 +103,9 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
       setScreen({ index: s.index ?? 0, blackout: !!s.blackout, waiting: !!s.waiting, logo: !!s.logo });
       setOutline(s.items);
       setCues(s.cues);
+      // Older screen windows send no title or date: then nothing is reported
+      const p = payload as Partial<ServiceRef>;
+      setPresenter(p.serviceDate || p.title ? { title: p.title ?? "", serviceDate: p.serviceDate ?? "" } : null);
     });
     // role: the screen window answers, but does not count this as a phone in the presenter's panel
     const hello = () => void ch.send({ type: "broadcast", event: "hello", payload: { role: "follower" } });
@@ -109,7 +114,7 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
     return () => { window.clearInterval(t); void sb.removeChannel(ch); setConnected(false); };
   }, [channel]);
 
-  return { connected, screen, outline, cues, problem };
+  return { connected, screen, outline, cues, problem, presenter };
 }
 
 export const hideCaption = (s: ScreenState) => s.blackout || s.waiting || s.logo;

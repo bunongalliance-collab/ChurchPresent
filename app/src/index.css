@@ -2726,6 +2726,9 @@ html body .lv2-show .lv2-show-items li[class^="show-"] { color: var(--text); pad
 button.primary.rc-stop { background: var(--danger); border-color: var(--danger); }
 .rc-msg { background: var(--accent-soft); color: var(--on-soft); padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }
 .rc-msg.rc-error { background: rgb(var(--danger-rgb) / 0.12); color: var(--danger); }
+.rc-msg.rc-warn { background: var(--sunken); color: var(--hint); }
+/* A long service title is cut to one line; the full title shows on hover */
+.rc-msg .rc-cut { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .rc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .rc-stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
 .rc-canvas { display: block; width: 100%; height: 100%; }

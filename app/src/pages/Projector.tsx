@@ -8,6 +8,9 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
 import { LIVE_KEY, liveChannel, readLocalService } from "../lib/liveService";
 
+// The running service's title and date, sent to the Live page with each slide (empty when none is running here)
+const serviceFields = () => { const svc = readLocalService(); return { title: svc?.title ?? "", serviceDate: svc?.serviceDate ?? "" }; };
+
 // A slide as saved by the lyrics page (and later the scripture and builder pages).
 // rows: plain lines. segs: optional formatted segments per line (scripture decks).
 export interface Seg { text: string; f?: { bold?: boolean; italic?: boolean; underline?: boolean; color?: string; highlight?: string } | null }
@@ -392,7 +395,7 @@ export default function Projector() {
     if (presenter || !deck) return;
     const payload = stateFor(deck, { index, blackout, waiting, logo, clear, locked });
     if (remoteRef.current) void remoteRef.current.send({ type: "broadcast", event: "state", payload });
-    if (liveRef.current) void liveRef.current.send({ type: "broadcast", event: "state", payload });
+    if (liveRef.current) void liveRef.current.send({ type: "broadcast", event: "state", payload: { ...payload, ...serviceFields() } });
   }, [index, blackout, waiting, logo, clear, locked, presenter, deck]);
 
   // The running service (Start service on the Program page): while it runs on this computer, this window also sends
@@ -408,7 +411,7 @@ export default function Projector() {
     const sb = supabase;
     if (presenter || !deck || !sb || replaced || !liveChurch) return;
     const lc = sb.channel(liveChannel(liveChurch), { config: { broadcast: { self: false } } });
-    const sendState = () => void lc.send({ type: "broadcast", event: "state", payload: stateFor(deck, latest.current) });
+    const sendState = () => void lc.send({ type: "broadcast", event: "state", payload: { ...stateFor(deck, latest.current), ...serviceFields() } });
     // A Live page that joins asks for the current state, and gets it at once
     lc.on("broadcast", { event: "hello" }, () => sendState());
     lc.subscribe((status) => { if (status === "SUBSCRIBED") sendState(); });

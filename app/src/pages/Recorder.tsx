@@ -6,7 +6,8 @@ import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { useChurch } from "../lib/church";
-import { useLiveRow } from "../lib/liveService";
+import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
+import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
@@ -63,8 +64,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const followOf = (v: unknown): FollowMode => (v === "code" || v === "church" ? v : "local");
   const [follow, setFollow] = useState<FollowMode>(() => (page === "live" ? "church" : followOf(readPrefs().follow)));
   const [code, setCode] = useState(() => cleanCode(readPrefs().code));
-  const { connected, screen, outline, cues, problem } = useFollowPresenter(follow, code, churchId);
+  const { connected, screen, outline, cues, problem, presenter } = useFollowPresenter(follow, code, churchId);
   const liveRow = useLiveRow(page === "live" ? churchId : "").row;
+  // The program open in this browser's Program page. Church mode warns when it is not the presenter's service.
+  const openProgram = (() => { try { return programRefOf(localStorage.getItem(PROGRAM_DRAFT_KEY)); } catch { return null; } })();
+  const mismatch = follow === "church" && connected && presenter && openProgram && !sameService(presenter, openProgram) ? { presenter, openProgram } : null;
+  const svcLabel = (r: ServiceRef) => [serviceDateLabel(r.serviceDate) || r.serviceDate, r.title].filter(Boolean).join(" · ");
   const overlayCode = follow === "code" ? code : getRemoteCode();
   const overlayUrl = `${window.location.origin}${import.meta.env.BASE_URL}#lowerthird:${overlayCode}`;
   const [hidden, setHidden] = useState(false);
@@ -385,7 +390,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
             {page === "live" && (
               <p className="rc-service" role="status">
-                {follow !== "church" || problem ? "Live page" : connected ? <><span className="rc-follow-dot" aria-hidden="true" />Following <strong>{liveRow?.title || "the service"}</strong></>
+                {follow !== "church" || problem ? "Live page" : connected ? <><span className="rc-follow-dot" aria-hidden="true" />Following <strong>{liveRow?.title || "the service"}</strong>{liveRow?.serviceDate && serviceDateLabel(liveRow.serviceDate) && <> · {serviceDateLabel(liveRow.serviceDate)}</>}</>
                   : liveRow?.active ? <>Service <strong>{liveRow.title}</strong> · waiting for its screen</>
                   : "No service running. Start one on the Program page."}
               </p>
@@ -411,13 +416,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <button type="button" className="primary" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
                 <button type="button" className="secondary" onClick={() => setLiveConfirm(false)}>Cancel</button>
               </>
-            ) : !session ? (
-              <span className="rc-note">Sign in to go live</span>
-            ) : !isAdmin ? (
-              <span className="rc-note">Only church admins can go live</span>
-            ) : (
+            ) : isAdmin ? (
               <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
-            )}
+            ) : null}
             <button type="button" className="secondary" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
             {rec ? (
               <>
@@ -466,6 +467,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
         {liveConfirm && <p className="rc-msg" role="status">Going live{relay?.page ? ` on ${relay.page}` : " on Facebook"}. Check the picture below, then confirm.</p>}
         {saved && <p className="rc-msg" role="status">{saved}</p>}
+        {mismatch && <p className="rc-msg rc-warn" role="status">Presenter is showing <span className="rc-cut" title={svcLabel(mismatch.presenter)}>{svcLabel(mismatch.presenter)}</span>; your open program is <span className="rc-cut" title={svcLabel(mismatch.openProgram)}>{svcLabel(mismatch.openProgram)}</span> (lower third still follows presenter).</p>}
 
         <div className="rc-title">
           <label htmlFor="rc-title">Sermon title</label>
