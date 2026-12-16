@@ -100,7 +100,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [guides, setGuides] = useState(false);
   // On a phone the page has three plain screens in a bottom bar: Record, Lower third, Setup
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches);
-  const [phoneTab, setPhoneTab] = useState<"record" | "lower" | "setup">(() => readSetup().phoneTab);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 860px)");
     const on = () => setPhone(mq.matches);
@@ -114,6 +113,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The draw loop reads cardRef; the buttons set both.
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
   const [cardSolid, setCardSolid] = useState(false);
+  // Phone: the file name stays hidden until Rename is tapped. The default name is the date and time.
+  const [renaming, setRenaming] = useState(false);
+  const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
   const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean }>({ kind: null, since: 0, solid: false });
   const logoImg = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
@@ -197,7 +199,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [custom, setCustom] = useState(() => readSetup().custom);
   const [customOn, setCustomOn] = useState(false);
   // Keep the setup in this browser so it is still there after leaving the page
-  useEffect(() => { writeSetup({ custom, lowerStyle, hidden, phoneTab }); }, [custom, lowerStyle, hidden, phoneTab]);
+  useEffect(() => { writeSetup({ custom, lowerStyle, hidden }); }, [custom, lowerStyle, hidden]);
   const customCaption = useMemo<Caption | null>(
     () => (custom.title.trim() ? { title: custom.title.trim(), subtitle: custom.subtitle.trim() } : null),
     [custom],
@@ -611,7 +613,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const lowerCard = (
     <div className="rc-card">
       <h2>Lower third</h2>
-      {phone && customBar}
       <section className="rc-sec">
         <h3>Video screens</h3>
         <div className="rc-cards">
@@ -758,7 +759,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                     <span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}
                   </span>
                 )}
-                {liveButtons}
                 {rec && <span className="rc-live" role="status"><span className="rc-dot" aria-hidden="true" />REC {clock(now - rec.start)} · {size(bytes)}</span>}
               </div>
             </header>
@@ -780,12 +780,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         )}
         {helpDialog}
         {messages}
-        {phone && (
-          <div className="rc-title">
-            {sermonInput}
-            <p className="rc-note">Names the recording on this computer. It is not sent to Facebook.</p>
-          </div>
-        )}
 
         {phone ? (
           <div className="rc-grid">
@@ -800,20 +794,41 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <span className="rc-now-k">On screen now</span>
                 {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
               </div>
+              <div className="rc-actions rc-phone-record">{liveButtons}</div>
             </div>
             <aside className="rc-side">
-              {/* The three buttons stay at the bottom. Tapping one slides its screen up; tapping the open one again closes it. */}
-              {phoneTab === "setup" && (
-                <>
+              <section className="rc-card rc-switch-card" aria-label="Lower third">
+                <div className="rc-switch-row">
+                  <div>
+                    <div className="rc-switch-title" id="rc-lt-switch-label">Lower third</div>
+                    <div className="rc-note">Show name and title bar on screen</div>
+                  </div>
+                  <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
+                    onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
+                </div>
+              </section>
+              {customBar}
+              <section className="rc-card rc-file-card" aria-label="Saved file">
+                <div className="rc-switch-row">
+                  <div>
+                    <div className="rc-switch-title">Saved file</div>
+                    <div className="rc-file-name">{titledFileName(fileBase, title)}</div>
+                  </div>
+                  <button type="button" className="secondary" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>{renaming ? "Done" : "Rename"}</button>
+                </div>
+                {renaming && sermonInput}
+              </section>
+              <details className="rc-more">
+                <summary>More options and setup</summary>
+                <div className="rc-more-body">
+                  {lowerCard}
                   {cameraCard}
                   {qualityCard}
                   {streamCards}
-                </>
-              )}
-              {phoneTab === "lower" && lowerCard}
-              {phoneTab !== "record" && (
-                <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
-              )}
+                </div>
+              </details>
+              <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
+              <p className="rc-note">Names the recording on this computer. It is not sent to Facebook.</p>
             </aside>
           </div>
         ) : (
@@ -951,14 +966,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               })}
             </div>
           </section>
-        )}
-        {phone && (
-          <nav className="rc-tabs" aria-label="Recorder sections">
-            {([["record", "Record"], ["lower", "Lower third"], ["setup", "Setup"]] as const).map(([id, label]) => (
-              <button key={id} type="button" id={`rc-tab-${id}`} className={`rc-tab${phoneTab === id ? " on" : ""}`} aria-pressed={phoneTab === id}
-                onClick={() => setPhoneTab((cur) => (cur === id && id !== "record" ? "record" : id))}>{label}</button>
-            ))}
-          </nav>
         )}
       </div>
     </>

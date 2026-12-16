@@ -5277,3 +5277,53 @@ html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid va
 .leave-warn-btn:hover { border-color: var(--muted); }
 .leave-warn-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .leave-warn-danger { background: var(--danger); color: var(--panel); border-color: var(--danger); }
+
+/* Live page on a phone: one page. Preview, custom text, Lower third switch, then More options and setup. */
+.rc-switch-card { padding: 12px 14px; }
+.rc-switch-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rc-switch-row > div:first-child { flex: 1 1 auto; min-width: 0; }
+.rc-switch-title { font-weight: 700; color: var(--text); }
+.rc-switch { position: relative; flex: 0 0 auto; width: 56px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--ctrl); cursor: pointer; }
+.rc-switch[aria-checked="true"] { background: var(--ok); }
+.rc-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rc-switch-knob { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--panel); transition: transform 0.15s; }
+.rc-switch[aria-checked="true"] .rc-switch-knob { transform: translateX(24px); }
+.rc-more { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.rc-more > summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-weight: 700; color: var(--text); }
+.rc-more > summary::-webkit-details-marker { display: none; }
+.rc-more > summary::after { content: "›"; font-size: 22px; color: var(--muted); transform: rotate(90deg); transition: transform 0.15s; }
+.rc-more[open] > summary::after { transform: rotate(270deg); }
+.rc-more-body { display: grid; gap: 12px; padding: 4px 14px 14px; border-top: 1px solid var(--line); min-width: 0; }
+.rc-more-body .rc-card { box-shadow: none; }
+@media (max-width: 860px) {
+  .rc, .rc-grid, .rc-main, .rc-side, .rc-actions { min-width: 0; max-width: 100%; }
+  .rc-actions { flex-wrap: wrap; }
+  .rc-actions > button.rc-rec, .rc-actions > button.rc-stop, .rc-actions > button.rc-live-stop { flex: 1 1 100%; min-height: 56px; font-size: 18px; font-weight: 800; }
+}
+/* Phone one-page overrides: the Live page's button rules are more specific, so these match them */
+@media (max-width: 860px) {
+  html body .ct-app .rc .rc-switch-row > div:first-child { flex: 1 1 auto; min-width: 0; }
+  html body .ct-app .rc .rc-switch-row .rc-switch { width: 56px; min-width: 56px; height: 32px; min-height: 32px; flex: 0 0 56px; padding: 0; }
+  html body .ct-app .rc .rc-actions .rc-rec,
+  html body .ct-app .rc .rc-actions .rc-stop,
+  html body .ct-app .rc .rc-actions .rc-live-stop { width: 100%; min-height: 56px; font-size: 18px; font-weight: 800; }
+}
+/* Phone one-page: the side panel sits in the page, not as a sheet over it (the tab bar is gone) */
+@media (max-width: 860px) {
+  html body .ct-app .rc .rc-side { position: static; bottom: auto; left: auto; right: auto; z-index: auto; max-height: none; overflow: visible; box-shadow: none; background: transparent; border: 0; border-radius: 0; padding: 0; }
+  html body .ct-app .rc .rc-switch-row .rc-switch { background: var(--ctrl); }
+  html body .ct-app .rc .rc-switch-row .rc-switch[aria-checked="true"] { background: var(--ok); }
+  html body .ct-app .rc .rc-switch-row .rc-switch-knob { background: var(--panel); }
+}
+.rc-file-card { padding: 12px 14px; }
+.rc-file-name { margin-top: 2px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-phone-record { margin-top: 12px; }
+@media (max-width: 860px) {
+  /* The preview sits in the page, as in the design (it used to be pinned under the header) */
+  html body .ct-app .rc .rc-stage { position: relative; top: auto; left: auto; right: auto; width: 100%; z-index: auto; }
+  html body .ct-app .rc .rc-file-card button { width: auto; min-height: 40px; padding: 0 14px; }
+}
+@media (max-width: 860px) {
+  /* No room is kept for a pinned preview any more: the page starts under the header */
+  html body .ct-app .rc { padding: 12px 16px 28px !important; }
+}
