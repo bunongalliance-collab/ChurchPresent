@@ -713,6 +713,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
                   onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
               </div>
+              <div className="rc-look-wrap">
+                <div className="rc-label">Look</div>
+                <div className="rc-looks rc-phone-looks" role="group" aria-label="Look">
+                  {LOWER_STYLES.map((o) => (
+                    <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>
+                  ))}
+                </div>
+              </div>
               {!hidden && (
                 <>
                   <div className="rc-lt-options" role="radiogroup" aria-label="Lower third options">
@@ -779,13 +787,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             <details className="rc-more">
               <summary>Advanced and OBS</summary>
               <div className="rc-more-body">
-                <section className="rc-card">
-                  <h2>Look</h2>
-                  <label htmlFor="rc-lowerstyle">Lower third look</label>
-                  <select id="rc-lowerstyle" className="rc-name" value={lowerStyle} onChange={(e) => setLowerStyle(e.target.value as LowerStyle)}>
-                    {LOWER_STYLES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                  </select>
-                </section>
                 <section className="rc-card">
                   <h2>Presentation</h2>
                   <fieldset className="rc-mode">

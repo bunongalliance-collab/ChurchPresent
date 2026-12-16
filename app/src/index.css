@@ -5362,3 +5362,7 @@ html body .ct-app .rc .rc-phone .rc-card + details.rc-more { margin-top: 0; padd
 html body .ct-app .rc .rc-lt-options { max-height: 44vh; overflow-y: auto; padding-right: 2px; }
 html body .ct-app .rc .rc-lt-opt strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
 html body .ct-app .rc .rc-lt-opt span { display: block; font-weight: 400; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+/* Phone: the Look list under the Lower third options, one choice per line */
+html body .ct-app .rc .rc-look-wrap { margin-top: 12px; min-width: 0; }
+html body .ct-app .rc .rc-phone-looks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 40vh; overflow-y: auto; }
+html body .ct-app .rc .rc-phone-looks .rc-look { width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
