@@ -37,7 +37,7 @@ const PALETTES: Record<BubbleStyle, { words: string[]; glyphs: string[] }> = {
   "bubble-crimson": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "WARMTH", "JOY"], glyphs: ["★", "✦", "✧", "·"] },
   "bubble-teal": { words: ["WINTER", "MAAK NOEL", "2026", "PEACE", "MERRY", "JOY"], glyphs: ["❄", "❅", "❆", "✧"] },
 };
-const BURST_COUNT = 5, STAGGER_MS = 380, PAUSE_MS = 18000;
+const BURST_COUNT = 5, STAGGER_MS = 380, PAUSE_MS = 18000, BUBBLE_SCALE = 5;
 type Drop = { t0: number; kind: "word" | "bubble" | "glyph"; text: string; x: number; size: number; dist: number; sway: number; dur: number; op: number; spin: number; spinMid: number; far: boolean };
 const rnd = (min: number, max: number) => Math.random() * (max - min) + min;
 
@@ -50,6 +50,8 @@ function spawnDrop(t0: number, style: BubbleStyle, W: number): Drop {
   else { kind = "glyph"; text = pal.glyphs[Math.floor(Math.random() * pal.glyphs.length)]; size = rnd(16, 28); }
   const far = size < 28 && Math.random() < 0.65;
   const isGlyph = kind === "glyph";
+  // The word and plain bubbles are five times the HTML's size, so they read from across a room; the glyphs stay small
+  if (!isGlyph) size *= BUBBLE_SCALE;
   return {
     t0, kind, text, size, far,
     x: W * rnd(0.06, 0.92),
