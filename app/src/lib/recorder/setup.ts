@@ -13,7 +13,7 @@ export interface LiveSetup {
 
 export const DEFAULT_SETUP: LiveSetup = {
   custom: { title: "", subtitle: "" },
-  lowerStyle: "classic",
+  lowerStyle: "noel-evergreen",
   hidden: false,
 };
 
