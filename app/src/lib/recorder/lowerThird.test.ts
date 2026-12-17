@@ -23,10 +23,11 @@ function fakeCtx() {
 const cap: Caption = { title: "Opening Prayer", subtitle: "Pastor Nguyen" };
 
 describe("lower third styles", () => {
-  it("offers the six Noel designs and the ten rounded designs", () => {
+  it("offers the six Noel designs, the ten rounded designs and the four Bubble designs", () => {
     expect(LOWER_STYLES.map((s) => s.id)).toEqual([
       "noel-evergreen", "noel-aurora", "noel-snowfall", "noel-candle", "noel-sanctuary", "noel-dawn",
       "round-1", "round-2", "round-3", "round-4", "round-5", "round-6", "round-7", "round-8", "round-9", "round-10",
+      "bubble-gold", "bubble-emerald", "bubble-crimson", "bubble-teal",
     ]);
   });
 
@@ -36,7 +37,9 @@ describe("lower third styles", () => {
       lt.set(cap, 0);
       const { ctx, calls } = fakeCtx();
       lt.draw(ctx, 1920, 1080, 10_000, { panel: "", accent: "", title: "", subtitle: "", font: "Arial", style: id });
-      expect(calls).toContain("text:Opening Prayer");
+      // The Bubble cards set their name in capitals, as the file's bubbles do
+      if (id.startsWith("bubble-")) expect(calls).toContain("text:OPENING PRAYER");
+      else expect(calls).toContain("text:Opening Prayer");
       // The file's rounded cards set their small lines in capitals (text-transform: uppercase)
       const capitals = ["caps", "christmas", "round-1", "round-2", "round-3", "round-4", "round-7", "round-8"];
       // Round 5's subtitle wraps inside its 170 px column, so its words are drawn line by line

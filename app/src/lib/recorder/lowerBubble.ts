@@ -1,0 +1,148 @@
+// The four Bubble lower thirds, from the "Holiday Overlay: Upward Matte-Glass Bubbles" file. Each one is a matte-glass
+// capsule in its theme's colours (tint, border, glow, vignette, flare) with the file's glass rim light, and five glass
+// bubbles rise behind it as it comes on, as the file's bursts do.
+import type { Caption } from "./lowerThird";
+
+export type BubbleStyle = "bubble-gold" | "bubble-emerald" | "bubble-crimson" | "bubble-teal";
+export const BUBBLE_STYLES: { id: BubbleStyle; label: string }[] = [
+  { id: "bubble-gold", label: "Bubble · Champagne Gold" },
+  { id: "bubble-emerald", label: "Bubble · Deep Emerald" },
+  { id: "bubble-crimson", label: "Bubble · Matte Crimson" },
+  { id: "bubble-teal", label: "Bubble · Midnight Teal" },
+];
+export const isBubbleStyle = (s: string): s is BubbleStyle => BUBBLE_STYLES.some((o) => o.id === s);
+
+// The file's theme variables
+const THEME: Record<BubbleStyle, { text: string; glow: string; tint: string; border: string; flare: string; vignette: string }> = {
+  "bubble-gold": { text: "#fff9ec", glow: "rgba(255, 208, 128, 0.28)", tint: "rgba(255, 232, 185, 0.08)", border: "rgba(255, 222, 155, 0.36)", flare: "rgba(255, 196, 105, 0.14)", vignette: "rgba(12, 9, 6, 0.48)" },
+  "bubble-emerald": { text: "#f0fff8", glow: "rgba(45, 185, 130, 0.28)", tint: "rgba(14, 98, 72, 0.18)", border: "rgba(155, 235, 200, 0.34)", flare: "rgba(28, 145, 102, 0.15)", vignette: "rgba(4, 16, 12, 0.54)" },
+  "bubble-crimson": { text: "#fff2f4", glow: "rgba(215, 58, 74, 0.30)", tint: "rgba(135, 22, 36, 0.18)", border: "rgba(255, 175, 184, 0.34)", flare: "rgba(185, 42, 58, 0.16)", vignette: "rgba(18, 5, 7, 0.54)" },
+  "bubble-teal": { text: "#eefcff", glow: "rgba(75, 195, 218, 0.28)", tint: "rgba(16, 95, 114, 0.18)", border: "rgba(165, 232, 245, 0.34)", flare: "rgba(52, 165, 192, 0.15)", vignette: "rgba(4, 14, 18, 0.54)" },
+};
+
+type Ctx = CanvasRenderingContext2D;
+const INTER = 'Inter, "Segoe UI", Arial, sans-serif';
+const BUBBLES: { x: number; d: number; rise: number; delay: number; word?: string }[] = [ // x (fraction of the card), size (px at 1080p), rise (fraction of 500 px), delay (fraction of the entrance); word: text inside the bubble
+  { x: 0.08, d: 100, rise: 0.9, delay: 0.0, word: "MAAK NOEL" },
+  { x: 0.30, d: 22, rise: 1.0, delay: 0.1 },
+  { x: 0.52, d: 96, rise: 0.8, delay: 0.05, word: "MAAK NOEL" },
+  { x: 0.74, d: 26, rise: 1.1, delay: 0.15 },
+  { x: 0.92, d: 30, rise: 0.95, delay: 0.08 },
+];
+
+export function drawBubble(ctx: Ctx, style: BubbleStyle, cap: Caption, p: number, _now: number, H: number) {
+  const name = cap.title.trim();
+  if (!name) return;
+  const role = cap.subtitle.trim();
+  const th = THEME[style];
+  const s = H / 1080;
+  const X0 = 80 * s, Y1 = 1000 * s;
+  ctx.save();
+  // the file's bottom shade and key light
+  if (p > 0) {
+    const vg = ctx.createLinearGradient(0, H - 0.34 * H, 0, H);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(0.52, "rgba(0,0,0,0.14)");
+    vg.addColorStop(1, th.vignette);
+    ctx.globalAlpha = Math.min(1, p) * 0.9;
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, H - 0.34 * H, ctx.canvas.width, 0.34 * H);
+    ctx.globalAlpha = 1;
+  }
+  // text and capsule metrics
+  const nameFont = `600 ${34 * s}px ${INTER}`;
+  const roleFont = `400 ${18 * s}px ${INTER}`;
+  ctx.font = nameFont; ctx.letterSpacing = `${0.08 * 34 * s}px`;
+  const nameW = ctx.measureText(name.toUpperCase()).width;
+  ctx.letterSpacing = "0px";
+  ctx.font = roleFont;
+  const roleW = role ? ctx.measureText(role).width : 0;
+  const padX = 44 * s, padY = 16 * s;
+  const capW = Math.max(360 * s, padX * 2 + Math.max(nameW, roleW));
+  const nameBox = 34 * s * 1.25, roleBox = role ? 18 * s * 1.3 : 0;
+  const capH = padY * 2 + nameBox + roleBox;
+  const cx = X0, cy = Y1 - capH;
+  const r = capH / 2;
+
+  // key light behind the card
+  const fg = ctx.createRadialGradient(cx + capW / 2, Y1 + 40 * s, 0, cx + capW / 2, Y1 + 40 * s, 0.36 * H);
+  fg.addColorStop(0, th.flare); fg.addColorStop(0.72, "rgba(0,0,0,0)");
+  ctx.globalAlpha = p;
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, 0, ctx.canvas.width, H);
+  ctx.globalAlpha = 1;
+
+  // rising bubbles (the file's burst), keyed to the entrance
+  for (const b of BUBBLES) {
+    const k = Math.max(0, Math.min(1, (p - b.delay) / (1 - b.delay)));
+    if (k <= 0) continue;
+    const bx = cx + b.x * capW;
+    const by = cy + capH - k * b.rise * 500 * s * 0.55;
+    const d = b.d * s;
+    const alpha = Math.sin(Math.PI * k) * 0.85;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    glassBall(ctx, bx, by, d / 2, th);
+    if (b.word) { // the word bubbles, as the file's MAAK NOEL particles
+      ctx.font = `600 ${15 * s}px ${INTER}`;
+      ctx.letterSpacing = `${0.06 * 15 * s}px`;
+      ctx.fillStyle = th.text;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(b.word, bx, by);
+    }
+    ctx.restore();
+  }
+
+  // the matte-glass capsule
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.46)"; ctx.shadowBlur = 28 * s; ctx.shadowOffsetY = 14 * s;
+  ctx.beginPath(); ctx.roundRect(cx, cy, capW, capH, r);
+  ctx.fillStyle = "rgba(20, 16, 12, 0.5)"; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(cx, cy, capW, capH, r); ctx.clip();
+  const rim = ctx.createRadialGradient(cx + 0.28 * capW, cy + 0.24 * capH, 0, cx + 0.28 * capW, cy + 0.24 * capH, 0.9 * capW);
+  rim.addColorStop(0, "rgba(255,255,255,0.40)"); rim.addColorStop(0.28, "rgba(255,255,255,0.06)"); rim.addColorStop(0.56, "rgba(255,255,255,0)");
+  ctx.fillStyle = th.tint; ctx.fillRect(cx, cy, capW, capH);
+  ctx.fillStyle = rim; ctx.fillRect(cx, cy, capW, capH);
+  ctx.restore();
+  // glow and border
+  ctx.save();
+  ctx.shadowColor = th.glow; ctx.shadowBlur = 16 * s;
+  ctx.beginPath(); ctx.roundRect(cx + 0.5 * s, cy + 0.5 * s, capW - s, capH - s, r);
+  ctx.lineWidth = 1 * s; ctx.strokeStyle = th.border; ctx.stroke();
+  ctx.restore();
+
+  // text, uppercase with the file's tracking and shadow
+  ctx.save();
+  ctx.fillStyle = th.text;
+  ctx.textBaseline = "alphabetic";
+  ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 6 * s; ctx.shadowOffsetY = 2 * s;
+  ctx.font = nameFont; ctx.letterSpacing = `${0.08 * 34 * s}px`;
+  const nb = (nameBox - 34 * s * 1.1) / 2;
+  ctx.fillText(name.toUpperCase(), cx + padX, cy + padY + nb + 34 * s * 0.9);
+  ctx.letterSpacing = "0px";
+  if (role) {
+    ctx.font = roleFont; ctx.globalAlpha = 0.9;
+    ctx.fillText(role, cx + padX, cy + padY + nameBox + 18 * s * 0.95);
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+// A matte glass ball: tint, a soft top-left highlight, a dark inner edge and the theme's rim
+function glassBall(ctx: Ctx, x: number, y: number, r: number, th: { tint: string; border: string; glow: string }) {
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.46)"; ctx.shadowBlur = 28 * r / 2; ctx.shadowOffsetY = 14 * r / 2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = th.tint; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  const hi = ctx.createRadialGradient(x - 0.4 * r, y - 0.44 * r, 0, x - 0.4 * r, y - 0.44 * r, 1.4 * r);
+  hi.addColorStop(0, "rgba(255,255,255,0.40)"); hi.addColorStop(0.28, "rgba(255,255,255,0.06)"); hi.addColorStop(0.56, "rgba(255,255,255,0)");
+  ctx.fillStyle = hi; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(x, y, r - 0.5, 0, Math.PI * 2);
+  ctx.lineWidth = 1; ctx.strokeStyle = th.border; ctx.stroke();
+}
