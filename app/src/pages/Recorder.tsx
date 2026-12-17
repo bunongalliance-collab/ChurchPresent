@@ -11,6 +11,7 @@ import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
+import { isBubbleStyle } from "../lib/recorder/lowerBubble";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
@@ -214,6 +215,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : captionAt(outline, screen.index, cues);
   const live = useRef(caption);
   live.current = caption;
+  // The Bubble rain runs while the lower third is on the output (not hidden, no full-screen card, not black)
+  const lowerOn = !hidden && !videoCard && !screen.blackout;
+  const lowerOnRef = useRef(lowerOn);
+  lowerOnRef.current = lowerOn;
+  // Picking a Bubble look shows it straight away, with or without a caption
+  const pickLook = (id: LowerStyle) => { setLowerStyle(id); if (isBubbleStyle(id)) setHidden(false); };
 
   const refreshInputs = useCallback(async () => {
     try { setInputs(await listInputs()); } catch { /* no media devices API */ }
@@ -366,7 +373,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       }
       drawCamera();
       lt.set(live.current, t);
-      lt.draw(ctx, W, H, t, lookRef.current);
+      lt.draw(ctx, W, H, t, { ...lookRef.current, showRain: lowerOnRef.current });
     });
     return () => { stopTicker(); window.clearInterval(count); };
   }, [W, H, fps]);
@@ -759,7 +766,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <div className="rc-label rc-look-label">Look: <strong key={lowerStyle} className="rc-flash">{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></div>
               <div className="rc-looks rc-looks-row" role="group" aria-label="Look">
                 {LOWER_STYLES.map((o) => (
-                  <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>
+                  <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>{o.label}</button>
                 ))}
               </div>
             </section>
@@ -888,7 +895,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 <h3 className="rc-label">Look</h3>
                 <div className="rc-looks" role="group" aria-label="Look">
                   {LOWER_STYLES.map((o) => (
-                    <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => setLowerStyle(o.id)}>{o.label}</button>
+                    <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>{o.label}</button>
                   ))}
                 </div>
               </section>

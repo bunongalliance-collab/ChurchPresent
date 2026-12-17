@@ -8,7 +8,7 @@ import { fit, wrapLines } from "./lowerText";
 const soft = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 import { drawNoel, isNoelStyle, NOEL_STYLES, type NoelStyle } from "./lowerNoel";
 import { drawRounded, isRoundedStyle, ROUNDED_STYLES, type RoundedStyle } from "./lowerRounded";
-import { BUBBLE_STYLES, drawBubble, isBubbleStyle, type BubbleStyle } from "./lowerBubble";
+import { BUBBLE_STYLES, BubbleRain, drawBubble, isBubbleStyle, type BubbleStyle } from "./lowerBubble";
 
 // read: a verse shown in place of the subtitle while it is read (ms = reading time)
 export interface Caption { title: string; subtitle: string; read?: { text: string; ms: number } }
@@ -60,7 +60,7 @@ export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = "Nunito, Arial, sans-serif";
 
-export interface LowerThirdLook { panel: string; accent: string; title: string; subtitle: string; font: string; style?: LowerStyle }
+export interface LowerThirdLook { panel: string; accent: string; title: string; subtitle: string; font: string; style?: LowerStyle; showRain?: boolean }
 export const DEFAULT_LOOK: LowerThirdLook = {
   panel: "rgba(18, 46, 37, 0.88)", accent: "#F2C14E", title: "#FFFFFF", subtitle: "#D3E7DB", font: "Nunito, Arial, sans-serif",
 };
@@ -80,6 +80,7 @@ export class LowerThird {
   private t0 = 0;
   private shownAt = 0; // when the current caption came on screen
   private layoutLines = 0; // the tallest verse under the current title, so the bar and title keep their place
+  private rain = new BubbleRain();
   private slow = false; // the Christmas style moves more slowly, so its changes are soft
 
   set(next: Caption | null, now: number) {
@@ -124,7 +125,12 @@ export class LowerThird {
     // The Christmas badge stays still while one caption changes to the next; only the strip moves
     if (style === "christmas") { if (cap) this.drawChristmas(ctx, cap, p, now, W, H, H / 1080, !!this.target); return; }
     if (isRoundedStyle(style)) { if (cap) drawRounded(ctx, style, cap, p, now, H); return; }
-    if (isBubbleStyle(style)) { if (cap) drawBubble(ctx, style, cap, p, now, H); return; }
+    if (isBubbleStyle(style)) {
+      // The rain of words runs on its own, with or without a caption, while the lower third is on
+      if (look.showRain) this.rain.draw(ctx, style, now, W, H); else this.rain.reset();
+      if (cap) drawBubble(ctx, style, cap, p, now, H);
+      return;
+    }
     if (isNoelStyle(style)) { if (cap) drawNoel(ctx, style, cap, p, now, H, cap.read ? soft((now - (this.shownAt + cap.read.ms)) / SUB_FADE_MS) : 1, !!this.target); return; }
     if (!cap || p <= 0) return;
     const s = H / 1080; // sizes are set for 1080p and scale with the canvas

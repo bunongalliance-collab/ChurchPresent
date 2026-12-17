@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { LowerThird, LOWER_STYLES, type Caption } from "./lowerThird";
+import { DEFAULT_LOOK, LowerThird, LOWER_STYLES, type Caption } from "./lowerThird";
 
 // A canvas stand-in that records what is drawn
 function fakeCtx() {
@@ -57,5 +57,19 @@ describe("lower third styles", () => {
     lt.draw(classic.ctx, 1920, 1080, 10_000, { panel: "", accent: "", title: "", subtitle: "", font: "Arial", style: "classic" });
     expect(glass.calls).toContain("roundRect");
     expect(classic.calls).not.toContain("roundRect");
+  });
+});
+
+describe("Bubble rain", () => {
+  it("runs with no caption while the look is on, and stops when it is off", () => {
+    const lt = new LowerThird();
+    const { ctx, calls } = fakeCtx();
+    const look = { ...DEFAULT_LOOK, style: "bubble-gold" as const, showRain: true };
+    lt.draw(ctx, 1920, 1080, 0, look);
+    lt.draw(ctx, 1920, 1080, 3000, look);
+    expect(calls.length).toBeGreaterThan(0);
+    calls.length = 0;
+    lt.draw(ctx, 1920, 1080, 3000, { ...look, showRain: false });
+    expect(calls.length).toBe(0);
   });
 });

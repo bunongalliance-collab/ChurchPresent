@@ -5405,7 +5405,8 @@ html body .ct-app .rc .rc-look-label { margin-top: 2px; }
 html body .ct-app .rc .rc-looks-row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px; min-width: 0; }
 html body .ct-app .rc .rc-looks-row .rc-look { flex: 0 0 31%; min-height: 44px; scroll-snap-align: start; white-space: normal; text-align: center; }
 /* Lower third off: the choices stay in view but cannot be tapped */
-html body .ct-app .rc .rc-p-lt.off .rc-tiles, html body .ct-app .rc .rc-p-lt.off .rc-looks-row { opacity: .45; pointer-events: none; }
+html body .ct-app .rc .rc-p-lt.off .rc-tiles { opacity: .45; pointer-events: none; }
+html body .ct-app .rc .rc-p-lt.off .rc-looks-row { opacity: .45; } /* Looks stay tappable: a Bubble look shows itself */
 /* Flash when the on-screen line changes */
 @keyframes rc-flash { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 html body .ct-app .rc .rc-now-line .rc-flash { display: inline-block; animation: rc-flash .45s ease; }

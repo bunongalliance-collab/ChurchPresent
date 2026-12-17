@@ -30,6 +30,86 @@ const BUBBLES: { x: number; d: number; rise: number; delay: number; word?: strin
   { x: 0.92, d: 30, rise: 0.95, delay: 0.08 },
 ];
 
+// The full-screen rain from the HTML: bursts of five every 18 s, each drop rising across the screen for 7 to 10.5 s
+const PALETTES: Record<BubbleStyle, { words: string[]; glyphs: string[] }> = {
+  "bubble-gold": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "JOY", "PEACE"], glyphs: ["✦", "✧", "★", "·"] },
+  "bubble-emerald": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "NOEL", "CHEER"], glyphs: ["✦", "❄", "✧", "·"] },
+  "bubble-crimson": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "WARMTH", "JOY"], glyphs: ["★", "✦", "✧", "·"] },
+  "bubble-teal": { words: ["WINTER", "MAAK NOEL", "2026", "PEACE", "MERRY", "JOY"], glyphs: ["❄", "❅", "❆", "✧"] },
+};
+const BURST_COUNT = 5, STAGGER_MS = 380, PAUSE_MS = 18000;
+type Drop = { t0: number; kind: "word" | "bubble" | "glyph"; text: string; x: number; size: number; dist: number; sway: number; dur: number; op: number; spin: number; spinMid: number; far: boolean };
+const rnd = (min: number, max: number) => Math.random() * (max - min) + min;
+
+function spawnDrop(t0: number, style: BubbleStyle, W: number): Drop {
+  const pal = PALETTES[style];
+  const roll = Math.random();
+  let kind: Drop["kind"], text = "", size: number;
+  if (roll < 0.42) { kind = "word"; text = pal.words[Math.floor(Math.random() * pal.words.length)]; size = text.length > 6 ? rnd(76, 92) : rnd(52, 68); }
+  else if (roll < 0.72) { kind = "bubble"; size = rnd(18, 36); }
+  else { kind = "glyph"; text = pal.glyphs[Math.floor(Math.random() * pal.glyphs.length)]; size = rnd(16, 28); }
+  const far = size < 28 && Math.random() < 0.65;
+  const isGlyph = kind === "glyph";
+  return {
+    t0, kind, text, size, far,
+    x: W * rnd(0.06, 0.92),
+    dist: rnd(0.55, 0.88), // fraction of the screen height
+    sway: rnd(-34, 34),
+    dur: rnd(7000, 10500),
+    op: far ? rnd(0.45, 0.62) : rnd(0.76, 0.92),
+    spin: isGlyph ? rnd(-35, 35) : rnd(-8, 8),
+    spinMid: isGlyph ? rnd(-18, 18) : rnd(-4, 4),
+  };
+}
+
+export class BubbleRain {
+  private drops: Drop[] = [];
+  private nextBurst = -1;
+  reset() { this.drops = []; this.nextBurst = -1; }
+  draw(ctx: Ctx, style: BubbleStyle, now: number, W: number, H: number) {
+    if (this.nextBurst < 0 || now > this.nextBurst + PAUSE_MS) this.nextBurst = now;
+    while (this.nextBurst <= now) {
+      for (let i = 0; i < BURST_COUNT; i++) this.drops.push(spawnDrop(this.nextBurst + i * STAGGER_MS, style, W));
+      this.nextBurst += PAUSE_MS;
+    }
+    this.drops = this.drops.filter((d) => now - d.t0 < d.dur);
+    const s = H / 1080;
+    for (const d of this.drops) {
+      const age = now - d.t0;
+      if (age >= 0) drawDrop(ctx, d, age / d.dur, THEME[style], s, H);
+    }
+  }
+}
+
+// One drop at progress a (0 to 1), following the HTML's rise keyframes
+function drawDrop(ctx: Ctx, d: Drop, a: number, th: (typeof THEME)[BubbleStyle], s: number, H: number) {
+  const op = a < 0.12 ? (a / 0.12) * d.op : a < 0.85 ? d.op : ((1 - a) / 0.15) * d.op;
+  let ty: number, tx: number, sc: number, rot: number;
+  if (a < 0.5) { const p = a / 0.5; ty = -d.dist * 0.5 * p; tx = d.sway * p; sc = 0.92 + 0.1 * p; rot = d.spinMid * p; }
+  else { const p = (a - 0.5) / 0.5; ty = -d.dist * (0.5 + 0.5 * p); tx = d.sway + (-0.6 * d.sway - d.sway) * p; sc = 1.02 + (0.96 - 1.02) * p; rot = d.spinMid + (d.spin - d.spinMid) * p; }
+  const cy = H + 100 * s - d.size * s / 2 + ty * H; // starts just below the screen, as the HTML does
+  const cx = d.x + tx * s;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, op)) * (d.far ? 0.9 : 1);
+  ctx.translate(cx, cy); ctx.rotate((rot * Math.PI) / 180); ctx.scale(sc, sc);
+  if (d.kind === "glyph") {
+    ctx.font = `400 ${d.size * s}px ${INTER}`;
+    ctx.fillStyle = th.text; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 14 * s; ctx.shadowOffsetY = 6 * s;
+    ctx.fillText(d.text, 0, 0);
+  } else {
+    glassBall(ctx, 0, 0, (d.size * s) / 2, th);
+    if (d.kind === "word") {
+      const f = d.text.length > 8 ? 0.115 : d.text.length > 6 ? 0.125 : 0.19;
+      ctx.font = `600 ${Math.max(9, Math.round(d.size * f)) * s}px ${INTER}`;
+      ctx.letterSpacing = `${0.08 * Math.max(9, Math.round(d.size * f)) * s}px`;
+      ctx.fillStyle = th.text; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(d.text.toUpperCase(), 0, 0);
+    }
+  }
+  ctx.restore();
+}
+
 export function drawBubble(ctx: Ctx, style: BubbleStyle, cap: Caption, p: number, _now: number, H: number) {
   const name = cap.title.trim();
   if (!name) return;
