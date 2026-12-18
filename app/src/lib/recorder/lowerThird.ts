@@ -9,6 +9,7 @@ const soft = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * 
 import { drawNoel, isNoelStyle, NOEL_STYLES, type NoelStyle } from "./lowerNoel";
 import { drawRounded, isRoundedStyle, ROUNDED_STYLES, type RoundedStyle } from "./lowerRounded";
 import { BUBBLE_STYLES, BubbleRain, drawBubble, isBubbleStyle, type BubbleStyle } from "./lowerBubble";
+import { SnowGlobe } from "./lowerSnow";
 
 // read: a verse shown in place of the subtitle while it is read (ms = reading time)
 export interface Caption { title: string; subtitle: string; read?: { text: string; ms: number } }
@@ -81,6 +82,7 @@ export class LowerThird {
   private shownAt = 0; // when the current caption came on screen
   private layoutLines = 0; // the tallest verse under the current title, so the bar and title keep their place
   private rain = new BubbleRain();
+  private snow = new SnowGlobe();
   private slow = false; // the Christmas style moves more slowly, so its changes are soft
 
   set(next: Caption | null, now: number) {
@@ -127,7 +129,9 @@ export class LowerThird {
     if (isRoundedStyle(style)) { if (cap) drawRounded(ctx, style, cap, p, now, H); return; }
     if (isBubbleStyle(style)) {
       // The rain of words runs on its own, with or without a caption, while the lower third is on
-      if (look.showRain) this.rain.draw(ctx, style, now, W, H); else this.rain.reset();
+      if (style === "bubble-snow") {
+        if (look.showRain) this.snow.draw(ctx, now, W, H); else this.snow.reset();
+      } else if (look.showRain) this.rain.draw(ctx, style, now, W, H); else this.rain.reset();
       if (cap) drawBubble(ctx, style, cap, p, now, H);
       return;
     }

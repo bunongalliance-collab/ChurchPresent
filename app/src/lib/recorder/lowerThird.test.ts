@@ -23,11 +23,11 @@ function fakeCtx() {
 const cap: Caption = { title: "Opening Prayer", subtitle: "Pastor Nguyen" };
 
 describe("lower third styles", () => {
-  it("offers the six Noel designs, the ten rounded designs and the four Bubble designs", () => {
+  it("offers the six Noel designs, the ten rounded designs and the five Bubble designs", () => {
     expect(LOWER_STYLES.map((s) => s.id)).toEqual([
       "noel-evergreen", "noel-aurora", "noel-snowfall", "noel-candle", "noel-sanctuary", "noel-dawn",
       "round-1", "round-2", "round-3", "round-4", "round-5", "round-6", "round-7", "round-8", "round-9", "round-10",
-      "bubble-gold", "bubble-emerald", "bubble-crimson", "bubble-teal",
+      "bubble-gold", "bubble-emerald", "bubble-crimson", "bubble-teal", "bubble-snow",
     ]);
   });
 

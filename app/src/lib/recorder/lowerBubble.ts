@@ -3,12 +3,13 @@
 // bubbles rise behind it as it comes on, as the file's bursts do.
 import type { Caption } from "./lowerThird";
 
-export type BubbleStyle = "bubble-gold" | "bubble-emerald" | "bubble-crimson" | "bubble-teal";
+export type BubbleStyle = "bubble-gold" | "bubble-emerald" | "bubble-crimson" | "bubble-teal" | "bubble-snow";
 export const BUBBLE_STYLES: { id: BubbleStyle; label: string }[] = [
   { id: "bubble-gold", label: "Bubble · Champagne Gold" },
   { id: "bubble-emerald", label: "Bubble · Deep Emerald" },
   { id: "bubble-crimson", label: "Bubble · Matte Crimson" },
   { id: "bubble-teal", label: "Bubble · Midnight Teal" },
+  { id: "bubble-snow", label: "Bubble · Snow Globe" },
 ];
 export const isBubbleStyle = (s: string): s is BubbleStyle => BUBBLE_STYLES.some((o) => o.id === s);
 
@@ -18,6 +19,7 @@ const THEME: Record<BubbleStyle, { text: string; glow: string; tint: string; bor
   "bubble-emerald": { text: "#f0fff8", glow: "rgba(45, 185, 130, 0.28)", tint: "rgba(14, 98, 72, 0.18)", border: "rgba(155, 235, 200, 0.34)", flare: "rgba(28, 145, 102, 0.15)", vignette: "rgba(4, 16, 12, 0.54)" },
   "bubble-crimson": { text: "#fff2f4", glow: "rgba(215, 58, 74, 0.30)", tint: "rgba(135, 22, 36, 0.18)", border: "rgba(255, 175, 184, 0.34)", flare: "rgba(185, 42, 58, 0.16)", vignette: "rgba(18, 5, 7, 0.54)" },
   "bubble-teal": { text: "#eefcff", glow: "rgba(75, 195, 218, 0.28)", tint: "rgba(16, 95, 114, 0.18)", border: "rgba(165, 232, 245, 0.34)", flare: "rgba(52, 165, 192, 0.15)", vignette: "rgba(4, 14, 18, 0.54)" },
+  "bubble-snow": { text: "#fff9ec", glow: "rgba(245, 206, 118, 0.28)", tint: "rgba(13, 48, 32, 0.2)", border: "rgba(245, 206, 118, 0.36)", flare: "rgba(32, 132, 78, 0.16)", vignette: "rgba(9, 26, 17, 0.5)" },
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -32,6 +34,7 @@ const BUBBLES: { x: number; d: number; rise: number; delay: number; word?: strin
 
 // The full-screen rain from the HTML: bursts of five every 18 s, each drop rising across the screen for 7 to 10.5 s
 const PALETTES: Record<BubbleStyle, { words: string[]; glyphs: string[] }> = {
+  "bubble-snow": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "BUNONG", "ALLIANCE"], glyphs: ["✦", "✧", "★", "❄"] },
   "bubble-gold": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "JOY", "PEACE"], glyphs: ["✦", "✧", "★", "·"] },
   "bubble-emerald": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "NOEL", "CHEER"], glyphs: ["✦", "❄", "✧", "·"] },
   "bubble-crimson": { words: ["MERRY", "CHRISTMAS", "MAAK NOEL", "2026", "WARMTH", "JOY"], glyphs: ["★", "✦", "✧", "·"] },
