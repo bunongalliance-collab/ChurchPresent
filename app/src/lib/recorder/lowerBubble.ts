@@ -24,6 +24,7 @@ const THEME: Record<BubbleStyle, { text: string; glow: string; tint: string; bor
 
 type Ctx = CanvasRenderingContext2D;
 const INTER = 'Inter, "Segoe UI", Arial, sans-serif';
+import { noelBarHeight } from "./lowerNoel";
 const BUBBLES: { x: number; d: number; rise: number; delay: number; word?: string }[] = [ // x (fraction of the card), size (px at 1080p), rise (fraction of 500 px), delay (fraction of the entrance); word: text inside the bubble
   { x: 0.08, d: 100, rise: 0.9, delay: 0.0, word: "MAAK NOEL" },
   { x: 0.30, d: 22, rise: 1.0, delay: 0.1 },
@@ -41,6 +42,7 @@ const PALETTES: Record<BubbleStyle, { words: string[]; glyphs: string[] }> = {
   "bubble-teal": { words: ["WINTER", "MAAK NOEL", "2026", "PEACE", "MERRY", "JOY"], glyphs: ["❄", "❅", "❆", "✧"] },
 };
 const BURST_COUNT = 5, STAGGER_MS = 380, PAUSE_MS = 18000, BUBBLE_SCALE = 5;
+const NAME_PT = 54, ROLE_PT = 29; // the Noel title and subtitle sizes
 type Drop = { t0: number; kind: "word" | "bubble" | "glyph"; text: string; x: number; size: number; dist: number; sway: number; dur: number; op: number; spin: number; spinMid: number; far: boolean };
 const rnd = (min: number, max: number) => Math.random() * (max - min) + min;
 
@@ -121,7 +123,9 @@ export function drawBubble(ctx: Ctx, style: BubbleStyle, cap: Caption, p: number
   const role = cap.subtitle.trim();
   const th = THEME[style];
   const s = H / 1080;
-  const X0 = 80 * s, Y1 = 1000 * s;
+  const W = ctx.canvas.width;
+  const bh = noelBarHeight(ctx, s); // the same bottom bar as the Noel and rounded looks
+  const cx = 0, cy = H - bh, capW = W, capH = bh;
   ctx.save();
   // the file's bottom shade and key light
   if (p > 0) {
@@ -134,29 +138,6 @@ export function drawBubble(ctx: Ctx, style: BubbleStyle, cap: Caption, p: number
     ctx.fillRect(0, H - 0.34 * H, ctx.canvas.width, 0.34 * H);
     ctx.globalAlpha = 1;
   }
-  // text and capsule metrics
-  const nameFont = `600 ${34 * s}px ${INTER}`;
-  const roleFont = `400 ${18 * s}px ${INTER}`;
-  ctx.font = nameFont; ctx.letterSpacing = `${0.08 * 34 * s}px`;
-  const nameW = ctx.measureText(name.toUpperCase()).width;
-  ctx.letterSpacing = "0px";
-  ctx.font = roleFont;
-  const roleW = role ? ctx.measureText(role).width : 0;
-  const padX = 44 * s, padY = 16 * s;
-  const capW = Math.max(360 * s, padX * 2 + Math.max(nameW, roleW));
-  const nameBox = 34 * s * 1.25, roleBox = role ? 18 * s * 1.3 : 0;
-  const capH = padY * 2 + nameBox + roleBox;
-  const cx = X0, cy = Y1 - capH;
-  const r = capH / 2;
-
-  // key light behind the card
-  const fg = ctx.createRadialGradient(cx + capW / 2, Y1 + 40 * s, 0, cx + capW / 2, Y1 + 40 * s, 0.36 * H);
-  fg.addColorStop(0, th.flare); fg.addColorStop(0.72, "rgba(0,0,0,0)");
-  ctx.globalAlpha = p;
-  ctx.fillStyle = fg;
-  ctx.fillRect(0, 0, ctx.canvas.width, H);
-  ctx.globalAlpha = 1;
-
   // rising bubbles (the file's burst), keyed to the entrance
   for (const b of BUBBLES) {
     const k = Math.max(0, Math.min(1, (p - b.delay) / (1 - b.delay)));
@@ -178,38 +159,41 @@ export function drawBubble(ctx: Ctx, style: BubbleStyle, cap: Caption, p: number
     ctx.restore();
   }
 
-  // the matte-glass capsule
+  // the matte-glass bar, as the Noel bar: full width, touching the bottom
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.46)"; ctx.shadowBlur = 28 * s; ctx.shadowOffsetY = 14 * s;
-  ctx.beginPath(); ctx.roundRect(cx, cy, capW, capH, r);
-  ctx.fillStyle = "rgba(20, 16, 12, 0.5)"; ctx.fill();
+  ctx.shadowColor = "rgba(0,0,0,0.46)"; ctx.shadowBlur = 28 * s; ctx.shadowOffsetY = -6 * s;
+  ctx.fillStyle = "rgba(20, 16, 12, 0.5)"; ctx.fillRect(cx, cy, capW, capH);
   ctx.restore();
   ctx.save();
-  ctx.beginPath(); ctx.roundRect(cx, cy, capW, capH, r); ctx.clip();
-  const rim = ctx.createRadialGradient(cx + 0.28 * capW, cy + 0.24 * capH, 0, cx + 0.28 * capW, cy + 0.24 * capH, 0.9 * capW);
-  rim.addColorStop(0, "rgba(255,255,255,0.40)"); rim.addColorStop(0.28, "rgba(255,255,255,0.06)"); rim.addColorStop(0.56, "rgba(255,255,255,0)");
+  ctx.beginPath(); ctx.rect(cx, cy, capW, capH); ctx.clip();
+  const rim = ctx.createRadialGradient(cx + 0.14 * capW, cy + 0.5 * capH, 0, cx + 0.14 * capW, cy + 0.5 * capH, 0.5 * capW);
+  rim.addColorStop(0, "rgba(255,255,255,0.20)"); rim.addColorStop(0.28, "rgba(255,255,255,0.04)"); rim.addColorStop(0.56, "rgba(255,255,255,0)");
   ctx.fillStyle = th.tint; ctx.fillRect(cx, cy, capW, capH);
   ctx.fillStyle = rim; ctx.fillRect(cx, cy, capW, capH);
   ctx.restore();
-  // glow and border
+  // glow and border on the top edge
   ctx.save();
   ctx.shadowColor = th.glow; ctx.shadowBlur = 16 * s;
-  ctx.beginPath(); ctx.roundRect(cx + 0.5 * s, cy + 0.5 * s, capW - s, capH - s, r);
-  ctx.lineWidth = 1 * s; ctx.strokeStyle = th.border; ctx.stroke();
+  ctx.fillStyle = th.border; ctx.fillRect(cx, cy, capW, 1.5 * s);
   ctx.restore();
 
-  // text, uppercase with the file's tracking and shadow
+  // name and subtitle at the Noel sizes, centred on the bar's middle line
+  const nameFont = `600 ${NAME_PT * s}px ${INTER}`;
+  const roleFont = `400 ${ROLE_PT * s}px ${INTER}`;
+  const padX = 22 * s; // the Noel bar's inset
+  const nameBox = NAME_PT * s * 1.21, roleBox = role ? ROLE_PT * s * 1.21 : 0;
+  const gap = 4 * s;
+  const top = cy + capH / 2 - (nameBox + (role ? gap + roleBox : 0)) / 2;
   ctx.save();
   ctx.fillStyle = th.text;
   ctx.textBaseline = "alphabetic";
   ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 6 * s; ctx.shadowOffsetY = 2 * s;
-  ctx.font = nameFont; ctx.letterSpacing = `${0.08 * 34 * s}px`;
-  const nb = (nameBox - 34 * s * 1.1) / 2;
-  ctx.fillText(name.toUpperCase(), cx + padX, cy + padY + nb + 34 * s * 0.9);
+  ctx.font = nameFont; ctx.letterSpacing = `${0.08 * NAME_PT * s}px`;
+  ctx.fillText(name.toUpperCase(), cx + padX, top + nameBox * 0.8);
   ctx.letterSpacing = "0px";
   if (role) {
     ctx.font = roleFont; ctx.globalAlpha = 0.9;
-    ctx.fillText(role, cx + padX, cy + padY + nameBox + 18 * s * 0.95);
+    ctx.fillText(role, cx + padX, top + nameBox + gap + roleBox * 0.8);
   }
   ctx.restore();
   ctx.restore();

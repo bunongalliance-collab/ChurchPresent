@@ -43,7 +43,7 @@ describe("lower third styles", () => {
       // The file's rounded cards set their small lines in capitals (text-transform: uppercase)
       const capitals = ["caps", "christmas", "round-1", "round-2", "round-3", "round-4", "round-7", "round-8"];
       // Round 5's subtitle wraps inside its 170 px column, so its words are drawn line by line
-      if (id === "round-5") expect(calls).toContain("text:Pastor");
+      if (id === "round-5") expect(calls).toContain("text:Pastor Nguyen");
       else expect(calls).toContain(capitals.includes(id) ? "text:PASTOR NGUYEN" : "text:Pastor Nguyen");
     });
   }

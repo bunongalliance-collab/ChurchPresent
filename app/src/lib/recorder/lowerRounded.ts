@@ -3,6 +3,7 @@
 // at 1080p and scaled to the video. Words: the card's name and subtitle are the caption's title and subtitle; the
 // file's sample tags say "Maak Noel 2026".
 import type { Caption } from "./lowerThird";
+import { noelBarHeight } from "./lowerNoel";
 
 export type RoundedStyle = "round-1" | "round-2" | "round-3" | "round-4" | "round-5" | "round-6" | "round-7" | "round-8" | "round-9" | "round-10";
 export const ROUNDED_STYLES: { id: RoundedStyle; label: string }[] = [
@@ -119,19 +120,30 @@ function emblem(ctx: Ctx, cx: number, cy: number, D: number, bw: number, bc: str
   }
 }
 
+// Every rounded look sits in the same bottom bar as the Noel looks: full width, touching the bottom,
+// Noel's height, Noel's name and subtitle sizes, and Noel's text inset.
+const NAME_PT = 54, ROLE_PT = 29; // the Noel title and subtitle sizes
+const PADX = 22; // the Noel bar's inset on the left and right
+const GAP = 24; // space between an emblem and the text beside it
+interface Bar { W: number; top: number; h: number; cy: number }
+interface Txt { name: string; role: string; bar: Bar }
+type Fn = (ctx: Ctx, t: Txt, s: number, now: number) => void;
+
 export function drawRounded(ctx: Ctx, style: RoundedStyle, cap: Caption, p: number, now: number, H: number) {
   const s = H / 1080;
   const name = cap.title.trim();
   if (!name) return;
   const role = cap.subtitle.trim();
   const e = 1 - Math.pow(1 - p, 3); // the file's ease-out curve
-  const X0 = 80 * s, Y1 = 1000 * s; // the file's stage: left 80, bottom 80
+  const W = ctx.canvas?.width || Math.round((H * 16) / 9);
+  const bh = noelBarHeight(ctx, s);
+  const bar: Bar = { W, top: H - bh, h: bh, cy: H - bh / 2 };
   ctx.save();
   ctx.globalAlpha = p;
   if (style === "round-3" || style === "round-7" || style === "round-10") {
-    // popIn: scale from 0.88 about the stage's bottom left
+    // popIn: scale from 0.88 about the bar's bottom left
     const k = 0.88 + 0.12 * e;
-    ctx.translate(X0, Y1); ctx.scale(k, k); ctx.translate(-X0, -Y1);
+    ctx.translate(0, H); ctx.scale(k, k); ctx.translate(0, -H);
   } else if (style === "round-2" || style === "round-5" || style === "round-9") {
     ctx.translate(0, 30 * s * (1 - e)); // slideUp
   } else if (style === "round-4") {
@@ -140,316 +152,209 @@ export function drawRounded(ctx: Ctx, style: RoundedStyle, cap: Caption, p: numb
     ctx.translate(-45 * s * (1 - e), 0); // slideLeft
   }
   const fn = { "round-1": r1, "round-2": r2, "round-3": r3, "round-4": r4, "round-5": r5, "round-6": r6, "round-7": r7, "round-8": r8, "round-9": r9, "round-10": r10 }[style];
-  fn(ctx, { name, role }, s, now, X0, Y1);
+  fn(ctx, { name, role, bar }, s, now);
   ctx.restore();
 }
 
-interface Txt { name: string; role: string }
-type Fn = (ctx: Ctx, t: Txt, s: number, now: number, X0: number, Y1: number) => void;
+// The bar's background, with a hairline on its top edge
+function frame(ctx: Ctx, bar: Bar, s: number, stops: [number, string][], angle: number, edge?: string) {
+  ctx.fillStyle = cssLinear(ctx, angle, 0, bar.top, bar.W, bar.h, stops);
+  ctx.fillRect(0, bar.top, bar.W, bar.h);
+  if (edge) { ctx.fillStyle = edge; ctx.fillRect(0, bar.top, bar.W, 1.5 * s); }
+}
+
+// The name and subtitle, centred on the bar's middle line
+function block(ctx: Ctx, t: Txt, s: number, nameF: Font, roleF: Font, nameColor: string, roleColor: string, x: number, align: CanvasTextAlign = "left", gap = 4) {
+  const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
+  const total = nm.box + (t.role ? gap * s + rl.box : 0);
+  const top = t.bar.cy - total / 2;
+  text(ctx, nameF, nameColor, t.name, x, top + nm.base, s, align);
+  if (t.role) text(ctx, roleF, roleColor, t.role, x, top + nm.box + gap * s + rl.base, s, align);
+}
 
 // 1. Classic Emerald Wreath Pill
-const r1: Fn = (ctx, t, s, now, X0, Y1) => {
-  const D = 98 * s, nameF: Font = { w: 600, size: 35, fam: PLAYFAIR }, roleF: Font = { w: 600, size: 15, fam: INTER, ls: 1.8, upper: true };
-  const padL = 54 * s, padR = 48 * s, padY = 18 * s;
-  const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const cardW = Math.max(470 * s, padL + textW + padR);
-  const cardH = padY * 2 + nm.box + (t.role ? 4 * s + rl.box : 0);
-  const H2 = Math.max(D, cardH), cy = Y1 - H2 / 2;
-  const cardX = X0 + D - 30 * s, cardY = cy - cardH / 2;
-  ctx.save();
-  shadow(ctx, "rgba(0,0,0,0.45)", 34, 14, s);
-  rr(ctx, cardX, cardY, cardW, cardH, [0, 50 * s, 50 * s, 0]);
-  ctx.fillStyle = cssLinear(ctx, 135, cardX, cardY, cardW, cardH, [[0, "#104533"], [1, "#072118"]]);
-  ctx.fill();
-  noShadow(ctx);
-  border(ctx, cardX, cardY, cardW, cardH, [0, 50 * s, 50 * s, 0], 1.5 * s, "rgba(224,190,98,0.8)", "left");
-  text(ctx, nameF, "#fff", t.name, cardX + padL, cardY + padY + nm.base, s);
-  if (t.role) text(ctx, roleF, "#a8e6cf", t.role, cardX + padL, cardY + padY + nm.box + 4 * s + rl.base, s);
-  emblem(ctx, X0 + D / 2, cy, D, 3 * s, "#e0be62", "#2d6a4f", "#0d261b", "🎄", 40, s, now, true);
-  ctx.restore();
+const r1: Fn = (ctx, t, s, now) => {
+  const D = 98 * s;
+  frame(ctx, t.bar, s, [[0, "#104533"], [1, "#072118"]], 135, "rgba(224,190,98,0.8)");
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 3 * s, "#e0be62", "#2d6a4f", "#0d261b", "🎄", 40, s, now, true);
+  block(ctx, t, s, { w: 600, size: NAME_PT, fam: PLAYFAIR }, { w: 600, size: ROLE_PT, fam: INTER, ls: 1.8, upper: true }, "#fff", "#a8e6cf", PADX * s + D + GAP * s);
 };
 
 // 2. Stacked Dual-Pill
-const r2: Fn = (ctx, t, s, now, X0, Y1) => {
-  const D = 94 * s, gap = 14 * s;
-  const nameF: Font = { w: 700, size: 30, fam: CINZEL, ls: 1.2 }, roleF: Font = { w: 800, size: 13, fam: INTER, ls: 1.6, upper: true };
+const r2: Fn = (ctx, t, s, now) => {
+  const D = 94 * s;
+  const nameF: Font = { w: 700, size: NAME_PT, fam: CINZEL, ls: 1.2 }, roleF: Font = { w: 800, size: ROLE_PT, fam: INTER, ls: 1.6, upper: true };
+  frame(ctx, t.bar, s, [[0, "#2a070e"], [1, "#12030a"]], 90, "rgba(240,207,123,0.75)");
   const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
   const topW = measure(ctx, nameF, t.name, s) + 64 * s;
-  const topH = 20 * s + nm.box + 6 * s; // border 1.5 each side is inside the padding box
-  const botW = (t.role ? measure(ctx, roleF, t.role, s) + 44 * s : 0) + 8 * s;
-  const botH = t.role ? 10 * s + rl.box : 0;
+  const topH = nm.box + 20 * s;
+  const botW = t.role ? measure(ctx, roleF, t.role, s) + 44 * s : 0;
+  const botH = t.role ? rl.box + 10 * s : 0;
   const stackH = topH + (t.role ? 7 * s + botH : 0);
-  const stackW = Math.max(topW, t.role ? botW : 0);
-  const rowH = Math.max(D, stackH), cy = Y1 - rowH / 2;
-  const sx = X0 + D + gap, sy = cy - stackH / 2;
-  ctx.save();
+  const sx = PADX * s + D + GAP * s, sy = t.bar.cy - stackH / 2;
   rr(ctx, sx, sy, topW, topH, [999 * s, 999 * s, 999 * s, 999 * s]);
+  ctx.save();
   shadow(ctx, "rgba(0,0,0,0.45)", 26, 12, s);
   ctx.fillStyle = cssLinear(ctx, 135, sx, sy, topW, topH, [[0, "#6e0f1c"], [1, "#3b060e"]]);
   ctx.fill(); noShadow(ctx);
   border(ctx, sx, sy, topW, topH, [999 * s, 999 * s, 999 * s, 999 * s], 1.5 * s, "rgba(240,207,123,0.75)");
-  text(ctx, nameF, "#fff8ea", t.name, sx + 32 * s, sy + 10 * s + nm.base, s);
+  text(ctx, nameF, "#fff8ea", t.name, sx + 32 * s, sy + topH / 2 - nm.box / 2 + nm.base, s);
   if (t.role) {
     const bx = sx + 8 * s, by = sy + topH + 7 * s;
-    rr(ctx, bx, by, botW - 8 * s, botH, [999 * s, 999 * s, 999 * s, 999 * s]);
+    rr(ctx, bx, by, botW, botH, [999 * s, 999 * s, 999 * s, 999 * s]);
     shadow(ctx, "rgba(0,0,0,0.38)", 20, 8, s);
-    ctx.fillStyle = cssLinear(ctx, 90, bx, by, botW - 8 * s, botH, [[0, "#f0cf7b"], [1, "#d4a63a"]]);
+    ctx.fillStyle = cssLinear(ctx, 90, bx, by, botW, botH, [[0, "#f0cf7b"], [1, "#d4a63a"]]);
     ctx.fill(); noShadow(ctx);
-    text(ctx, roleF, "#2f060c", t.role, bx + 22 * s, by + 5 * s + rl.base, s);
+    text(ctx, roleF, "#2f060c", t.role, bx + 22 * s, by + botH / 2 - rl.box / 2 + rl.base, s);
   }
-  emblem(ctx, X0 + D / 2, cy, D, 3 * s, "#f0cf7b", "#8b1e2d", "#3d0810", "🎁", 38, s, now, true);
   ctx.restore();
-  void stackW;
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 3 * s, "#f0cf7b", "#8b1e2d", "#3d0810", "🎁", 38, s, now, true);
 };
 
 // 3. Floating Crown Badge
-const r3: Fn = (ctx, t, s, now, X0, Y1) => {
+const r3: Fn = (ctx, t, s, now) => {
   const D = 68 * s;
-  const nameF: Font = { w: 400, it: true, size: 36, fam: PLAYFAIR }, roleF: Font = { w: 600, size: 14, fam: INTER, ls: 2, upper: true };
-  const nm = lineOf(ctx, nameF, s, 1.1), rl = lineOf(ctx, roleF, s);
-  const padT = 30 * s, padR = 42 * s, padB = 20 * s, padL = 34 * s;
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const cardW = Math.max(440 * s, padL + textW + padR);
-  const cardH = padT + nm.box + (t.role ? 6 * s + rl.box : 0) + padB;
-  const colH = D - 24 * s + cardH;
-  const top = Y1 - colH;
-  const cardX = X0, cardY = top + D - 24 * s;
-  ctx.save();
-  rr(ctx, cardX, cardY, cardW, cardH, [36 * s, 36 * s, 36 * s, 36 * s]);
-  shadow(ctx, "rgba(0,0,0,0.48)", 38, 16, s);
-  ctx.fillStyle = cssLinear(ctx, 135, cardX, cardY, cardW, cardH, [[0, "#0d4752"], [1, "#062127"]]);
-  ctx.fill(); noShadow(ctx);
-  border(ctx, cardX, cardY, cardW, cardH, [36 * s, 36 * s, 36 * s, 36 * s], 1.5 * s, "rgba(231,209,146,0.65)");
-  text(ctx, nameF, "#f6fffe", t.name, cardX + padL, cardY + padT + nm.base, s);
-  if (t.role) text(ctx, roleF, "#84e6dc", t.role, cardX + padL, cardY + padT + nm.box + 6 * s + rl.base, s);
-  emblem(ctx, X0 + 26 * s + D / 2, top + D / 2, D, 2.5 * s, "#e7d192", "#16697a", "#082d35", "⭐", 28, s, now, true);
-  ctx.restore();
+  frame(ctx, t.bar, s, [[0, "#0d4752"], [1, "#062127"]], 135, "rgba(231,209,146,0.65)");
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 2.5 * s, "#e7d192", "#16697a", "#082d35", "⭐", 28, s, now, true);
+  block(ctx, t, s, { w: 400, it: true, size: NAME_PT, fam: PLAYFAIR }, { w: 600, size: ROLE_PT, fam: INTER, ls: 2, upper: true }, "#f6fffe", "#84e6dc", PADX * s + D + GAP * s, "left", 6);
 };
 
-// 4. Right-Docked Reverse Capsule
-const r4: Fn = (ctx, t, s, now, X0, Y1) => {
+// 4. Right-Docked Reverse Capsule: the text is right-aligned beside the emblem on the right
+const r4: Fn = (ctx, t, s, now) => {
   const D = 96 * s;
-  const nameF: Font = { w: 700, size: 34, fam: PLAYFAIR }, roleF: Font = { w: 700, size: 14, fam: INTER, ls: 1.8, upper: true };
-  const padT = 16 * s, padR = 52 * s, padL = 40 * s;
-  const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const cardW = Math.max(450 * s, padL + textW + padR);
-  const cardH = padT * 2 + nm.box + (t.role ? 4 * s + rl.box : 0);
-  const H2 = Math.max(D, cardH), cy = Y1 - H2 / 2;
-  const cX = X0, cardY = cy - cardH / 2;
-  const cardRight = cX + cardW;
-  ctx.save();
-  rr(ctx, cX, cardY, cardW, cardH, [50 * s, 0, 0, 50 * s]);
-  shadow(ctx, "rgba(0,0,0,0.38)", 36, 16, s);
-  ctx.fillStyle = cssLinear(ctx, 135, cX, cardY, cardW, cardH, [[0, "#ffffff"], [1, "#e7f0ec"]]);
-  ctx.fill(); noShadow(ctx);
-  border(ctx, cX, cardY, cardW, cardH, [50 * s, 0, 0, 50 * s], 2 * s, "#1b4d3e", "right");
-  // right-aligned text inside the padding
-  const tr = cardRight - padR;
-  text(ctx, nameF, "#103227", t.name, tr, cardY + padT + nm.base, s, "right");
-  if (t.role) text(ctx, roleF, "#b52b37", t.role, tr, cardY + padT + nm.box + 4 * s + rl.base, s, "right");
-  emblem(ctx, cardRight - 30 * s + D / 2, cy, D, 3 * s, "#d4af37", "#1b4d3e", "#0a221b", "❄️", 38, s, now, true);
-  ctx.restore();
+  frame(ctx, t.bar, s, [[0, "#ffffff"], [1, "#e7f0ec"]], 135, "#1b4d3e");
+  emblem(ctx, t.bar.W - PADX * s - D / 2, t.bar.cy, D, 3 * s, "#d4af37", "#1b4d3e", "#0a221b", "❄️", 38, s, now, true);
+  block(ctx, t, s, { w: 700, size: NAME_PT, fam: PLAYFAIR }, { w: 700, size: ROLE_PT, fam: INTER, ls: 1.8, upper: true }, "#103227", "#b52b37", t.bar.W - PADX * s - D - GAP * s, "right", 4);
 };
 
-// 5. Detached Orbit Bubble
-const r5: Fn = (ctx, t, s, now, X0, Y1) => {
-  const D = 86 * s, gap = 18 * s;
-  const nameF: Font = { w: 700, size: 28, fam: CINZEL }, roleF: Font = { w: 500, size: 14, fam: INTER };
-  const rl = lineOf(ctx, roleF, s, 1.3);
+// 5. Detached Orbit Bubble: a capsule for the name beside the emblem
+const r5: Fn = (ctx, t, s, now) => {
+  const D = 86 * s, pad = 42 * s, sepGap = 22 * s;
+  const nameF: Font = { w: 700, size: NAME_PT, fam: CINZEL }, roleF: Font = { w: 500, size: ROLE_PT, fam: INTER };
+  frame(ctx, t.bar, s, [[0, "#0b0e16"], [1, "#06070c"]], 90, "rgba(240,215,151,0.55)");
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 2.5 * s, "#f0d797", "#2a2f45", "#121520", "✨", 34, s, now, true);
+  const x0 = PADX * s + D + GAP * s;
   const nameW = measure(ctx, nameF, t.name, s);
-  const roleW = t.role ? Math.min(170 * s, measure(ctx, roleF, t.role, s)) : 0;
-  const cardW = Math.max(440 * s, 42 * s + nameW + (t.role ? 22 * s + 1.5 * s + 22 * s + roleW : 0) + 42 * s);
-  const cardH = Math.max(rl.box * (t.role ? Math.max(1, Math.ceil(measure(ctx, roleF, t.role, s) / (170 * s))) : 1), 34 * s) + 32 * s;
-  const H2 = Math.max(D, cardH), cy = Y1 - H2 / 2;
-  const cx0 = X0 + D + gap, cardY = cy - cardH / 2;
+  // role wraps inside 520 px, centred on the capsule's middle line
+  const words = t.role ? t.role.split(" ") : [];
+  const lines: string[] = [];
+  let cur = "";
+  setFont(ctx, roleF, s);
+  for (const w of words) { const tryS = cur ? `${cur} ${w}` : w; if (ctx.measureText(tryS).width > 520 * s && cur) { lines.push(cur); cur = w; } else cur = tryS; }
+  if (cur) lines.push(cur);
+  const rl = lineOf(ctx, roleF, s, 1.3);
+  const capW = t.bar.W - x0 - PADX * s; // the capsule runs to the right edge of the bar
+  const capH = t.bar.h - 2 * PADX * s;
+  const capY = t.bar.cy - capH / 2;
+  rr(ctx, x0, capY, capW, capH, [capH / 2, capH / 2, capH / 2, capH / 2]);
   ctx.save();
-  rr(ctx, cx0, cardY, cardW, cardH, [cardH / 2, cardH / 2, cardH / 2, cardH / 2]);
   shadow(ctx, "rgba(0,0,0,0.52)", 38, 16, s);
-  ctx.fillStyle = cssLinear(ctx, 135, cx0, cardY, cardW, cardH, [[0, "#1d2233"], [1, "#0f121d"]]);
+  ctx.fillStyle = cssLinear(ctx, 135, x0, capY, capW, capH, [[0, "#1d2233"], [1, "#0f121d"]]);
   ctx.fill(); noShadow(ctx);
-  border(ctx, cx0, cardY, cardW, cardH, [cardH / 2, cardH / 2, cardH / 2, cardH / 2], 1.5 * s, "rgba(240,215,151,0.55)");
-  const midY = cardY + cardH / 2;
-  const nb = lineOf(ctx, nameF, s);
-  text(ctx, nameF, "#fff", t.name, cx0 + 42 * s, midY - nb.box / 2 + nb.base, s);
-  if (t.role) {
-    const sepX = cx0 + 42 * s + nameW + 22 * s;
-    ctx.fillStyle = "rgba(240,215,151,0.55)";
-    ctx.fillRect(sepX, midY - 17 * s, 1.5 * s, 34 * s);
-    // role wraps inside 170 px, centred on the card's middle line
-    const words = t.role.split(" "); const lines: string[] = [];
-    let cur = "";
-    setFont(ctx, roleF, s);
-    for (const w of words) { const tryS = cur ? `${cur} ${w}` : w; if (ctx.measureText(tryS).width > 170 * s && cur) { lines.push(cur); cur = w; } else cur = tryS; }
-    if (cur) lines.push(cur);
-    const block = lines.length * rl.box;
-    lines.forEach((ln, i) => text(ctx, roleF, "#f0d797", ln, sepX + 1.5 * s + 22 * s, midY - block / 2 + i * rl.box + rl.base, s));
-  }
-  emblem(ctx, X0 + D / 2, cy, D, 2.5 * s, "#f0d797", "#2a2f45", "#121520", "✨", 34, s, now, true);
+  border(ctx, x0, capY, capW, capH, [capH / 2, capH / 2, capH / 2, capH / 2], 1.5 * s, "rgba(240,215,151,0.55)");
   ctx.restore();
+  const nb = lineOf(ctx, nameF, s);
+  text(ctx, nameF, "#fff", t.name, x0 + pad, t.bar.cy - nb.box / 2 + nb.base, s);
+  if (t.role) {
+    const sepX = x0 + pad + nameW + sepGap;
+    ctx.fillStyle = "rgba(240,215,151,0.55)";
+    ctx.fillRect(sepX, t.bar.cy - (lines.length * rl.box) / 2, 1.5 * s, lines.length * rl.box);
+    const block_ = lines.length * rl.box;
+    lines.forEach((ln, i) => text(ctx, roleF, "#f0d797", ln, sepX + 1.5 * s + sepGap, t.bar.cy - block_ / 2 + i * rl.box + rl.base, s));
+  }
 };
 
-// 6. Overlapping Top-Ribbon Capsule
-const r6: Fn = (ctx, t, s, now, X0, Y1) => {
+// 6. Overlapping Top-Ribbon: the kicker pill sits on the bar's top edge
+const r6: Fn = (ctx, t, s, now) => {
   const D = 102 * s;
-  const nameF: Font = { w: 600, size: 34, fam: PLAYFAIR }, roleF: Font = { w: 500, size: 15, fam: INTER };
-  const padT = 22 * s, padR = 44 * s, padB = 16 * s, padL = 54 * s;
-  const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const cardW = Math.max(470 * s, padL + textW + padR);
-  const cardH = padT + nm.box + (t.role ? 3 * s + rl.box : 0) + padB;
-  const H2 = Math.max(D, cardH), cy = Y1 - H2 / 2;
-  const cardX = X0 + D - 34 * s, cardY = cy - cardH / 2;
-  // kicker: a pill on the card's top edge, 52 px in from its left
   const kickerF: Font = { w: 800, size: 11, fam: INTER, ls: 2, upper: true };
+  frame(ctx, t.bar, s, [[0, "#104533"], [1, "#072118"]], 135, "rgba(233,196,106,0.75)");
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 3 * s, "#e9c46a", "#9b2226", "#4a0e12", "🔔", 42, s, now, true);
+  const tx = PADX * s + D + GAP * s;
+  block(ctx, t, s, { w: 600, size: NAME_PT, fam: PLAYFAIR }, { w: 500, size: ROLE_PT, fam: INTER }, "#fff", "#e9c46a", tx);
+  // kicker: a pill on the top edge, level with the text
   const kw = measure(ctx, kickerF, TAG, s) + 32 * s + 3 * s, kh = lineOf(ctx, kickerF, s).box + 8 * s + 3 * s;
+  const kx = tx, ky = t.bar.top - 15 * s;
   ctx.save();
-  rr(ctx, cardX, cardY, cardW, cardH, [0, 42 * s, 42 * s, 0]);
-  shadow(ctx, "rgba(0,0,0,0.48)", 36, 14, s);
-  ctx.fillStyle = cssLinear(ctx, 135, cardX, cardY, cardW, cardH, [[0, "#104533"], [1, "#072118"]]);
-  ctx.fill(); noShadow(ctx);
-  border(ctx, cardX, cardY, cardW, cardH, [0, 42 * s, 42 * s, 0], 1.5 * s, "rgba(233,196,106,0.75)", "left");
-  text(ctx, nameF, "#fff", t.name, cardX + padL, cardY + padT + nm.base, s);
-  if (t.role) text(ctx, roleF, "#e9c46a", t.role, cardX + padL, cardY + padT + nm.box + 3 * s + rl.base, s);
-  const kx = cardX + 52 * s, ky = cardY - 15 * s;
   rr(ctx, kx, ky, kw, kh, [999 * s, 999 * s, 999 * s, 999 * s]);
   shadow(ctx, "rgba(0,0,0,0.4)", 16, 6, s);
   ctx.fillStyle = "#14533c"; ctx.fill(); noShadow(ctx);
   border(ctx, kx, ky, kw, kh, [999 * s, 999 * s, 999 * s, 999 * s], 1.5 * s, "#e9c46a");
   text(ctx, kickerF, "#e9c46a", TAG, kx + 16 * s + 1.5 * s, ky + 4 * s + 1.5 * s + lineOf(ctx, kickerF, s).base, s);
-  emblem(ctx, X0 + D / 2, cy, D, 3 * s, "#e9c46a", "#9b2226", "#4a0e12", "🔔", 42, s, now, true);
   ctx.restore();
 };
 
-// 7. Soft Frosted Cloud Pill (no backdrop blur: a translucent fill and a light edge)
-const r7: Fn = (ctx, t, s, now, X0, Y1) => {
+// 7. Soft Frosted Cloud (no backdrop blur: a translucent fill and a light edge)
+const r7: Fn = (ctx, t, s, now) => {
   const D = 88 * s;
-  const nameF: Font = { w: 700, size: 32, fam: INTER }, roleF: Font = { w: 600, size: 14, fam: INTER, ls: 1.8, upper: true };
-  const padT = 16 * s, padR = 46 * s, padB = 16 * s, padL = 50 * s;
-  const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const cardW = Math.max(450 * s, padL + textW + padR);
-  const cardH = padT + nm.box + (t.role ? 3 * s + rl.box : 0) + padB;
-  const H2 = Math.max(D, cardH), cy = Y1 - H2 / 2;
-  const cardX = X0 + D - 28 * s, cardY = cy - cardH / 2;
   ctx.save();
-  rr(ctx, cardX, cardY, cardW, cardH, [999 * s, 999 * s, 999 * s, 999 * s]);
-  shadow(ctx, "rgba(0,18,38,0.35)", 42, 18, s);
   ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
-  ctx.fill(); noShadow(ctx);
-  border(ctx, cardX, cardY, cardW, cardH, [999 * s, 999 * s, 999 * s, 999 * s], 1.5 * s, "rgba(255,255,255,0.45)");
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.3)"; ctx.shadowBlur = 12 * s; ctx.shadowOffsetY = 2 * s;
-  text(ctx, nameF, "#fff", t.name, cardX + padL, cardY + padT + nm.base, s);
+  ctx.fillRect(0, t.bar.top, t.bar.W, t.bar.h);
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.fillRect(0, t.bar.top, t.bar.W, 1.5 * s);
   ctx.restore();
-  if (t.role) text(ctx, roleF, "#d8f4ff", t.role, cardX + padL, cardY + padT + nm.box + 3 * s + rl.base, s);
   ctx.save();
-  ctx.beginPath(); ctx.arc(X0 + D / 2, cy, D / 2, 0, TAU);
+  ctx.beginPath(); ctx.arc(PADX * s + D / 2, t.bar.cy, D / 2, 0, TAU);
   ctx.fillStyle = "rgba(220, 244, 255, 0.25)"; ctx.fill();
   ctx.restore();
-  emblem(ctx, X0 + D / 2, cy, D, 2 * s, "rgba(255,255,255,0.65)", "rgba(220,244,255,0.25)", "rgba(220,244,255,0.25)", "☃️", 36, s, now, true);
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 2 * s, "rgba(255,255,255,0.65)", "rgba(220,244,255,0.25)", "rgba(220,244,255,0.25)", "☃️", 36, s, now, true);
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.3)"; ctx.shadowBlur = 12 * s; ctx.shadowOffsetY = 2 * s;
+  block(ctx, t, s, { w: 700, size: NAME_PT, fam: INTER }, { w: 600, size: ROLE_PT, fam: INTER, ls: 1.8, upper: true }, "#fff", "#d8f4ff", PADX * s + D + GAP * s, "left", 3);
   ctx.restore();
 };
 
-// 8. Vertical-Accent Split Capsule
-const r8: Fn = (ctx, t, s, _now, X0, Y1) => {
-  const D = 78 * s, pad = 10 * s, padR = 42 * s;
-  const nameF: Font = { w: 600, size: 32, fam: PLAYFAIR }, roleF: Font = { w: 600, size: 14, fam: INTER, ls: 1.6, upper: true };
-  const nm = lineOf(ctx, nameF, s, 1.1), rl = lineOf(ctx, roleF, s);
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const textH = nm.box + (t.role ? 4 * s + rl.box : 0);
-  const capH = Math.max(D + 2 * pad, textH + 2 * pad);
-  const capW = pad + D + 20 * s + 2 * s + 20 * s + textW + padR;
-  const cy = Y1 - capH / 2;
-  const x = X0, y = cy - capH / 2;
+// 8. Vertical-Accent Split: a gold disc, a divider, then the text
+const r8: Fn = (ctx, t, s) => {
+  const D = 78 * s;
+  frame(ctx, t.bar, s, [[0, "#0d3a2c"], [1, "#051c15"]], 135, "rgba(224,190,98,0.65)");
+  const ex = PADX * s + D / 2;
   ctx.save();
-  rr(ctx, x, y, capW, capH, [999 * s, 999 * s, 999 * s, 999 * s]);
-  shadow(ctx, "rgba(0,0,0,0.48)", 38, 16, s);
-  ctx.fillStyle = cssLinear(ctx, 135, x, y, capW, capH, [[0, "#0d3a2c"], [1, "#051c15"]]);
-  ctx.fill(); noShadow(ctx);
-  border(ctx, x, y, capW, capH, [999 * s, 999 * s, 999 * s, 999 * s], 1.5 * s, "rgba(224,190,98,0.65)");
-  // emblem: gold disc
-  const ex = x + pad + D / 2;
-  ctx.save();
-  ctx.beginPath(); ctx.arc(ex, cy, D / 2, 0, TAU);
+  ctx.beginPath(); ctx.arc(ex, t.bar.cy, D / 2, 0, TAU);
   shadow(ctx, "rgba(0,0,0,0.35)", 20, 8, s);
-  ctx.fillStyle = cssLinear(ctx, 135, ex - D / 2, cy - D / 2, D, D, [[0, "#f3dc8d"], [1, "#c79d32"]]);
+  ctx.fillStyle = cssLinear(ctx, 135, ex - D / 2, t.bar.cy - D / 2, D, D, [[0, "#f3dc8d"], [1, "#c79d32"]]);
   ctx.fill(); noShadow(ctx);
   ctx.font = `${34 * s}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
-  ctx.fillText("🎄", ex, cy + 1 * s);
+  ctx.fillText("🎄", ex, t.bar.cy + 1 * s);
   ctx.restore();
-  // divider
-  const dx = x + pad + D + 20 * s, dh = 44 * s;
-  ctx.fillStyle = cssLinear(ctx, 180, dx, cy - dh / 2, 2 * s, dh, [[0, "rgba(224,190,98,0)"], [0.5, "#e0be62"], [1, "rgba(224,190,98,0)"]]);
-  rr(ctx, dx, cy - dh / 2, 2 * s, dh, [s, s, s, s]); ctx.fill();
-  // text
-  const tx = dx + 2 * s + 20 * s;
-  const blockTop = cy - textH / 2;
-  text(ctx, nameF, "#fdf8ee", t.name, tx, blockTop + nm.base, s);
-  if (t.role) text(ctx, roleF, "#9de2c4", t.role, tx, blockTop + nm.box + 4 * s + rl.base, s);
-  ctx.restore();
+  const dx = PADX * s + D + 20 * s, dh = 96 * s;
+  ctx.fillStyle = cssLinear(ctx, 180, dx, t.bar.cy - dh / 2, 2 * s, dh, [[0, "rgba(224,190,98,0)"], [0.5, "#e0be62"], [1, "rgba(224,190,98,0)"]]);
+  rr(ctx, dx, t.bar.cy - dh / 2, 2 * s, dh, [s, s, s, s]); ctx.fill();
+  block(ctx, t, s, { w: 600, size: NAME_PT, fam: PLAYFAIR }, { w: 600, size: ROLE_PT, fam: INTER, ls: 1.6, upper: true }, "#fdf8ee", "#9de2c4", dx + 2 * s + 20 * s);
 };
 
-// 9. Dual-Emblem Framed Pill
-const r9: Fn = (ctx, t, s, now, X0, Y1) => {
-  const D = 90 * s;
-  const nameF: Font = { w: 700, size: 30, fam: CINZEL }, roleF: Font = { w: 400, size: 14, fam: INTER, ls: 1 };
-  const padT = 16 * s, padR = 26 * s, padB = 16 * s, padL = 48 * s, gap = 24 * s, badge = 46 * s;
-  const nm = lineOf(ctx, nameF, s), rl = lineOf(ctx, roleF, s);
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0);
-  const cardW = Math.max(470 * s, padL + textW + gap + badge + padR);
-  const textH = nm.box + (t.role ? 3 * s + rl.box : 0);
-  const cardH = Math.max(textH, badge) + padT + padB;
-  const H2 = Math.max(D, cardH), cy = Y1 - H2 / 2;
-  const cardX = X0 + D - 28 * s, cardY = cy - cardH / 2;
-  ctx.save();
-  rr(ctx, cardX, cardY, cardW, cardH, [999 * s, 999 * s, 999 * s, 999 * s]);
-  shadow(ctx, "rgba(0,0,0,0.48)", 36, 16, s);
-  ctx.fillStyle = cssLinear(ctx, 90, cardX, cardY, cardW, cardH, [[0, "#5e0e1b"], [1, "#3d0912"]]);
-  ctx.fill(); noShadow(ctx);
-  border(ctx, cardX, cardY, cardW, cardH, [999 * s, 999 * s, 999 * s, 999 * s], 1.5 * s, "rgba(233,201,122,0.75)");
-  const midY = cardY + cardH / 2;
-  text(ctx, nameF, "#fff", t.name, cardX + padL, midY - textH / 2 + nm.base, s);
-  if (t.role) text(ctx, roleF, "#f3d689", t.role, cardX + padL, midY - textH / 2 + nm.box + 3 * s + rl.base, s);
-  // mini badge at the right, centred
-  const bx = cardX + cardW - padR - badge / 2, by = midY;
+// 9. Dual-Emblem Framed Bar: the emblem on the left, a small badge on the right
+const r9: Fn = (ctx, t, s, now) => {
+  const D = 90 * s, badge = 46 * s;
+  frame(ctx, t.bar, s, [[0, "#5e0e1b"], [1, "#3d0912"]], 90, "rgba(233,201,122,0.75)");
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 2.5 * s, "#e9c97a", "#7f1727", "#38070f", "🦌", 36, s, now, true);
+  block(ctx, t, s, { w: 700, size: NAME_PT, fam: CINZEL }, { w: 400, size: ROLE_PT, fam: INTER, ls: 1 }, "#fff", "#f3d689", PADX * s + D + GAP * s, "left", 3);
+  const bx = t.bar.W - PADX * s - badge / 2, by = t.bar.cy;
   ctx.beginPath(); ctx.arc(bx, by, badge / 2, 0, TAU);
   ctx.fillStyle = "#14533c"; ctx.fill();
   ctx.beginPath(); ctx.arc(bx, by, badge / 2 - 0.75 * s, 0, TAU);
   ctx.lineWidth = 1.5 * s; ctx.strokeStyle = "#e9c97a"; ctx.stroke();
   ctx.font = `${18 * s}px ${INTER}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#e9c97a";
   ctx.fillText("✦", bx, by + 1 * s);
-  emblem(ctx, X0 + D / 2, cy, D, 2.5 * s, "#e9c97a", "#7f1727", "#38070f", "🦌", 36, s, now, true);
-  ctx.restore();
 };
 
-// 10. Compact Corner Medallion + Sub-Bar
-const r10: Fn = (ctx, t, s, now, X0, Y1) => {
-  const D = 106 * s, gap = 12 * s;
+// 10. Compact Medallion + Info: the medallion on the left, the tag line above the name
+const r10: Fn = (ctx, t, s, now) => {
+  const D = 106 * s;
   const tagF: Font = { w: 700, size: 11, fam: INTER, ls: 2, upper: true };
-  const nameF: Font = { w: 700, size: 33, fam: PLAYFAIR }, roleF: Font = { w: 500, size: 15, fam: INTER };
+  const nameF: Font = { w: 700, size: NAME_PT, fam: PLAYFAIR }, roleF: Font = { w: 500, size: ROLE_PT, fam: INTER };
+  frame(ctx, t.bar, s, [[0, "#1b3a2e"], [1, "#0d1f18"]], 135, "rgba(212,163,115,0.65)");
+  emblem(ctx, PADX * s + D / 2, t.bar.cy, D, 3 * s, "#d4a373", "#2b5a45", "#0e241b", "🕯️", 44, s, now, true);
+  const x = PADX * s + D + GAP * s;
   const nm = lineOf(ctx, nameF, s, 1.1), rl = lineOf(ctx, roleF, s), tg = lineOf(ctx, tagF, s);
   // The tag is an inline-block in a block, so its line also holds the 16 px body strut
   const tagLine = Math.max(tg.box, 16 * 1.21 * s);
-  const padV = 16 * s, padH = 34 * s;
-  const textW = Math.max(measure(ctx, nameF, t.name, s), t.role ? measure(ctx, roleF, t.role, s) : 0, measure(ctx, tagF, "✦ " + TAG, s));
-  const infoW = Math.max(390 * s, padH + textW + padH);
-  const infoH = padV + tagLine + 4 * s + nm.box + (t.role ? 4 * s + rl.box : 0) + padV;
-  const infoX = X0 + D + gap, infoY = Y1 - infoH; // align-items: flex-end
-  ctx.save();
-  rr(ctx, infoX, infoY, infoW, infoH, [28 * s, 28 * s, 28 * s, 8 * s]);
-  shadow(ctx, "rgba(0,0,0,0.46)", 32, 14, s);
-  ctx.fillStyle = cssLinear(ctx, 135, infoX, infoY, infoW, infoH, [[0, "#1b3a2e"], [1, "#0d1f18"]]);
-  ctx.fill(); noShadow(ctx);
-  border(ctx, infoX, infoY, infoW, infoH, [28 * s, 28 * s, 28 * s, 8 * s], 1.5 * s, "rgba(212,163,115,0.65)");
-  let y = infoY + padV;
-  text(ctx, tagF, "#e9c89f", "✦ " + TAG, infoX + padH, y + (tagLine - tg.box) / 2 + tg.base, s);
+  const total = tagLine + 4 * s + nm.box + (t.role ? 4 * s + rl.box : 0);
+  let y = t.bar.cy - total / 2;
+  text(ctx, tagF, "#e9c89f", "✦ " + TAG, x, y + (tagLine - tg.box) / 2 + tg.base, s);
   y += tagLine + 4 * s;
-  text(ctx, nameF, "#fff", t.name, infoX + padH, y + nm.base, s);
+  text(ctx, nameF, "#fff", t.name, x, y + nm.base, s);
   y += nm.box;
-  if (t.role) text(ctx, roleF, "#b8dfd0", t.role, infoX + padH, y + 4 * s + rl.base, s);
-  emblem(ctx, X0 + D / 2, Y1 - D / 2, D, 3 * s, "#d4a373", "#2b5a45", "#0e241b", "🕯️", 44, s, now, true);
-  ctx.restore();
+  if (t.role) text(ctx, roleF, "#b8dfd0", t.role, x, y + 4 * s + rl.base, s);
 };

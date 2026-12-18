@@ -140,6 +140,11 @@ const SUB_LINES = 2; // a verse to be read wraps to at most two lines
 const BRAND = "MAAK NOEL";
 
 // The height of a title's capital letters in the serif, so the text block can start on the cap line
+// The height of the bottom bar, as the Noel looks draw it: the title, the subtitle and the padding
+export function noelBarHeight(ctx: CanvasRenderingContext2D, s: number): number {
+  return titleCap(ctx, s) + SUB_GAP * s + EM * 1.95 * s + 2 * PAD * s;
+}
+
 function titleCap(ctx: CanvasRenderingContext2D, s: number): number {
   ctx.font = `700 ${TITLE * s}px ${SERIF}`;
   return ctx.measureText("H").actualBoundingBoxAscent || TITLE * 0.66 * s;
