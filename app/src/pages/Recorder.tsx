@@ -256,6 +256,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     return () => { cancelled = true; };
   }, [videoId, W, H, fps, refreshInputs]);
 
+  // The phone and desktop layouts each have their own video element. When the window crosses the breakpoint the
+  // old element goes and the new one is empty, so give the live camera stream to the new element.
+  useEffect(() => {
+    const v = videoRef.current;
+    const s = videoStream.current;
+    if (v && s && v.srcObject !== s) { v.srcObject = s; void v.play().catch(() => {}); }
+  }, [phone]);
+
   // Count the camera's frames as they arrive (a card can promise 30 fps and send fewer)
   useEffect(() => {
     const v = videoRef.current as (HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number; cancelVideoFrameCallback?: (h: number) => void }) | null;

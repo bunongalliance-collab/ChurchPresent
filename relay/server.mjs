@@ -225,10 +225,18 @@ async function startStream(ws, keyId) {
     console.log(`Stream ended: ${reason}`);
   };
 
-  // Keep the key out of anything printed here
-  ff.stderr.on("data", (d) => console.warn(String(d).split(key).join("[key]").trimEnd()));
-  ff.stdin.on("error", () => end("ffmpeg stopped reading"));
-  ff.on("exit", (code) => end(`ffmpeg exited (code ${code})`));
+  // Keep the key out of anything printed here. The last ffmpeg message is kept, so the reason says why ffmpeg stopped.
+  let lastErr = "";
+  ff.stderr.on("data", (d) => {
+    const text = String(d).split(key).join("[key]").trimEnd();
+    if (!text) return;
+    console.warn(text);
+    lastErr = text.split("\n").slice(-2).join(" ").slice(-300);
+  });
+  const detail = () => (lastErr ? `: ${lastErr}` : "");
+  // When ffmpeg exits, writing to its input fails at once. Wait a moment so its exit code and message arrive first.
+  ff.stdin.on("error", () => setTimeout(() => end(`ffmpeg stopped reading${detail()}`), 800));
+  ff.on("exit", (code) => end(`ffmpeg exited (code ${code})${detail()}`));
   ff.on("error", () => end("ffmpeg is not installed or not on PATH"));
 
   ws.on("message", (data, isBinary) => {
