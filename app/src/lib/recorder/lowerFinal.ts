@@ -17,7 +17,7 @@ const NAME_PT = 54, ROLE_PT = 29; // the Noel title and subtitle sizes
 const PADX = 22; // the Noel bar's inset
 
 const LANGS = {
-  en: { tag: "Merry Christmas, 2026", text: "Sermon: “The Prince of Peace” • Isaiah 9:6" },
+  en: { tag: "Merry Christmas, 2026", text: "Sermon: “Peace on Earth” • Isaiah 9:6" },
   bun: { tag: "Maak Noel, 2026", text: "Bôk Nau Nti': “Đăp Mpăn Ta Neh N'tu”" },
 } as const;
 type Lang = keyof typeof LANGS;
@@ -33,15 +33,15 @@ function setSpacing(ctx: Ctx, px: number) {
 
 // The pill's width is the widest language, so it does not jump when the language swaps
 function pillMetrics(ctx: Ctx, s: number) {
-  const tagF = `700 ${17 * s}px ${SANS}`, textF = `600 ${22 * s}px ${SANS}`;
-  ctx.font = tagF; setSpacing(ctx, 0.12 * 17 * s);
+  const tagF = `700 ${19 * s}px ${SANS}`, textF = `600 ${26 * s}px ${SANS}`;
+  ctx.font = tagF; setSpacing(ctx, 0.12 * 19 * s);
   const tagW = Math.max(ctx.measureText(LANGS.en.tag).width, ctx.measureText(LANGS.bun.tag).width);
-  ctx.font = textF; setSpacing(ctx, 0.06 * 22 * s);
+  ctx.font = textF; setSpacing(ctx, 0.06 * 26 * s);
   const textW = Math.max(ctx.measureText(LANGS.en.text).width, ctx.measureText(LANGS.bun.text).width);
   setSpacing(ctx, 0);
-  const badgeW = tagW + 20 * s, badgeH = 30 * s;
+  const badgeW = tagW + 22 * s, badgeH = 34 * s;
   const padL = 6 * s, padR = 18 * s, gap = 12 * s;
-  return { tagF, textF, badgeW, badgeH, padL, padR, gap, textW, width: padL + badgeW + gap + textW + padR, height: 44 * s };
+  return { tagF, textF, badgeW, badgeH, padL, padR, gap, textW, width: padL + badgeW + gap + textW + padR, height: 50 * s };
 }
 
 function drawSwap(ctx: Ctx, lang: Lang, alpha: number, dy: number, x: number, cy: number, m: ReturnType<typeof pillMetrics>, s: number) {
@@ -55,12 +55,12 @@ function drawSwap(ctx: Ctx, lang: Lang, alpha: number, dy: number, x: number, cy
   ctx.roundRect(bx, by, m.badgeW, m.badgeH, m.badgeH / 2);
   ctx.fillStyle = "#fcfaf5";
   ctx.fill();
-  ctx.font = m.tagF; setSpacing(ctx, 0.12 * 17 * s);
+  ctx.font = m.tagF; setSpacing(ctx, 0.12 * 19 * s);
   ctx.fillStyle = "#354d3f"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText(LANGS[lang].tag, bx + m.badgeW / 2, cy + 0.5 * s);
   setSpacing(ctx, 0);
   // the sermon line, white
-  ctx.font = m.textF; setSpacing(ctx, 0.06 * 22 * s);
+  ctx.font = m.textF; setSpacing(ctx, 0.06 * 26 * s);
   ctx.fillStyle = "#fff"; ctx.textAlign = "left";
   ctx.fillText(LANGS[lang].text, bx + m.badgeW + m.gap, cy + 0.5 * s);
   setSpacing(ctx, 0);
