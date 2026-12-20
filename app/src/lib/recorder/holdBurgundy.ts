@@ -18,6 +18,8 @@ interface Streak { x: number; y: number; vx: number; vy: number; len: number; li
 // 0 to 1 and back over one period (the reference's keyframe loops)
 const wave01 = (t: number, period: number) => 0.5 - 0.5 * Math.cos((TAU * t) / period);
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+const FADE_S = 1; // the card fades in and out over one second
+const fadeEase = (p: number) => p * p * (3 - 2 * p);
 
 function setSpacing(ctx: CanvasRenderingContext2D, px: number) {
   if ("letterSpacing" in ctx) ctx.letterSpacing = `${px}px`;
@@ -55,17 +57,26 @@ export class BurgundyWelcome {
   private sized = { w: 0, h: 0 };
   private grain: CanvasPattern | null = null;
   private grainFor: CanvasRenderingContext2D | null = null;
+  private presence = 0; // 0 = gone, 1 = fully shown; moves over FADE_S
+
+  // True while the card is on screen or still fading out
+  get visible() { return this.presence > 0; }
 
   // Draws one frame of the card over the whole W x H canvas. now: ms on the shared clock.
-  draw(ctx: CanvasRenderingContext2D, W: number, H: number, now: number) {
+  // on: true while the card should show, false while it fades out. Draws nothing once it is gone.
+  draw(ctx: CanvasRenderingContext2D, W: number, H: number, now: number, on = true) {
     const u = W / 100, k = W / REF_W;
     const t = now / 1000;
     const dt = this.lastNow < 0 ? 0 : Math.min(0.05, (now - this.lastNow) / 1000);
     this.lastNow = now;
+    this.presence = on ? Math.min(1, this.presence + dt / FADE_S) : Math.max(0, this.presence - dt / FADE_S);
+    if (this.presence <= 0) return;
+    const fa = fadeEase(this.presence);
     if (this.sized.w !== W || this.sized.h !== H || this.stars.length === 0) this.resize(W, H, k);
     this.advance(dt, W, H, k);
 
     ctx.save();
+    ctx.globalAlpha = fa;
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "center";
 
@@ -83,7 +94,7 @@ export class BurgundyWelcome {
     const scale = lerp(0.95, 1.12, p);
     const R0 = Math.hypot(0.62 * W, 0.66 * H);
     ctx.save();
-    ctx.globalAlpha = lerp(0.65, 1, p);
+    ctx.globalAlpha = lerp(0.65, 1, p) * fa;
     ctx.translate(W / 2 + (gx - W / 2), H / 2 + (gy - H / 2));
     ctx.scale(scale, scale);
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, R0);
@@ -101,10 +112,10 @@ export class BurgundyWelcome {
       ctx.arc(s.x, s.y, s.r, 0, TAU);
       ctx.fill();
     }
-    for (const st of this.streaks) this.drawStreak(ctx, st, k);
+    for (const st of this.streaks) this.drawStreak(ctx, st, k, fa);
 
     // 4. The content, centred
-    this.drawContent(ctx, W, H, u, t);
+    this.drawContent(ctx, W, H, u, t, fa);
 
     // 5. Film grain, then the edge vignette
     if (!this.grain || this.grainFor !== ctx) {
@@ -122,7 +133,7 @@ export class BurgundyWelcome {
     }
     if (this.grain) {
       ctx.save();
-      ctx.globalAlpha = 0.045;
+      ctx.globalAlpha = 0.045 * fa;
       ctx.fillStyle = this.grain;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
@@ -194,7 +205,7 @@ export class BurgundyWelcome {
     }
   }
 
-  private drawStreak(ctx: CanvasRenderingContext2D, st: Streak, k: number) {
+  private drawStreak(ctx: CanvasRenderingContext2D, st: Streak, k: number, fa: number) {
     const progress = st.life / st.maxLife;
     const fade = progress < 0.18 ? progress / 0.18 : Math.max(0, 1 - (progress - 0.18) / 0.82);
     const mag = Math.hypot(st.vx, st.vy) || 1;
@@ -209,11 +220,11 @@ export class BurgundyWelcome {
     ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(st.x, st.y); ctx.stroke();
     ctx.restore();
-    glint(ctx, st.x, st.y, st.head, fade);
+    glint(ctx, st.x, st.y, st.head, fade * fa);
   }
 
   // The stack from the reference: kicker, Bunong greeting, WELCOME, the breathing rule, the church name
-  private drawContent(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, t: number) {
+  private drawContent(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, t: number, fa: number) {
     const cx = W / 2;
     const ruleH = Math.max(1, W / REF_W);
     const kickPx = 1.75 * u, bunPx = 3.15 * u, titlePx = 6.7 * u, churchPx = 1.95 * u;
@@ -255,7 +266,7 @@ export class BurgundyWelcome {
     const e = wave01(t, 15);
     const rw = lerp(17 * u, 32 * u, e);
     ctx.save();
-    ctx.globalAlpha = lerp(0.52, 1, e);
+    ctx.globalAlpha = lerp(0.52, 1, e) * fa;
     const rg = ctx.createLinearGradient(cx - rw / 2, 0, cx + rw / 2, 0);
     rg.addColorStop(0, "rgba(232, 199, 138, 0)");
     rg.addColorStop(0.5, CHAMPAGNE);

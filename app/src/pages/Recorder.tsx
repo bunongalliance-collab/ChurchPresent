@@ -372,9 +372,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         }
       };
       const card = cardRef.current;
+      // The 2026 Welcome card fades in and out, so it keeps drawing for a second after it is taken off
+      if (card.kind === "burgundy" || (!card.kind && burgundy.current.visible)) {
+        drawCamera();
+        burgundy.current.draw(ctx, W, H, t, card.kind === "burgundy");
+        return;
+      }
       if (card.kind) {
         // The operator's card covers the camera. The Welcome card lets the camera show through its background.
-        if (card.kind === "burgundy") { burgundy.current.draw(ctx, W, H, t); return; }
         if (card.kind === "welcome" && !card.solid) drawCamera();
         drawHoldCard(ctx, W, H, card.kind, {
           age: t - card.since, now: t, logo: logoImg.current,
