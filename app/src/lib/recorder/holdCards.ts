@@ -5,7 +5,7 @@
 // the warm light breathes behind the centre, and a light band sweeps across the frame.
 import { wrapLines } from "./lowerText";
 
-export type HoldKind = "welcome" | "logo";
+export type HoldKind = "welcome" | "logo" | "burgundy"; // burgundy: the 2026 Welcome card, drawn by BurgundyWelcome
 export const CHURCH_NAME = "Montagnard Bunong Alliance Church";
 const PEACE_VI = "Bình An Trên Đất";
 const PEACE_BU = "Đăp Mpăn Ta Neh Ntu";
@@ -281,6 +281,7 @@ function drawLogo(ctx: CanvasRenderingContext2D, W: number, H: number, u: number
 
 // Draws one full-screen card over the whole W x H canvas. Call it every frame.
 export function drawHoldCard(ctx: CanvasRenderingContext2D, W: number, H: number, kind: HoldKind, o: HoldOptions): void {
+  if (kind === "burgundy") return; // drawn by BurgundyWelcome (it keeps its own star state)
   const u = W / 100, s = H / 1080;
   const t = o.now / 1000;
   ctx.save();

@@ -10,6 +10,7 @@ import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRe
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
+import { BurgundyWelcome } from "../lib/recorder/holdBurgundy";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
 import { isBubbleStyle } from "../lib/recorder/lowerBubble";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
@@ -119,6 +120,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
   const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean }>({ kind: null, since: 0, solid: false });
   const logoImg = useRef<HTMLImageElement | null>(null);
+  const burgundy = useRef(new BurgundyWelcome());
   useEffect(() => {
     const im = new Image();
     im.onload = () => { logoImg.current = im; };
@@ -372,6 +374,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       const card = cardRef.current;
       if (card.kind) {
         // The operator's card covers the camera. The Welcome card lets the camera show through its background.
+        if (card.kind === "burgundy") { burgundy.current.draw(ctx, W, H, t); return; }
         if (card.kind === "welcome" && !card.solid) drawCamera();
         drawHoldCard(ctx, W, H, card.kind, {
           age: t - card.since, now: t, logo: logoImg.current,
@@ -784,7 +787,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             <details className="rc-card rc-p-video" aria-label="Video screens">
               <summary>Video screens</summary>
               <p className="rc-showing rc-showing-line"><span className="rc-now-k">Showing now:</span>{" "}
-                {videoCard === "logo" ? <strong>Logo screen</strong> : videoCard === "welcome" ? <strong>{cardSolid ? "Welcome, solid" : "Welcome screen"}</strong> : <span className="rc-none">Nothing</span>}</p>
+                {videoCard === "logo" ? <strong>Logo screen</strong> : videoCard === "welcome" ? <strong>{cardSolid ? "Welcome, solid" : "Welcome screen"}</strong> : videoCard === "burgundy" ? <strong>Welcome 2026</strong> : <span className="rc-none">Nothing</span>}</p>
               <div className="rc-chips-row">
                 <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
                   onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
@@ -792,6 +795,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                   onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
                 <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
                   onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
+                <button type="button" className={videoCard === "burgundy" ? "secondary" : "primary"} aria-pressed={videoCard === "burgundy"}
+                  onClick={() => showCard("burgundy")}>{videoCard === "burgundy" ? "Take off Welcome 2026" : "Welcome 2026"}</button>
                 <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
               </div>
               <p className="rc-note">For the recording and the live stream only.</p>
@@ -872,6 +877,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                     onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
                   <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
                     onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
+                <button type="button" className={videoCard === "burgundy" ? "secondary" : "primary"} aria-pressed={videoCard === "burgundy"}
+                  onClick={() => showCard("burgundy")}>{videoCard === "burgundy" ? "Take off Welcome 2026" : "Welcome 2026"}</button>
                   <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
                 </div>
                 <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
