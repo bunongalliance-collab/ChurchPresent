@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
+import { ffmpegReason } from "./reason.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // The Windows kit sets RELAY_CONFIG to a fixed folder, so the saved key survives re-extracting the kit
@@ -226,14 +227,14 @@ async function startStream(ws, keyId) {
   };
 
   // Keep the key out of anything printed here. The last ffmpeg message is kept, so the reason says why ffmpeg stopped.
-  let lastErr = "";
+  let recent = [];
   ff.stderr.on("data", (d) => {
     const text = String(d).split(key).join("[key]").trimEnd();
     if (!text) return;
     console.warn(text);
-    lastErr = text.split("\n").slice(-2).join(" ").slice(-300);
+    recent = recent.concat(text.split("\n")).slice(-12);
   });
-  const detail = () => (lastErr ? `: ${lastErr}` : "");
+  const detail = () => { const r = ffmpegReason(recent); return r ? `: ${r}` : ""; };
   // When ffmpeg exits, writing to its input fails at once. Wait a moment so its exit code and message arrive first.
   ff.stdin.on("error", () => setTimeout(() => end(`ffmpeg stopped reading${detail()}`), 800));
   ff.on("exit", (code) => end(`ffmpeg exited (code ${code})${detail()}`));
