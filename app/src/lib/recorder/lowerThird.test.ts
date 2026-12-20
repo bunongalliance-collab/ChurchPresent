@@ -23,11 +23,12 @@ function fakeCtx() {
 const cap: Caption = { title: "Opening Prayer", subtitle: "Pastor Nguyen" };
 
 describe("lower third styles", () => {
-  it("offers the six Noel designs, the ten rounded designs and the five Bubble designs", () => {
+  it("offers the six Noel designs, the ten rounded designs, the five Bubble designs and the 2026 Final design", () => {
     expect(LOWER_STYLES.map((s) => s.id)).toEqual([
       "noel-evergreen", "noel-aurora", "noel-snowfall", "noel-candle", "noel-sanctuary", "noel-dawn",
       "round-1", "round-2", "round-3", "round-4", "round-5", "round-6", "round-7", "round-8", "round-9", "round-10",
       "bubble-gold", "bubble-emerald", "bubble-crimson", "bubble-teal", "bubble-snow",
+      "final-2026",
     ]);
   });
 
@@ -41,7 +42,7 @@ describe("lower third styles", () => {
       if (id.startsWith("bubble-")) expect(calls).toContain("text:OPENING PRAYER");
       else expect(calls).toContain("text:Opening Prayer");
       // The file's rounded cards set their small lines in capitals (text-transform: uppercase)
-      const capitals = ["caps", "christmas", "round-1", "round-2", "round-3", "round-4", "round-7", "round-8"];
+      const capitals = ["caps", "christmas", "round-1", "round-2", "round-3", "round-4", "round-7", "round-8", "final-2026"];
       // Round 5's subtitle wraps inside its 170 px column, so its words are drawn line by line
       if (id === "round-5") expect(calls).toContain("text:Pastor Nguyen");
       else expect(calls).toContain(capitals.includes(id) ? "text:PASTOR NGUYEN" : "text:Pastor Nguyen");

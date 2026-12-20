@@ -10,6 +10,7 @@ import { drawNoel, isNoelStyle, NOEL_STYLES, type NoelStyle } from "./lowerNoel"
 import { drawRounded, isRoundedStyle, ROUNDED_STYLES, type RoundedStyle } from "./lowerRounded";
 import { BUBBLE_STYLES, BubbleRain, drawBubble, isBubbleStyle, type BubbleStyle } from "./lowerBubble";
 import { SnowGlobe } from "./lowerSnow";
+import { drawFinal, FINAL_LABEL, FINAL_STYLE, isFinalStyle, type FinalStyle } from "./lowerFinal";
 
 // read: a verse shown in place of the subtitle while it is read (ms = reading time)
 export interface Caption { title: string; subtitle: string; read?: { text: string; ms: number } }
@@ -51,12 +52,13 @@ export const sameCaption = (a: Caption | null, b: Caption | null) =>
 
 // The bar's look. These are video graphics burned into the recording, so they are fixed colours, not theme tokens.
 // classic uses the colours in the look; the other styles have fixed colours of their own.
-export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps" | "christmas" | NoelStyle | RoundedStyle | BubbleStyle;
+export type LowerStyle = "classic" | "glass" | "serif" | "cream" | "bare" | "caps" | "christmas" | NoelStyle | RoundedStyle | BubbleStyle | FinalStyle;
 // The Look list: the Noel group, the Rounded group and the Bubble group. The plain styles above are no longer offered.
 export const LOWER_STYLES: { id: LowerStyle; label: string }[] = [
   ...NOEL_STYLES,
   ...ROUNDED_STYLES,
   ...BUBBLE_STYLES,
+  { id: FINAL_STYLE, label: FINAL_LABEL },
 ];
 const SERIF = 'Georgia, "Times New Roman", serif';
 const SANS = "Nunito, Arial, sans-serif";
@@ -121,12 +123,13 @@ export class LowerThird {
 
   draw(ctx: CanvasRenderingContext2D, W: number, H: number, now: number, look: LowerThirdLook = DEFAULT_LOOK) {
     const style = look.style ?? "classic";
-    this.slow = style === "christmas" || isNoelStyle(style) || isRoundedStyle(style) || isBubbleStyle(style);
+    this.slow = style === "christmas" || isNoelStyle(style) || isRoundedStyle(style) || isBubbleStyle(style) || isFinalStyle(style);
     const p = this.progress(now);
     const cap = this.shown;
     // The Christmas badge stays still while one caption changes to the next; only the strip moves
     if (style === "christmas") { if (cap) this.drawChristmas(ctx, cap, p, now, W, H, H / 1080, !!this.target); return; }
     if (isRoundedStyle(style)) { if (cap) drawRounded(ctx, style, cap, p, now, H); return; }
+    if (isFinalStyle(style)) { if (cap) drawFinal(ctx, cap, p, now - this.shownAt, W, H); return; }
     if (isBubbleStyle(style)) {
       // The rain of words runs on its own, with or without a caption, while the lower third is on
       if (style === "bubble-snow") {
