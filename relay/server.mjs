@@ -13,9 +13,9 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
 import { WebSocketServer } from "ws";
 import { ffmpegReason } from "./reason.mjs";
+import { applyPatch, backlogFull, keyUsable, normalize } from "./rules.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // The Windows kit sets RELAY_CONFIG to a fixed folder, so the saved key survives re-extracting the kit
@@ -29,29 +29,21 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5174")
   .split(",").map((s) => s.trim()).filter(Boolean);
-const PLACEHOLDER = "PLACEHOLDER";
 
 // ---------- Settings ----------
 async function readConfig() {
   try { return JSON.parse(await fs.readFile(CONFIG_FILE, "utf8")); } catch { return {}; }
 }
 
-const keyUsable = (key) => !!key && key !== PLACEHOLDER;
-const MAX_KEYS = 20;
-
 // Keys: [{ id, name, key }], plus the id of the key in use and the Page name.
 // A single key saved by an older version becomes the first entry.
 async function loadSettings() {
   const saved = await readConfig();
-  let keys = Array.isArray(saved.keys) ? saved.keys : [];
-  let selected = saved.selected ?? null;
-  if (!keys.length && !Array.isArray(saved.keys)) {
+  if (!Array.isArray(saved.keys)) {
     const old = String(saved.key ?? process.env.FB_STREAM_KEY ?? "").trim();
-    if (keyUsable(old)) { keys = [{ id: "k1", name: "Stream key 1", key: old }]; selected = "k1"; }
+    if (keyUsable(old)) return normalize({ keys: [{ id: "k1", name: "Stream key 1", key: old }], selected: "k1", page: saved.page ?? process.env.FB_PAGE_NAME });
   }
-  keys = keys.filter((k) => keyUsable(k.key));
-  if (!keys.some((k) => k.id === selected)) selected = keys[0]?.id ?? null;
-  return { keys, selected, page: String(saved.page ?? process.env.FB_PAGE_NAME ?? "").trim() };
+  return normalize({ ...saved, page: saved.page ?? process.env.FB_PAGE_NAME });
 }
 
 // What the browser may see: names and which one is in use, never the keys
@@ -66,6 +58,14 @@ async function writeConfig(next) {
   await fs.writeFile(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
   await fs.rename(tmp, CONFIG_FILE);
 }
+
+// Two saves at the same moment would each read the old settings and one would be lost. Saves run one after another.
+let settingsQueue = Promise.resolve();
+const oneAtATime = (task) => {
+  const run = settingsQueue.then(task, task);
+  settingsQueue = run.catch(() => {});
+  return run;
+};
 
 // ---------- Admin check ----------
 // Asks Supabase who the token belongs to, then whether that person is an admin of an accepted church.
@@ -139,31 +139,12 @@ const server = http.createServer(async (req, res) => {
     let data;
     try { data = JSON.parse(body || "{}"); } catch { return send(400, { error: "Bad request" }); }
 
-    const wanted = ["key", "select", "remove", "page"].filter((f) => data[f] !== undefined);
-    if (!wanted.length) return send(400, { error: "Nothing to save." });
-
-    const s = await loadSettings();
-    let { keys, selected, page } = s;
-    if (typeof data.key === "string" && data.key.trim()) {
-      const k = data.key.trim();
-      if (!/^\S{8,500}$/.test(k)) return send(400, { error: "That does not look like a stream key. Copy the whole key again." });
-      if (keys.length >= MAX_KEYS) return send(400, { error: `You can save up to ${MAX_KEYS} keys. Remove one first.` });
-      const name = (typeof data.name === "string" && data.name.trim().slice(0, 60)) || `Stream key ${keys.length + 1}`;
-      const id = randomUUID().slice(0, 8);
-      keys = [...keys, { id, name, key: k }];
-      selected = selected ?? id;
-    }
-    if (typeof data.select === "string") {
-      if (!keys.some((k) => k.id === data.select)) return send(400, { error: "That key is not saved." });
-      selected = data.select;
-    }
-    if (typeof data.remove === "string") {
-      keys = keys.filter((k) => k.id !== data.remove);
-      if (selected === data.remove) selected = keys[0]?.id ?? null;
-    }
-    if (typeof data.page === "string") page = data.page.trim().slice(0, 100);
-
-    await writeConfig({ keys, selected, page });
+    const result = await oneAtATime(async () => {
+      const r = applyPatch(await loadSettings(), data);
+      if (r.ok) await writeConfig(r.value);
+      return r;
+    });
+    if (!result.ok) return send(400, { error: result.error });
     return send(200, publicSettings(await loadSettings()));
   }
 
@@ -192,17 +173,51 @@ async function startStream(ws, keyId) {
   };
   if (streamActive) return fail("Another stream is already running on this computer.");
   streamActive = true;
+  // The slot is freed only when ffmpeg has really exited, so a new stream cannot start while an old one still runs
+  const release = () => { streamActive = false; };
+
+  let ff = null;
+  let ended = false;
+  const end = (reason) => {
+    if (ended) return;
+    ended = true;
+    if (ff) {
+      try { ff.stdin.end(); } catch { /* already closed */ }
+      ff.kill("SIGINT");
+      // If ffmpeg does not exit after being asked, stop it for good
+      setTimeout(() => { try { ff.kill("SIGKILL"); } catch { /* gone */ } }, 5000).unref();
+    }
+    if (ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({ type: "ended", reason }));
+      ws.close();
+    }
+    console.log(`Stream ended: ${reason}`);
+  };
+
+  // Listen from the start: the browser can leave, or send its first piece, before ffmpeg is running.
+  // The first piece holds the video header, so it is kept and passed on once ffmpeg starts.
+  const early = [];
+  ws.on("message", (data, isBinary) => {
+    if (!isBinary || ended) return;
+    if (!ff) return early.push(data);
+    if (!ff.stdin.writable) return;
+    if (backlogFull(ff.stdin.writableLength)) return end("the relay computer could not keep up with the connection");
+    ff.stdin.write(data);
+  });
+  ws.on("close", () => end("browser disconnected"));
+  ws.on("error", () => end("connection error"));
 
   const s = await loadSettings();
+  if (ended) return release();
   const chosen = s.keys.find((k) => k.id === (keyId || s.selected));
   if (!chosen) {
-    streamActive = false;
+    release();
     return fail("No stream key is saved. Save one in the Facebook live box on the Recorder page.");
   }
   const { key } = chosen;
   const { page } = s;
 
-  const ff = spawn(FFMPEG, [
+  ff = spawn(FFMPEG, [
     "-loglevel", "warning",
     "-i", "pipe:0",                       // WebM pieces from the browser
     "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency",
@@ -211,20 +226,6 @@ async function startStream(ws, keyId) {
     "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
     "-f", "flv", FB_URL + key,
   ], { stdio: ["pipe", "ignore", "pipe"] });
-
-  let ended = false;
-  const end = (reason) => {
-    if (ended) return;
-    ended = true;
-    streamActive = false;
-    try { ff.stdin.end(); } catch { /* already closed */ }
-    ff.kill("SIGINT");
-    if (ws.readyState === ws.OPEN) {
-      ws.send(JSON.stringify({ type: "ended", reason }));
-      ws.close();
-    }
-    console.log(`Stream ended: ${reason}`);
-  };
 
   // Keep the key out of anything printed here. The last ffmpeg message is kept, so the reason says why ffmpeg stopped.
   let recent = [];
@@ -237,21 +238,16 @@ async function startStream(ws, keyId) {
   const detail = () => { const r = ffmpegReason(recent); return r ? `: ${r}` : ""; };
   // When ffmpeg exits, writing to its input fails at once. Wait a moment so its exit code and message arrive first.
   ff.stdin.on("error", () => setTimeout(() => end(`ffmpeg stopped reading${detail()}`), 800));
-  ff.on("exit", (code) => end(`ffmpeg exited (code ${code})${detail()}`));
-  ff.on("error", () => end("ffmpeg is not installed or not on PATH"));
+  ff.on("exit", (code) => { release(); end(`ffmpeg exited (code ${code})${detail()}`); });
+  ff.on("error", () => { release(); end("ffmpeg is not installed or not on PATH"); });
 
-  ws.on("message", (data, isBinary) => {
-    if (!isBinary || ended || !ff.stdin.writable) return;
-    // If ffmpeg falls behind, drop the piece rather than grow memory without limit
-    if (ff.stdin.writableLength > 8 * 1024 * 1024) {
-      ws.send(JSON.stringify({ type: "warn", message: "The relay computer is falling behind; some video was dropped." }));
-      return;
-    }
-    ff.stdin.write(data);
-  });
-  ws.on("close", () => end("browser disconnected"));
-  ws.on("error", () => end("connection error"));
+  for (const piece of early) {
+    if (ended || !ff.stdin.writable) break;
+    ff.stdin.write(piece);
+  }
+  early.length = 0;
 
+  if (ended) return; // the browser left while ffmpeg was starting
   ws.send(JSON.stringify({ type: "live", page }));
   console.log("Stream started");
 }
