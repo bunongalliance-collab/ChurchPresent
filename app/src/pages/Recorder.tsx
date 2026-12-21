@@ -408,8 +408,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (!canvas) return;
     setRecError(""); setSaved("");
     const fmt = pickFormat();
+    // Chrome and Edge open a save dialog first; say so here, since it can open behind this window
+    if (canSaveDirect()) setSaved("Choose where to save the recording in the save window. If you don't see it, check behind this window.");
     const sink = await openSink(titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
-    if (!sink) return;
+    if (!sink) { setSaved("Recording did not start: no save location was chosen."); return; }
+    setSaved("");
     const stream = canvas.captureStream(fps);
     audioStream.current?.getAudioTracks().forEach((t) => stream.addTrack(t));
     let mr: MediaRecorder;
