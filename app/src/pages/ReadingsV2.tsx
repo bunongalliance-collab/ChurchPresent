@@ -17,7 +17,10 @@ import FormatRow from "../components/FormatRow";
 import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
-import { READING_THEMES } from "./Readings";
+import { PICKER_PRESETS } from "../lib/slides";
+
+// Theme colours for the Readings page: the five shared picker presets. Saved slides keep their own colours.
+const READING_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 import { photoTextColour } from "../lib/background";
 import { downloadDeckPptx } from "../lib/pptx";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
