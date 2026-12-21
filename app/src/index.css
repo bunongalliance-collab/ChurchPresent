@@ -30,7 +30,7 @@
 :root[data-theme="dark"] {
   /* Slate & Indigo (dark): canvas, surfaces, hairlines, text and the one accent */
   --bg: #0B0D14; --panel: #111420; --sunken: #161A29; --sunken-hover: #1E2336;
-  --text: #F8FAFC; --text-2: #94A3B8; --muted: #64748B;
+  --text: #F8FAFC; --text-2: #94A3B8; --muted: #8B98AD;
   --line: #23283D; --line-strong: #2E354F; --ctrl: #2E354F; --text-rgb: 248 250 252; --scrim: rgb(0 0 0 / 0.6);
   --accent: #5B5CE6; --accent-hover: #4F46E5; --accent-rgb: 91 92 230; --on-accent: #FFFFFF; --accent-soft: rgba(99, 102, 241, 0.14); --on-soft: #C7D2FE;
   --info: #8FB3D1; --danger: #E8836F; --danger-rgb: 232 131 111; --hint: #E8BF5A; --focus: #5B5CE6;
@@ -5452,3 +5452,14 @@ html body .ct-app .rc .rc-look-label strong { color: var(--ok); text-transform: 
 html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"] { position: relative; }
 html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"]::after { content: "\2713"; position: absolute; top: 4px; right: 6px; color: var(--ok); font-weight: 800; }
 html body .ct-app .rc .rc-looks-row .rc-look:active { transform: scale(.97); }
+
+/* Disabled buttons stay readable: a solid, quieter fill instead of a faded one (the fade hid their labels) */
+button:disabled:not(.ly-star):not(.sc-star):not(.sc-arrow) { opacity: 1 !important; background: var(--sunken) !important; color: var(--text-2) !important; border-color: var(--line) !important; box-shadow: none !important; }
+
+/* Touch targets: web minimum is 24 CSS px (WCAG 2.2 AA). Buttons were 23 px tall and the colour swatches 20 px. */
+html body .ct-app button, html body .ct-app button.primary, html body .ct-app button.secondary, html body .ct-app .btn, html body .ct-app button.ghost, html body .ct-app button.pg-btn, html body .ct-app button.th-btn { min-width: 24px !important; min-height: 24px !important; height: auto !important; }
+html body .ct-app select { min-height: 36px !important; height: auto !important; }
+
+/* Dropdowns follow the app's look instead of the browser's default control */
+.ct-app select { appearance: none; -webkit-appearance: none; min-height: 36px; padding: 0 30px 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background-color: var(--sunken); color: var(--text); font: inherit; font-size: 14px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748B' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; cursor: pointer; }
+.ct-app select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
