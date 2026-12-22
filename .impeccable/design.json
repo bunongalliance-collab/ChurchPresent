@@ -1,0 +1,639 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T13:46:10Z",
+  "title": "Design System: NauBrah",
+  "extensions": {
+    "colorMeta": {
+      "canvas-mist": {
+        "role": "neutral",
+        "displayName": "Canvas Mist",
+        "canonical": "#EDF2F7",
+        "tonalRamp": [
+          "#1B2631",
+          "#29425C",
+          "#3C6186",
+          "#4D7DAD",
+          "#759CC2",
+          "#9CB8D3",
+          "#C7D6E6",
+          "#EFF2F6"
+        ]
+      },
+      "panel-white": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#616161",
+          "#7D7D7D",
+          "#9C9C9C",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "sunken-slate": {
+        "role": "neutral",
+        "displayName": "Sunken Slate",
+        "canonical": "#E4EBF2",
+        "tonalRamp": [
+          "#1C2630",
+          "#2B425A",
+          "#3F6183",
+          "#517DA9",
+          "#799CBE",
+          "#9FB8D1",
+          "#C8D6E4",
+          "#EFF2F6"
+        ]
+      },
+      "hairline-slate": {
+        "role": "neutral",
+        "displayName": "Hairline Slate",
+        "canonical": "#D3DCE7",
+        "tonalRamp": [
+          "#1E252F",
+          "#2F4056",
+          "#445E7D",
+          "#5879A2",
+          "#7E99B9",
+          "#A3B6CD",
+          "#CAD5E2",
+          "#EFF2F5"
+        ]
+      },
+      "control-slate": {
+        "role": "neutral",
+        "displayName": "Control Slate",
+        "canonical": "#B5C2D1",
+        "tonalRamp": [
+          "#20262D",
+          "#334152",
+          "#4A5F78",
+          "#607B9A",
+          "#849AB3",
+          "#A7B6C8",
+          "#CDD6E0",
+          "#F0F2F4"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0F172A",
+        "tonalRamp": [
+          "#192134",
+          "#233662",
+          "#334E8F",
+          "#4265B8",
+          "#6C88CB",
+          "#96AAD9",
+          "#C3CEEA",
+          "#EEF0F7"
+        ]
+      },
+      "slate-text": {
+        "role": "neutral",
+        "displayName": "Slate Text",
+        "canonical": "#475569",
+        "tonalRamp": [
+          "#21252C",
+          "#35404F",
+          "#4E5E74",
+          "#657995",
+          "#8898AF",
+          "#AAB5C5",
+          "#CED5DE",
+          "#F0F2F4"
+        ]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#526177",
+        "tonalRamp": [
+          "#21252C",
+          "#36404F",
+          "#4F5E73",
+          "#667994",
+          "#8998AE",
+          "#AAB5C5",
+          "#CFD5DE",
+          "#F0F2F4"
+        ]
+      },
+      "indigo": {
+        "role": "primary",
+        "displayName": "Indigo",
+        "canonical": "#4F46E5",
+        "tonalRamp": [
+          "#13113C",
+          "#161074",
+          "#2018AA",
+          "#291FDB",
+          "#5951E6",
+          "#8882ED",
+          "#BBB7F5",
+          "#ECEBF9"
+        ]
+      },
+      "indigo-deep": {
+        "role": "primary",
+        "displayName": "Indigo Deep",
+        "canonical": "#4338CA",
+        "tonalRamp": [
+          "#181637",
+          "#221C69",
+          "#312999",
+          "#3F35C5",
+          "#6B62D5",
+          "#948EE1",
+          "#C2BFEE",
+          "#EEEDF8"
+        ]
+      },
+      "indigo-on-soft": {
+        "role": "neutral",
+        "displayName": "Indigo On Soft",
+        "canonical": "#3730A3",
+        "tonalRamp": [
+          "#191736",
+          "#231E66",
+          "#332C96",
+          "#4139C1",
+          "#6C65D2",
+          "#9591DF",
+          "#C3C0EC",
+          "#EEEDF7"
+        ]
+      },
+      "song-blue": {
+        "role": "secondary",
+        "displayName": "Song Blue",
+        "canonical": "#1D5FA8",
+        "tonalRamp": [
+          "#12253A",
+          "#144071",
+          "#1D5DA5",
+          "#2579D5",
+          "#5598E2",
+          "#85B5EA",
+          "#B9D5F3",
+          "#ECF2F9"
+        ]
+      },
+      "reading-violet": {
+        "role": "secondary",
+        "displayName": "Reading Violet",
+        "canonical": "#6A3FA0",
+        "tonalRamp": [
+          "#251A33",
+          "#3F255F",
+          "#5C378B",
+          "#7747B3",
+          "#9770C7",
+          "#B499D7",
+          "#D4C4E8",
+          "#F2EEF6"
+        ]
+      },
+      "scripture-amber": {
+        "role": "secondary",
+        "displayName": "Scripture Amber",
+        "canonical": "#B65A00",
+        "tonalRamp": [
+          "#43260A",
+          "#854200",
+          "#C26000",
+          "#FA7C00",
+          "#FF9A38",
+          "#FFB770",
+          "#FFD6AD",
+          "#FCF2E9"
+        ]
+      },
+      "private-orange": {
+        "role": "secondary",
+        "displayName": "Private Orange",
+        "canonical": "#C2410C",
+        "tonalRamp": [
+          "#401C0D",
+          "#7D2A08",
+          "#B73D0B",
+          "#EB4F0F",
+          "#F37744",
+          "#F79D79",
+          "#FAC7B2",
+          "#FBEFEA"
+        ]
+      },
+      "private-peach": {
+        "role": "neutral",
+        "displayName": "Private Peach",
+        "canonical": "#FDE7D6",
+        "tonalRamp": [
+          "#40230C",
+          "#7E3B06",
+          "#B95609",
+          "#EE6E0C",
+          "#F69041",
+          "#F8AF77",
+          "#FBD1B1",
+          "#FBF1EA"
+        ]
+      },
+      "confirmed-green": {
+        "role": "secondary",
+        "displayName": "Confirmed Green",
+        "canonical": "#126E35",
+        "tonalRamp": [
+          "#123B21",
+          "#137237",
+          "#1BA750",
+          "#23D767",
+          "#54E38A",
+          "#84EBAB",
+          "#B9F4CF",
+          "#EBF9F1"
+        ]
+      },
+      "danger-red": {
+        "role": "secondary",
+        "displayName": "Danger Red",
+        "canonical": "#B42318",
+        "tonalRamp": [
+          "#3C1310",
+          "#751710",
+          "#AB2117",
+          "#DC2B1D",
+          "#E85A50",
+          "#EE8981",
+          "#F5BBB7",
+          "#FAECEB"
+        ]
+      },
+      "night-canvas": {
+        "role": "neutral",
+        "displayName": "Night Canvas",
+        "canonical": "#0B0D14",
+        "tonalRamp": [
+          "#1E222F",
+          "#2F3856",
+          "#45517D",
+          "#5969A1",
+          "#7F8CB8",
+          "#A3ACCC",
+          "#CAD0E2",
+          "#EFF1F5"
+        ]
+      },
+      "night-panel": {
+        "role": "neutral",
+        "displayName": "Night Panel",
+        "canonical": "#111420",
+        "tonalRamp": [
+          "#1D212F",
+          "#2E3657",
+          "#434F7F",
+          "#5766A3",
+          "#7D89BA",
+          "#A2AACD",
+          "#CACFE3",
+          "#EFF0F5"
+        ]
+      },
+      "night-sunken": {
+        "role": "neutral",
+        "displayName": "Night Sunken",
+        "canonical": "#161A29",
+        "tonalRamp": [
+          "#1E212F",
+          "#2E3756",
+          "#44507E",
+          "#5767A3",
+          "#7E8ABA",
+          "#A2ABCD",
+          "#CACFE3",
+          "#EFF1F5"
+        ]
+      },
+      "night-line": {
+        "role": "neutral",
+        "displayName": "Night Line",
+        "canonical": "#23283D",
+        "tonalRamp": [
+          "#1E212E",
+          "#303754",
+          "#47517B",
+          "#5B689F",
+          "#818BB6",
+          "#A4ACCB",
+          "#CBCFE1",
+          "#F0F1F5"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#F8FAFC",
+        "tonalRamp": [
+          "#1B2632",
+          "#28425D",
+          "#3A6188",
+          "#4B7DAF",
+          "#749CC3",
+          "#9BB8D4",
+          "#C6D6E7",
+          "#EEF2F6"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Night Muted",
+        "canonical": "#8B98AD",
+        "tonalRamp": [
+          "#21252B",
+          "#37404E",
+          "#505D72",
+          "#677892",
+          "#8A98AD",
+          "#ABB5C4",
+          "#CFD5DD",
+          "#F1F2F4"
+        ]
+      },
+      "night-indigo": {
+        "role": "primary",
+        "displayName": "Night Indigo",
+        "canonical": "#5B5CE6",
+        "tonalRamp": [
+          "#11113B",
+          "#121273",
+          "#1A1BA8",
+          "#2122D9",
+          "#5253E5",
+          "#8384EC",
+          "#B8B9F4",
+          "#EBEBF9"
+        ]
+      },
+      "night-indigo-text": {
+        "role": "primary",
+        "displayName": "Night Indigo Text",
+        "canonical": "#A5B4FC",
+        "tonalRamp": [
+          "#0B1541",
+          "#041A80",
+          "#0626BC",
+          "#0830F2",
+          "#3F5FF9",
+          "#758CFA",
+          "#B0BDFC",
+          "#E9ECFB"
+        ]
+      },
+      "print-burgundy": {
+        "role": "tertiary",
+        "displayName": "Print Burgundy",
+        "canonical": "#86151B",
+        "tonalRamp": [
+          "#3B1114",
+          "#731217",
+          "#A81A22",
+          "#D8222C",
+          "#E4535B",
+          "#EC8489",
+          "#F4B8BC",
+          "#F9EBEC"
+        ]
+      },
+      "hymnal-paper": {
+        "role": "neutral",
+        "displayName": "Hymnal Paper",
+        "canonical": "#FBF9F4",
+        "tonalRamp": [
+          "#342C19",
+          "#615023",
+          "#8E7434",
+          "#B79643",
+          "#CAAF6D",
+          "#D9C696",
+          "#E9DEC3",
+          "#F7F4EE"
+        ]
+      },
+      "hymnal-pine": {
+        "role": "tertiary",
+        "displayName": "Hymnal Pine",
+        "canonical": "#1F5F4A",
+        "tonalRamp": [
+          "#18352B",
+          "#21644E",
+          "#309272",
+          "#3DBC93",
+          "#69CEAD",
+          "#93DCC4",
+          "#C1EBDD",
+          "#EDF7F4"
+        ]
+      },
+      "bible-paper": {
+        "role": "neutral",
+        "displayName": "Bible Paper",
+        "canonical": "#FAF8F3",
+        "tonalRamp": [
+          "#322B1A",
+          "#5E4E27",
+          "#897239",
+          "#B09349",
+          "#C4AD73",
+          "#D5C49A",
+          "#E7DDC5",
+          "#F6F4EE"
+        ]
+      },
+      "bible-sage": {
+        "role": "tertiary",
+        "displayName": "Bible Sage",
+        "canonical": "#5F7A63",
+        "tonalRamp": [
+          "#232A24",
+          "#3A4B3C",
+          "#556D58",
+          "#6D8C72",
+          "#8FA893",
+          "#AFC0B1",
+          "#D1DBD3",
+          "#F1F3F1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "section": {
+        "displayName": "Section",
+        "purpose": "Main heading inside a page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel and step headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons and desktop fields."
+      },
+      "field-phone": {
+        "displayName": "Field Phone",
+        "purpose": "Fields on phones; stops iPhone zoom."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Captions, field labels and status."
+      },
+      "song": {
+        "displayName": "Song",
+        "purpose": "Lyrics in the editor."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-shadow",
+        "value": "0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -12px rgb(15 23 42 / 0.18)",
+        "purpose": "Panels in light mode; none in dark mode."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Step marker and sliding panels, about 0.3s; off with reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "767px"
+      },
+      {
+        "name": "phone-compact",
+        "value": "720px"
+      },
+      {
+        "name": "tablet",
+        "value": "860px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in an area.",
+      "html": "<button class=\"ds-primary\">Present</button>",
+      "css": ".ds-primary { height: 32px; padding: 6px 14px; border-radius: 6px; font: 500 13px/1.2 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; cursor: pointer; background: var(--accent, #4F46E5); color: #fff; border: 1px solid var(--accent, #4F46E5); } .ds-primary:hover { background: var(--accent-hover, #4338CA); } .ds-primary:active { background: var(--accent-hover, #4338CA); } .ds-primary:focus-visible { outline: 2px solid var(--focus, #4F46E5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-secondary\">Save as copy</button>",
+      "css": ".ds-secondary { height: 32px; padding: 6px 14px; border-radius: 6px; font: 500 13px/1.2 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; cursor: pointer; background: var(--sunken, #E4EBF2); color: var(--text, #0F172A); border: 1px solid var(--ctrl, #B5C2D1); } .ds-secondary:hover, .ds-secondary:active { background: var(--sunken-hover, #D8E1EB); } .ds-secondary:focus-visible { outline: 2px solid var(--focus, #4F46E5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "A labelled field; 44px high with 16px text on phones.",
+      "html": "<label class=\"ds-label\">Song title<input class=\"ds-field\" value=\"Amazing Grace\"></label>",
+      "css": ".ds-label { display: grid; gap: 4px; font: 400 12px/1.65 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; color: var(--muted, #526177); } .ds-field { height: 32px; padding: 4px 10px; border: 1px solid var(--line, #D3DCE7); border-radius: 6px; background: var(--sunken, #E4EBF2); color: var(--text, #0F172A); font: 400 13px/1.65 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-field:focus-visible { outline: 2px solid var(--focus, #4F46E5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Page Tabs",
+      "kind": "nav",
+      "description": "Pages in the second navbar row.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-on\" href=\"#\">Readings</a><a href=\"#\">Scripture</a></nav>",
+      "css": ".ds-tabs { display: flex; font: 600 13px/1.65 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-tabs a { padding: 10px 10px 8px; color: var(--muted, #526177); text-decoration: none; border-bottom: 2px solid transparent; } .ds-tabs a:hover { color: var(--text, #0F172A); } .ds-tabs .ds-on { color: var(--text, #0F172A); border-bottom-color: var(--accent, #4F46E5); } .ds-tabs a:focus-visible { outline: 2px solid var(--focus, #4F46E5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Step Tabs",
+      "kind": "nav",
+      "description": "Phone steps on the slide pages.",
+      "html": "<div class=\"ds-steps\"><button class=\"ds-on\">Song</button><button>Words</button><button>Slides</button></div>",
+      "css": ".ds-steps { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sunken, #E4EBF2); } .ds-steps button { min-height: 28px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2, #475569); font: 600 12px/1 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-steps .ds-on { background: var(--accent, #4F46E5); color: #fff; } .ds-steps button:focus-visible { outline: 2px solid var(--focus, #4F46E5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "A group of related controls.",
+      "html": "<section class=\"ds-panel\"><b>Choose a song</b><p>Pick from the hymn book.</p></section>",
+      "css": ".ds-panel { padding: 14px; border: 1px solid var(--line, #D3DCE7); border-radius: 10px; background: var(--panel, #fff); color: var(--text, #0F172A); box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -12px rgb(15 23 42 / 0.18); font: 400 14.5px/1.65 \"Source Sans 3\", system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-panel p { margin: 4px 0 0; color: var(--muted, #526177); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sound Desk",
+    "overview": "NauBrah's team app is a desk of clearly labelled controls that a volunteer works from while the service is going on. The interface stays quiet so the slides, the songs and the scripture are the brightest things on the screen. Cool slate surfaces hold the work, thin lines separate it, and one indigo marks the thing to press.\n\nIt is a working tool, so familiar patterns win: tabs across the top, fields with labels, lists that open an editor, a preview that matches the projector exactly. Light is the default and dark is complete, because the same pages are used in an office and in a dim room.\n\nThe other surfaces have their own worlds on purpose. Nau Mpro is a warm paper hymnal with pine green. The Bible reader is warm paper with sage. The Pastor page is a calm mist-teal column. Home is linen, thatch and hanging Bunong letters, and opens dark. The printed program is serif with burgundy headings. Do not carry the slate and indigo into them, or their colours into the team app.",
+    "keyCharacteristics": [
+      "Cool slate canvas, white panels, thin outlines",
+      "One indigo accent for actions and selection",
+      "One control size per device",
+      "Small, plain type with a 12px floor",
+      "Slides shown exactly as the projector shows them"
+    ],
+    "rules": [
+      {
+        "name": "The Fill or Text Rule",
+        "body": "`--accent` fills shapes. `--accent-text` colours words and icons. Mixing them makes dark mode unreadable.",
+        "section": "colors"
+      },
+      {
+        "name": "The Orange Means Private Rule",
+        "body": "`--private` marks \"Only me\" and nothing else. It is never decoration or a warning.",
+        "section": "colors"
+      },
+      {
+        "name": "The Twelve Floor Rule",
+        "body": "No interface text is smaller than 12px. The printed brochure and slide previews are drawn to scale and are the only exceptions.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sixteen on Phones Rule",
+        "body": "Fields use 16px text on phones, or iPhones zoom the page.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "Use `--card-shadow` or nothing. No glows and no stacked shadows.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Whole Outline Rule",
+        "body": "State is shown with a full outline or a tint, never a thick bar on one side.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the tokens in `app/src/index.css` and check light and dark.",
+      "Do keep text at 4.5:1 contrast or better.",
+      "Do keep fields 44px high with 16px text on phones.",
+      "Do keep the slide preview identical to the projector.",
+      "Do show a sample before changing the design of a page."
+    ],
+    "donts": [
+      "Don't use text under 12px in the interface.",
+      "Don't use `--accent` for text; use `--accent-text`.",
+      "Don't draw a coloured bar down one side of a card, row or message.",
+      "Don't turn rows, cards or menu items into full pills.",
+      "Don't shrink, split or clip words on a slide.",
+      "Don't use the private orange (#C2410C) for anything except \"Only me\".",
+      "Don't bring the slate and indigo of the team app into Nau Mpro, the Bible reader, Home or the printed program."
+    ]
+  }
+}
