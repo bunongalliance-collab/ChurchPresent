@@ -510,7 +510,7 @@ export default function Home({ variant = "classic" }: { variant?: "classic" | "h
   return (
     <div className={helps ? "hm hm-helps" : "hm"} data-hm-theme={theme} lang={lang}>
       <div className="hm-sun" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-      <div className="hm-wrap">
+      <main className="hm-wrap">
         <header className="hm-nav">
           <a className="hm-brand" href="#">NauBrah</a>
           <a href="#lyrics-v2">{t.navLyrics}</a>
@@ -661,7 +661,7 @@ export default function Home({ variant = "classic" }: { variant?: "classic" | "h
           <button type="button" className="hm-theme hm-theme-foot" onClick={toggleLang}>{t.other}</button>
           <button type="button" className="hm-theme hm-theme-2" onClick={toggleTheme}>{theme === "dark" ? t.lightMode : t.darkMode}</button>
         </footer>
-      </div>
+      </main>
     </div>
   );
 }

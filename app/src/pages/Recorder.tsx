@@ -690,7 +690,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   return (
     <>
       <NavBar />
-      <div className={`rc${phone ? "" : " rc-studio"}`}>
+      <main className={`rc${phone ? "" : " rc-studio"}`}>
         {phone ? null : (
           <header className="rc-bar">
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
@@ -863,7 +863,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             <aside className="rc-left" aria-label="Controls">
               <section className="rc-panel">
                 <div className="rc-panel-head">
-                  <h3 className="rc-label">Lower third</h3>
+                  <h2 className="rc-label">Lower third</h2>
                   <div className="rc-row">
                     <button type="button" className="rc-kbtn" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>
                       {hidden ? "Show" : "Hide"} <kbd>H</kbd>
@@ -876,7 +876,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
               <section className="rc-panel">
                 <div className="rc-panel-head">
-                  <h3 className="rc-label">Video screens</h3>
+                  <h2 className="rc-label">Video screens</h2>
                 </div>
                 <div className="rc-cards">
                   <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
@@ -893,7 +893,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </section>
 
               <section className="rc-panel">
-                <h3 className="rc-label">Source</h3>
+                <h2 className="rc-label">Source</h2>
                 <div className="rc-seg" role="group" aria-label="Presentation source">
                   <button type="button" aria-pressed={follow === "local"} title="This computer" onClick={() => setFollow("local")}>Local</button>
                   <button type="button" aria-pressed={follow === "code"} title="Another computer, with the presenter's pairing code" onClick={() => setFollow("code")}>Code</button>
@@ -915,7 +915,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </section>
 
               <section className="rc-panel">
-                <h3 className="rc-label">Look</h3>
+                <h2 className="rc-label">Look</h2>
                 <div className="rc-looks" role="group" aria-label="Look">
                   {LOWER_STYLES.map((o) => (
                     <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>{o.label}</button>
@@ -996,7 +996,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             </div>
           </section>
         )}
-      </div>
+      </main>
     </>
   );
 }

@@ -18,6 +18,11 @@
   --nm-serif: "Alegreya", "Noto Serif", Georgia, "Times New Roman", serif;
   --nm-sans: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --nm-tap: 36px;
+  /* The team app's shared tokens (index.css) take the reader's own colours here, so its blue-greys don't show on the warm page */
+  --bg: var(--nm-paper); --panel: var(--nm-paper); --sunken: var(--nm-panel); --sunken-hover: var(--nm-green-soft);
+  --text: var(--nm-ink); --text-2: var(--nm-muted); --muted: var(--nm-muted);
+  --line: var(--nm-rule); --line-strong: var(--nm-rule); --ctrl: var(--nm-rule); --focus: var(--nm-green);
+  --accent: var(--nm-green); --accent-text: var(--nm-green); --accent-hover: var(--nm-green); --accent-soft: var(--nm-green-soft); --on-accent: var(--nm-on-green); --on-soft: var(--nm-ink);
 }
 [data-theme="dark"] .nm {
   --nm-paper: #1b1c19; --nm-panel: #222420; --nm-sheet: #f3f0e8; --nm-ink: #e8e5da; --nm-muted: #a4a193;
@@ -38,14 +43,15 @@ body { margin: 0; overflow: hidden; }
 
 /* ----- Top bar: name and search ----- */
 .nm-bar { display: flex; align-items: center; gap: 10px; padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px; background: var(--nm-panel); border-bottom: 1px solid var(--nm-rule); min-width: 0; }
-.nm-brand { font-family: var(--nm-serif); font-weight: 700; font-size: 1.25rem; white-space: nowrap; }
+.nm-brand { margin: 0; font-family: var(--nm-serif); font-weight: 700; font-size: 1.25rem; white-space: nowrap; }
 .nm-brand span { color: var(--nm-green); }
 .nm-search { flex: 1; min-width: 0; max-width: 360px; margin-left: auto; height: var(--nm-tap); padding: 0 10px; border-radius: 6px; border: 1px solid var(--nm-rule); background: var(--nm-paper); color: var(--nm-ink); font: inherit; font-size: 16px; }
 .nm-search::placeholder { color: var(--nm-muted); }
 .nm-icon { width: var(--nm-tap); height: var(--nm-tap); border-radius: 6px; flex: none; font-size: 1rem; }
+.nm-icon svg { display: block; width: 20px; height: 20px; margin: auto; }
 .nm-icon:hover, .nm-icon[aria-pressed="true"] { background: var(--nm-green-soft) !important; }
 /* English / Tiếng Việt switch for the app words (lib/i18n.ts) */
-.nm button.nm-lang { height: var(--nm-tap); min-width: var(--nm-tap); padding: 0 8px; border-radius: 6px; flex: none; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.02em; color: var(--nm-green) !important; border: 1px solid var(--nm-rule) !important; }
+.nm button.nm-lang { height: var(--nm-tap); min-width: var(--nm-tap); padding: 0 8px; border-radius: 6px; flex: none; font-weight: 700; font-size: 12px; letter-spacing: 0.02em; color: var(--nm-green) !important; border: 1px solid var(--nm-rule) !important; }
 .nm button.nm-lang:hover { background: var(--nm-green-soft) !important; }
 .nm-songs-btn { display: none; flex: none; height: var(--nm-tap); padding: 0 12px !important; border: 1px solid var(--nm-rule) !important; border-radius: 6px; font-size: 0.92rem; }
 .nm-back { display: none; flex: none; width: var(--nm-tap); height: var(--nm-tap); border-radius: 6px; font-size: 1.6rem; line-height: 1; }
@@ -75,10 +81,10 @@ body { margin: 0; overflow: hidden; }
 
 .nm-side { background: var(--nm-panel); border-right: 1px solid var(--nm-rule); display: flex; flex-direction: column; }
 .nm-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; flex: none; }
-.nm-chip { max-width: 100%; text-align: left; line-height: 1.35; border: 1px solid var(--nm-rule) !important; border-radius: 999px; padding: 3px 11px !important; font-size: 0.82rem; color: var(--nm-muted) !important; }
+.nm-chip { max-width: 100%; text-align: left; line-height: 1.35; border: 1px solid var(--nm-rule) !important; border-radius: 999px; padding: 3px 11px !important; font-size: 12px; color: var(--nm-muted) !important; }
 .nm-chip.on { background: var(--nm-green) !important; border-color: var(--nm-green) !important; color: var(--nm-on-green) !important; }
-.nm button.nm-chip-more { padding: 3px 4px; border: 0 !important; font-size: 0.82rem; color: var(--nm-green) !important; text-decoration: underline; }
-.nm-saved { margin: 0; padding: 8px 14px 4px; font-size: 0.78rem; color: var(--nm-muted); display: flex; align-items: center; gap: 7px; flex: none; }
+.nm button.nm-chip-more { padding: 3px 4px; border: 0 !important; font-size: 12px; color: var(--nm-green) !important; text-decoration: underline; }
+.nm-saved { margin: 0; padding: 8px 14px 4px; font-size: 12px; color: var(--nm-muted); display: flex; align-items: center; gap: 7px; flex: none; }
 .nm-saved::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--nm-green); }
 .nm-saved.warn::before { background: #b5832a; }
 .nm-list { list-style: none; margin: 0; padding: 2px 0 calc(16px + env(safe-area-inset-bottom, 0px)); }
@@ -88,11 +94,11 @@ body { margin: 0; overflow: hidden; }
 .nm-num { text-align: right; font-weight: 700; font-size: 0.88rem; color: var(--nm-green); font-variant-numeric: tabular-nums; }
 .nm-rt { min-width: 0; font-family: var(--nm-serif); font-size: 0.98rem; line-height: 1.25; }
 .nm-empty { color: var(--nm-muted); padding: 16px; margin: 0; }
-.nm-na { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--nm-rule); border-radius: 4px; font: 0.75rem/1.5 var(--nm-sans); color: var(--nm-muted); white-space: nowrap; }
+.nm-na { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--nm-rule); border-radius: 4px; font: 12px/1.5 var(--nm-sans); color: var(--nm-muted); white-space: nowrap; }
 
 /* ----- Welcome (no song open) and a song that is not available ----- */
 .nm-welcome, .nm-missing { max-width: 30em; margin: 0 auto; padding: 32px 8px; line-height: 1.45; }
-.nm-welcome h1, .nm-missing h2 { margin: 0 0 12px; font: 700 1.5rem/1.25 var(--nm-serif); }
+.nm-welcome h2, .nm-missing h2 { margin: 0 0 12px; font: 700 1.5rem/1.25 var(--nm-serif); }
 .nm-welcome ul { list-style: none; margin: 0 0 20px; padding: 0; }
 .nm-welcome li { padding: 10px 0; border-top: 1px solid var(--nm-rule); }
 .nm-welcome li b { color: var(--nm-green); font-weight: 700; }
@@ -104,7 +110,7 @@ body { margin: 0; overflow: hidden; }
 .nm button.nm-go:hover, .nm button.nm-alt:hover { box-shadow: 0 2px 8px var(--nm-shadow); }
 
 /* ----- What is saved for offline, for the open song ----- */
-.nm-avail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 12px; font: 0.82rem/1.4 var(--nm-sans); color: var(--nm-muted); }
+.nm-avail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 12px; font: 12px/1.4 var(--nm-sans); color: var(--nm-muted); }
 /* Side by side, the status beside the lyrics is enough; the one above the sheet is for the Music Sheet tab */
 .nm-score-inner .nm-avail { display: none; margin: 0; }
 @media (max-width: 1199px) and (orientation: portrait), (max-width: 760px) { .nm-score-inner .nm-avail { display: flex; } }
@@ -118,15 +124,15 @@ body { margin: 0; overflow: hidden; }
 .nm.reading.nosheet .nm-score { display: none; }
 .nm.reading.nosheet .nm-lyrics { border-right: 0; }
 .nm.reading.nosheet .nm-song { margin: 0 auto; }
-.nm-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-family: var(--nm-sans); font-size: 0.82rem; color: var(--nm-muted); margin-bottom: 8px; }
+.nm-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-family: var(--nm-sans); font-size: 12px; color: var(--nm-muted); margin-bottom: 8px; }
 .nm-facts b { color: var(--nm-ink); font-weight: 500; }
 .nm-size { margin-left: auto; display: flex; gap: 2px; }
 .nm-size button { min-width: var(--nm-tap); height: 30px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; color: var(--nm-muted) !important; }
 .nm-size button:hover:not(:disabled) { background: var(--nm-green-soft) !important; }
 .nm-chords { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; }
-.nm-chords span { font-family: var(--nm-sans); font-weight: 700; font-size: 0.8rem; color: var(--nm-green); border: 1px solid var(--nm-rule); border-radius: 4px; padding: 0 6px; }
+.nm-chords span { font-family: var(--nm-sans); font-weight: 700; font-size: 12px; color: var(--nm-green); border: 1px solid var(--nm-rule); border-radius: 4px; padding: 0 6px; }
 .nm-sec { margin: 0 0 1em; }
-.nm-sec-label { font-family: var(--nm-sans); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nm-muted); font-weight: 700; margin: 0 0 0.2em; }
+.nm-sec-label { font-family: var(--nm-sans); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nm-muted); font-weight: 700; margin: 0 0 0.2em; }
 .nm-sec.chorus { padding-left: 0.8em; border-left: 2px solid var(--nm-green-soft); }
 .nm-sec.chorus .nm-sec-label { color: var(--nm-green); }
 .nm-line { margin: 0; font-family: var(--nm-serif); line-height: 1.45; }
@@ -135,7 +141,7 @@ body { margin: 0; overflow: hidden; }
 .nm-score-inner { margin: 0 auto; display: grid; gap: 10px; }
 .nm-score figure { margin: 0; }
 .nm-score img { display: block; width: 100%; height: auto; background: var(--nm-sheet); border: 1px solid var(--nm-rule); }
-.nm-score figcaption { font-size: 0.75rem; color: var(--nm-muted); margin-top: 3px; }
+.nm-score figcaption { font-size: 12px; color: var(--nm-muted); margin-top: 3px; }
 
 /* ----- Play mode: the score takes the screen ----- */
 .nm.playing .nm-panes { grid-template-columns: minmax(0, 1fr); }
@@ -148,7 +154,7 @@ body { margin: 0; overflow: hidden; }
 }
 .nm-controls button { min-width: 38px; height: 36px; border-radius: 6px; padding: 0 8px !important; font-size: 0.95rem; }
 .nm-controls button:hover:not(:disabled) { background: var(--nm-green-soft) !important; }
-.nm-zoom { min-width: 3.4em; text-align: center; font-size: 0.82rem; color: var(--nm-muted); font-variant-numeric: tabular-nums; }
+.nm-zoom { min-width: 3.4em; text-align: center; font-size: 12px; color: var(--nm-muted); font-variant-numeric: tabular-nums; }
 .nm-sep { width: 1px; align-self: stretch; margin: 6px 2px; background: var(--nm-rule); }
 .nm-scrim { position: fixed; inset: 0; z-index: 8; background: rgb(0 0 0 / 0.28); }
 
@@ -177,8 +183,13 @@ body { margin: 0; overflow: hidden; }
 }
 /* Phones: Back returns to the list; the heading keeps the title visible */
 @media (max-width: 760px) {
+  .nm.reading .nm-install-btn { display: none; }
   .nm.reading .nm-songs-btn, .nm.reading .nm-brand { display: none; }
   .nm.reading .nm-back { display: inline-block; }
+  /* The song list's search has its own row, so the number or title you type stays readable */
+  .nm:not(.reading) .nm-bar { flex-wrap: wrap; row-gap: 6px; }
+  .nm:not(.reading) .nm-brand { margin-right: auto; }
+  .nm:not(.reading) .nm-search { order: 1; flex: 1 0 100%; max-width: none; margin-left: 0; }
   .nm-htitle { font-size: 1.1rem; }
   .nm-play span { display: none; }
   .nm-play { padding: 0 11px !important; }
@@ -236,13 +247,13 @@ body { margin: 0; overflow: hidden; }
 .nm-today { margin: 8px 10px 6px; border: 1px solid var(--nm-rule); border-radius: 12px; background: var(--nm-paper); flex: none; }
 .nm-today > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 1px; padding: 10px 14px; border-radius: 12px; }
 .nm-today > summary::-webkit-details-marker { display: none; }
-.nm-today > summary::after { content: "Hide"; align-self: flex-end; margin-top: -1.4em; font-size: 0.75rem; color: var(--nm-muted); }
+.nm-today > summary::after { content: "Hide"; align-self: flex-end; margin-top: -1.4em; font-size: 12px; color: var(--nm-muted); }
 .nm-today:not([open]) > summary::after { content: "Show"; }
 .nm-today-h { font-family: var(--nm-serif); font-weight: 700; font-size: 1.05rem; color: var(--nm-green); }
-.nm-today-d { font-size: 0.8rem; color: var(--nm-muted); }
+.nm-today-d { font-size: 12px; color: var(--nm-muted); }
 .nm-today-list { list-style: none; margin: 0; padding: 0 0 8px; border-top: 1px solid var(--nm-rule); }
 .nm-today-item { display: flex; flex-direction: column; padding: 6px 0 2px; }
-.nm-today-name { padding: 0 14px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nm-muted); }
+.nm-today-name { padding: 0 14px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--nm-muted); }
 .nm-today-sub { padding: 2px 14px 2px calc(14px + 2.6em + 6px); font-size: 0.9rem; }
 .nm .nm-today-song { border-radius: 0; }
 
@@ -259,7 +270,7 @@ body { margin: 0; overflow: hidden; }
 .nm-ptr-tip { fill: var(--nm-green); }
 .nm-ptr.spin svg { animation: nm-spin 0.8s linear infinite; }
 @keyframes nm-spin { to { transform: rotate(360deg); } }
-.nm-ptr-label { position: absolute; left: 0; right: 0; top: calc(var(--nm-pull, 0px) / 2 + 20px); text-align: center; font-size: 0.78rem; color: var(--nm-muted); z-index: 3; pointer-events: none; }
+.nm-ptr-label { position: absolute; left: 0; right: 0; top: calc(var(--nm-pull, 0px) / 2 + 20px); text-align: center; font-size: 12px; color: var(--nm-muted); z-index: 3; pointer-events: none; }
 .nm-note { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; background: var(--nm-ink); color: var(--nm-paper); font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; white-space: nowrap; box-shadow: 0 4px 14px var(--nm-shadow); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .nm-side > :not(.nm-ptr):not(.nm-ptr-label) { transition: none; } .nm-ptr.spin svg { animation-duration: 2.4s; } }
 
@@ -279,7 +290,7 @@ body { margin: 0; overflow: hidden; }
 .nm-today-none p { margin: 4px 0 0; font-size: 1.05rem; }
 .nm-today .nm-today-h { font-size: 1.3rem; }
 .nm-today .nm-today-d { font-size: 0.95rem; padding-right: 3.2em; }
-.nm-today .nm-today-name { font-size: 0.82rem; }
+.nm-today .nm-today-name { font-size: 12px; }
 .nm .nm-today-song { font-size: 1.15rem; min-height: 48px; }
 
 /* ----- The song list's tabs: Songs | Today | Prayer ----- */
@@ -331,4 +342,8 @@ body { margin: 0; overflow: hidden; }
 .nm-mine-st { margin: 6px 0 0; font-size: 0.92rem; font-weight: 700; color: var(--nm-green); }
 .nm-mine-st.wait { color: var(--nm-muted); font-weight: 400; }
 .nm-mine-note { margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--nm-green-soft); color: var(--nm-ink); font-style: italic; }
-.nm-mine-hint { margin: 8px 0 0; color: var(--nm-muted); font-size: 0.82rem; }
+.nm-mine-hint { margin: 8px 0 0; color: var(--nm-muted); font-size: 12px; }
+
+/* The app-wide control rules reset these: the search box looks like a box, and the arrows are full size */
+html body .nm input.nm-search:not(#nm-x) { background: var(--nm-paper); border: 1px solid var(--nm-rule); }
+.nm button.nm-back, .nm button.nm-step { font-size: 1.5rem; }

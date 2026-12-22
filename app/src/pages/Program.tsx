@@ -466,7 +466,7 @@ export default function Program() {
         </div></div>,
         document.body,
       )}
-    <div className="pg lt">
+    <main className="pg lt">
       <div className="pg-top">
         <div>
           <h1 className="sr-only">Service program</h1>
@@ -714,7 +714,7 @@ export default function Program() {
       </div>
 
       <p className="pg-note-line">Projected slides still show the full lyrics. The brochure prints titles, numbers, references, passage text and names.</p>
-    </div>
+    </main>
     </>
   );
 }

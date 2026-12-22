@@ -455,11 +455,9 @@ export default function ReadingsV2() {
   return (
     <>
       <NavBar center={stepPill} />
-    <div className="lv2 lf ref rl">
+    <main className="lv2 lf ref rl">
+      <h1 className="sr-only">Readings</h1>
       <header className="lv2-top">
-        <div>
-          <h1 className="sr-only">Readings</h1>
-        </div>
         {/* Wide screens: the slideshow strip sits on the title row. Phones show it as the fourth carousel column instead */}
         <div className="lv2-top-desk">
           <SlideshowStrip inline extra={slideshowExtra}>
@@ -616,7 +614,7 @@ export default function ReadingsV2() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
     </>
   );
 }

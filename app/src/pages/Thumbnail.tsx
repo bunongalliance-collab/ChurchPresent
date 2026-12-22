@@ -262,7 +262,7 @@ export default function Thumbnail() {
   return (
     <>
       <NavBar />
-    <div className="th lt">
+    <main className="th lt">
       <h1 className="sr-only">Sermon thumbnail</h1>
 
       <div className="th-grid">
@@ -276,22 +276,22 @@ export default function Thumbnail() {
           {pdfName && <div className="th-file">{pdfName}</div>}
 
           <h2>2. Details</h2>
-          <label>Sermon title</label>
-          <textarea className="th-field" rows={2} value={data.title} onChange={setField("title")} />
-          <label>Scripture</label>
-          <select className="th-field" value={scripture} onChange={(e) => chooseScripture(e.target.value)}>
+          <label htmlFor="th-sermon-title">Sermon title</label>
+          <textarea id="th-sermon-title" className="th-field" rows={2} value={data.title} onChange={setField("title")} />
+          <label htmlFor="th-scripture">Scripture</label>
+          <select id="th-scripture" className="th-field" value={scripture} onChange={(e) => chooseScripture(e.target.value)}>
             {programDraft && <option value="program">Today’s scripture (from the program)</option>}
             {listedStudies.length > 0 && <optgroup label="Saved scriptures">
               {listedStudies.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
             </optgroup>}
             <option value="custom">Type or read from the PDF</option>
           </select>
-          <label>Verse text</label>
-          <textarea className="th-field" rows={3} value={data.verseText} onChange={setField("verseText")} />
-          <label>Verse reference</label>
-          <input className="th-field" value={data.verseRef} placeholder="John 3:16" onChange={setField("verseRef")} />
-          <label>Service date</label>
-          <select className="th-field" value={dateChoice} onChange={(e) => {
+          <label htmlFor="th-verse-text">Verse text</label>
+          <textarea id="th-verse-text" className="th-field" rows={3} value={data.verseText} onChange={setField("verseText")} />
+          <label htmlFor="th-verse-reference">Verse reference</label>
+          <input id="th-verse-reference" className="th-field" value={data.verseRef} placeholder="John 3:16" onChange={setField("verseRef")} />
+          <label htmlFor="th-service-date">Service date</label>
+          <select id="th-service-date" className="th-field" value={dateChoice} onChange={(e) => {
             setDateChoice(e.target.value);
             if (e.target.value === "this") setData((cur) => ({ ...cur, dateText: sundayText(0) }));
             if (e.target.value === "next") setData((cur) => ({ ...cur, dateText: sundayText(1) }));
@@ -300,20 +300,20 @@ export default function Thumbnail() {
             <option value="next">Next Sunday ({sundayText(1).replace(/^\w+, /, "").replace(/, \d{4}$/, "")})</option>
             <option value="custom">Custom (type below)</option>
           </select>
-          <label>Date</label>
-          <input className="th-field" value={data.dateText} placeholder="Sunday, November 9, 2026" onChange={(e) => { setDateChoice("custom"); setData((cur) => ({ ...cur, dateText: e.target.value })); }} />
-          <label>Pastor</label>
-          <select className="th-field" value={pastorChoice} onChange={(e) => {
+          <label htmlFor="th-date">Date</label>
+          <input id="th-date" className="th-field" value={data.dateText} placeholder="Sunday, November 9, 2026" onChange={(e) => { setDateChoice("custom"); setData((cur) => ({ ...cur, dateText: e.target.value })); }} />
+          <label htmlFor="th-pastor">Pastor</label>
+          <select id="th-pastor" className="th-field" value={pastorChoice} onChange={(e) => {
             setPastorChoice(e.target.value);
             if (e.target.value !== "custom") setData((cur) => ({ ...cur, pastor: e.target.value }));
           }}>
             <option value={JOHN}>{JOHN}</option>
             <option value="custom">Custom (type below)</option>
           </select>
-          <label>Pastor name</label>
-          <input className="th-field" value={data.pastor} placeholder="Pastor name" onChange={(e) => { setPastorChoice("custom"); setField("pastor")(e); }} />
-          <label>Church name (optional)</label>
-          <input className="th-field" value={data.church} placeholder="Church name" onChange={setField("church")} />
+          <label htmlFor="th-pastor-name">Pastor name</label>
+          <input id="th-pastor-name" className="th-field" value={data.pastor} placeholder="Pastor name" onChange={(e) => { setPastorChoice("custom"); setField("pastor")(e); }} />
+          <label htmlFor="th-church-name">Church name (optional)</label>
+          <input id="th-church-name" className="th-field" value={data.church} placeholder="Church name" onChange={setField("church")} />
 
           <h2>3. Pastor photo</h2>
           <label className="th-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); handlePhoto(e.dataTransfer.files[0]); }}>
@@ -324,12 +324,12 @@ export default function Thumbnail() {
           {photoName && <div className="th-file">{photoName}</div>}
 
           <h2>4. Design</h2>
-          <label>Style</label>
-          <select className="th-field" value={styleKey} onChange={(e) => pickStyle(e.target.value)}>
+          <label htmlFor="th-style">Style</label>
+          <select id="th-style" className="th-field" value={styleKey} onChange={(e) => pickStyle(e.target.value)}>
             {styleKeys.map((k) => <option key={k} value={k}>{STYLES[k].label}</option>)}
           </select>
-          <label>Photo effect</label>
-          <select className="th-field" value={photoMode} onChange={(e) => setPhotoMode(e.target.value)}>
+          <label htmlFor="th-photo-effect">Photo effect</label>
+          <select id="th-photo-effect" className="th-field" value={photoMode} onChange={(e) => setPhotoMode(e.target.value)}>
             <option value="">Style default</option>
             <option value="circle">Circle with ring</option>
             <option value="arch">Arch window</option>
@@ -356,15 +356,15 @@ export default function Thumbnail() {
 
         <section className="th-card th-preview">
           <h2>Preview (1280 × 720)</h2>
-          <canvas className="th-main" ref={canvasRef} width={W} height={H} />
+          <canvas className="th-main" role="img" aria-label="Thumbnail preview" ref={canvasRef} width={W} height={H} />
           <div className="th-btns">
-            <button className="th-btn" onClick={() => download("image/jpeg")}>Download JPG</button>
+            <button className="th-btn primary" onClick={() => download("image/jpeg")}>Download JPG</button>
             <button className="th-btn secondary" onClick={() => download("image/png")}>Download PNG</button>
           </div>
           <div className="th-gallery-label">Compare styles (uses your current text and photo)</div>
           <div className="th-gallery">
             {styleKeys.map((k) => (
-              <button key={k} className={`th-mini${k === styleKey ? " active" : ""}`} onClick={() => pickStyle(k)}>
+              <button key={k} aria-pressed={k === styleKey} className={`th-mini${k === styleKey ? " active" : ""}`} onClick={() => pickStyle(k)}>
                 <canvas ref={(el) => { miniRefs.current[k] = el; }} width={320} height={180} />
                 {STYLES[k].label}
               </button>
@@ -372,7 +372,7 @@ export default function Thumbnail() {
           </div>
 
           <h2>Video ad preview (1920 × 1080)</h2>
-          <canvas className="th-ad-canvas" ref={adCanvasRef} width={VW} height={VH} />
+          <canvas className="th-ad-canvas" role="img" aria-label="Video preview" ref={adCanvasRef} width={VW} height={VH} />
           <input className="th-scrub" type="range" min={0} max={AD_SECONDS} step={0.1} value={scrub} onChange={(e) => { setPlaying(false); setScrub(Number(e.target.value)); }} aria-label="Preview time" />
           <div className="th-ad-row">
             <button className="th-btn secondary" onClick={() => { if (!playing && scrub >= AD_SECONDS) setScrub(0); setPlaying(!playing); }}>
@@ -387,14 +387,14 @@ export default function Thumbnail() {
             <select className="th-field" value={batchCount} onChange={(e) => setBatchCount(Number(e.target.value))} aria-label="Number of videos">
               {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} video{n > 1 ? "s" : ""}</option>)}
             </select>
-            <button className="th-btn" disabled={adBusy} onClick={downloadAdVideos}>
+            <button className="th-btn primary" disabled={adBusy} onClick={downloadAdVideos}>
               {adBusy ? "Recording…" : batchCount > 1 ? `Download ${batchCount} videos` : "Download video"}
             </button>
           </div>
           <div className="th-ad-note">Each video records in real time (12 seconds). Keep this tab open and visible while the batch records.</div>
         </section>
       </div>
-    </div>
+    </main>
     </>
   );
 }
