@@ -33,6 +33,9 @@ const APPS = [
   { href: "/nau-brah-ndu-ngoi/", label: "Nau Brah Ndu Ngơi" },
 ];
 
+// The sign-in form opens at the end of the phone menu, below the fold: bring it into view
+const bringIntoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "end" });
+
 export default function NavBar({ center }: { center?: ReactNode } = {}) {
   const hash = (window.location.hash || "#").split(":")[0];
   const [session, setSession] = useState<Session | null>(null);
@@ -106,7 +109,7 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
   // Phones: one row (brand, bell, menu) and a menu sheet with everything else. Approved sample: bible-pwa/sample/navbar.html
   return (
     <>
-      <div className={`tn-top${center ? " tn-top-centre" : ""}`}>
+      <header className={`tn-top${center ? " tn-top-centre" : ""}`}>
         <div className="tn-bar">
           <a className="tn-brand" href="#" title="NauBrah home">NauBrah</a>
           {cur && (
@@ -201,10 +204,10 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
                 ? <button type="button" onClick={() => void supabase?.auth.signOut()}>Sign out</button>
                 : <button type="button" onClick={() => setPop("signin")}>Sign in</button>}
             </div>
-            {!session && pop === "signin" && signInForm}
+            {!session && pop === "signin" && <div ref={bringIntoView}>{signInForm}</div>}
           </div>
         )}
-      </div>
+      </header>
 
       <nav className="tn-tabs" aria-label="Pages">
         <ul>

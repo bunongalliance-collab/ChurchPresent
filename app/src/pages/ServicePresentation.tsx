@@ -142,7 +142,7 @@ export default function ServicePresentation() {
   return (
     <>
       <NavBar center={stepPill} />
-      <div className="ss lt">
+      <main className="ss lt">
         <header className="ss-top">
           <div>
             <h1 className="sr-only">Service presentation</h1>
@@ -252,7 +252,7 @@ export default function ServicePresentation() {
             {deck.slides.map((sl, i) => <div className="ss-print-page" key={i}>{renderStage(sl, deck, " in-pres")}</div>)}
           </div>
         )}
-      </div>
+      </main>
     </>
   );
 }

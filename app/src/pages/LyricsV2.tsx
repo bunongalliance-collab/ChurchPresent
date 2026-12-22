@@ -634,9 +634,9 @@ export default function LyricsV2() {
   return (
     <>
       <NavBar center={stepPill} />
-      <div className="lv2 lf ref">
+      <main className="lv2 lf ref">
+        <h1 className="sr-only">Create Slide Show</h1>
         <header className="lv2-top">
-          <h1 className="lv2-sr-title">Create Slide Show</h1>
           {/* Wide screens: the slideshow strip sits on the title row. Phones show it as the fourth carousel column instead */}
           <div className="lv2-top-desk">
             <SlideshowStrip inline extra={slideshowExtra}>
@@ -905,7 +905,7 @@ export default function LyricsV2() {
           </div>
         </div>
 
-      </div>
+      </main>
     </>
   );
 }

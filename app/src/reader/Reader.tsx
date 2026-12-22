@@ -382,7 +382,7 @@ export default function Reader() {
       <header className="nm-bar">
         {song && <button className="nm-songs-btn" onClick={() => setDrawer((d) => !d)} aria-expanded={drawer} aria-controls="nm-side">{t("Songs")}</button>}
         {song && <button className="nm-back" onClick={close} aria-label={t("Back to songs")}>‹</button>}
-        <div className="nm-brand">Nau <span>Mpro</span></div>
+        {song ? <div className="nm-brand">Nau <span>Mpro</span></div> : <h1 className="nm-brand">Nau <span>Mpro</span></h1>}
         <input className="nm-search" type="search" value={q} placeholder={t("Number, title or words")} aria-label={t("Search songs")}
           onChange={(e) => { setQ(e.target.value); setSideTabState("songs"); if (song && drawerLayout()) setDrawer(true); }}
           onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) open(shown[0]); }} />
@@ -394,7 +394,9 @@ export default function Reader() {
         )}
         <button className="nm-lang" onClick={() => setUiLang(uiLang === "vi" ? "en" : "vi")} lang={uiLang === "vi" ? "en" : "vi"}
           aria-label={uiLang === "vi" ? "Switch to English" : "Chuyển sang tiếng Việt"} title={uiLang === "vi" ? "English" : "Tiếng Việt"}>{uiLang === "vi" ? "EN" : "VI"}</button>
-        <button className="nm-icon" onClick={() => setDark((d) => !d)} aria-pressed={dark} aria-label={t("Dark mode")} title={t("Dark mode")}>◐</button>
+        <button className="nm-icon" onClick={() => setDark((d) => !d)} aria-pressed={dark} aria-label={t("Dark mode")} title={t("Dark mode")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" /></svg>
+        </button>
       </header>
 
       {song && (
@@ -590,7 +592,7 @@ export default function Reader() {
             </article>
           ) : (
             <section className="nm-welcome" aria-labelledby="nm-welcome-h">
-              <h1 id="nm-welcome-h">{t("Choose a song")}</h1>
+              <h2 id="nm-welcome-h">{t("Choose a song")}</h2>
               <ul>
                 <li><b>{t("Find it")}</b>{t(" by typing a number, a title or a line of the words in the search box.")}</li>
                 <li><b>{t("Browse")}</b>{t(" the Songs list, or narrow it with the language buttons. ")}<b>{t("Today")}</b>{t(" has this Sunday’s service, and ")}<b>{t("Prayer")}</b>{t(" asks your church to pray for you.")}</li>

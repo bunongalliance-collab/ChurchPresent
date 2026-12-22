@@ -43,7 +43,7 @@ function VisitsSection() {
       {state === "error" && <p className="empty">Could not load visits: {error}. Run supabase/app-visits.sql in the Supabase SQL editor if you have not yet.</p>}
       {state === "ready" && !visits.length && <p className="empty">No visits to show. If you are the admin, add your account to app_admins (see supabase/app-visits.sql).</p>}
       {state === "ready" && visits.length > 0 && (
-        <div className="visits-scroll">
+        <div className="visits-scroll" role="region" aria-label="Visits" tabIndex={0}>
           <table className="visits-table">
             <thead><tr><th>When</th><th>Who</th><th>Device</th><th>IP address</th><th>Location</th></tr></thead>
             <tbody>
@@ -100,7 +100,7 @@ function NoSheetSection() {
       {state === "error" && <p className="empty">Could not load the songs: {error}. Check the connection and press Refresh.</p>}
       {state === "ready" && result && !result.missing.length && <p className="empty">Every song has a music sheet.</p>}
       {state === "ready" && result && result.missing.length > 0 && (
-        <div className="visits-scroll">
+        <div className="visits-scroll" role="region" aria-label="Songs with no music sheet" tabIndex={0}>
           <table className="visits-table nosheet-table">
             <thead><tr><th>No.</th><th>Song</th><th>Why</th></tr></thead>
             <tbody>
@@ -170,7 +170,7 @@ function InstallsSection() {
             return <p className="installs-count" key={app}>{label}: <strong>{n.total}</strong> {n.total === 1 ? "install" : "installs"} in all · <strong>{n.recent}</strong> in the last 30 days</p>;
           })}
           {rows.length > 0 && (
-            <div className="visits-scroll">
+            <div className="visits-scroll" role="region" aria-label="Installs" tabIndex={0}>
               <table className="visits-table">
                 <thead><tr><th>When</th><th>App</th><th>Device</th><th>How</th><th>Location</th></tr></thead>
                 <tbody>
@@ -272,7 +272,7 @@ export default function Notes() {
   return (
     <>
       <NavBar />
-      <div className="notes-page lt">
+      <main className="notes-page lt">
         <header className="pl-top">
           <div>
             <h1 className="sr-only">Notes</h1>
@@ -302,7 +302,7 @@ export default function Notes() {
         <NoSheetSection />
         <InstallsSection />
         <VisitsSection />
-      </div>
+      </main>
     </>
   );
 }
