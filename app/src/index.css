@@ -5326,13 +5326,10 @@ html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid va
   html body .ct-app .rc .rc-switch-row .rc-switch[aria-checked="true"] { background: var(--ok); }
   html body .ct-app .rc .rc-switch-row .rc-switch-knob { background: var(--panel); }
 }
-.rc-file-card { padding: 12px 14px; }
 .rc-file-name { margin-top: 2px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-phone-record { margin-top: 12px; }
 @media (max-width: 860px) {
   /* The preview sits in the page, as in the design (it used to be pinned under the header) */
   html body .ct-app .rc .rc-stage { position: relative; top: auto; left: auto; right: auto; width: 100%; z-index: auto; }
-  html body .ct-app .rc .rc-file-card button { width: auto; min-height: 40px; padding: 0 14px; }
 }
 @media (max-width: 860px) {
   /* No room is kept for a pinned preview any more: the page starts under the header */
@@ -5348,7 +5345,6 @@ html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid va
 .rc-phone .rc-stage-wrap { min-width: 0; }
 .rc-phone .rc-now-line { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; color: var(--text); }
 .rc-phone .rc-now-k { font-weight: 700; color: var(--muted); }
-html body .ct-app .rc .rc-lt-options { display: grid; gap: 6px; margin-top: 10px; min-width: 0; }
 html body .ct-app .rc .rc-lt-opt { width: 100%; min-height: 44px; text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--sunken); color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 html body .ct-app .rc .rc-lt-opt[aria-checked="true"] { border: 2px solid var(--ok); background: transparent; color: var(--ok); }
 html body .ct-app .rc .rc-chips-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
@@ -5358,9 +5354,6 @@ html body .ct-app .rc .rc-p-status .rc-chip { min-width: 0; overflow-wrap: anywh
 html body .ct-app .rc .rc-switch-row { min-width: 0; }
 html body .ct-app .rc .rc-stack { display: grid; gap: 8px; margin-top: 10px; min-width: 0; }
 html body .ct-app .rc .rc-stack input, html body .ct-app .rc .rc-stack select, html body .ct-app .rc .rc-stack button { width: 100%; max-width: 100%; box-sizing: border-box; }
-html body .ct-app .rc .rc-file-card .rc-file-name { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
-html body .ct-app .rc .rc-file-card .rc-switch-row > div:first-child { min-width: 0; flex: 1 1 0; }
-html body .ct-app .rc .rc-file-card button { flex: 0 0 auto; width: auto; }
 @media (max-width: 280px) {
   html body .ct-app .rc .rc-switch-row { flex-direction: column; align-items: stretch; }
   html body .ct-app .rc .rc-switch-row .rc-switch { align-self: flex-start; }
@@ -5371,100 +5364,48 @@ html, body { max-width: 100vw; overflow-x: clip; }
 html body .ct-app .rc .rc-phone .rc-card + .rc-card,
 html body .ct-app .rc .rc-phone .rc-card + details.rc-more { margin-top: 0; padding-top: 12px; border-top: 0; }
 /* Phone: the Lower third list opens under the switch and scrolls when the service has many items */
-html body .ct-app .rc .rc-lt-options { max-height: 44vh; overflow-y: auto; padding-right: 2px; }
 html body .ct-app .rc .rc-lt-opt strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
 html body .ct-app .rc .rc-lt-opt span { display: block; font-weight: 400; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
 /* Phone: the Look list under the Lower third options, one choice per line */
-html body .ct-app .rc .rc-look-wrap { margin-top: 12px; min-width: 0; }
-html body .ct-app .rc .rc-phone-looks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 40vh; overflow-y: auto; }
-html body .ct-app .rc .rc-phone-looks .rc-look { width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; white-space: normal; }
 /* Phone: the Look list shows three choices at a time and scrolls for the rest */
-html body .ct-app .rc .rc-phone-looks { max-height: 150px; overflow-y: auto; gap: 6px; padding-right: 2px; }
-html body .ct-app .rc .rc-phone-looks .rc-look { min-height: 44px; }
 /* Phone: a record symbol (white ring with a red centre), not a dot that reads as a warning mark */
 html body .ct-app .rc .rc-rec .rc-rec-dot { width: 16px; height: 16px; background: #fff; box-shadow: inset 0 0 0 5px #b3261e; }
 /* Phone: which Video screen is on, in words */
 html body .ct-app .rc .rc-showing { margin: 0 0 8px; font-size: 14px; }
 /* Phone: tighter vertical rhythm */
-html body .ct-app .rc .rc-phone-record { margin-top: 8px; }
-html body .ct-app .rc .rc-p-lt .rc-look-wrap { margin-top: 8px; }
-html body .ct-app .rc .rc-p-opts { padding-top: 12px; }
 /* Phone Live, built to match the approved sample (picture-led lower third) */
 html body .ct-app .rc .rc-p-lt { display: grid; gap: 10px; }
-html body .ct-app .rc .rc-tiles { display: grid; gap: 8px; min-width: 0; }
-html body .ct-app .rc .rc-tile { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 10px; text-align: left; border: 2px solid var(--line-strong); border-radius: 12px; background: var(--sunken); color: var(--text); font-weight: 700; transition: border-color .2s, background .2s, opacity .2s; }
-html body .ct-app .rc .rc-tile[aria-checked="true"] { border-color: var(--ok); background: transparent; }
 /* On air: the chosen tile has a pulsing red dot and a tick */
-html body .ct-app .rc .rc-tile[aria-checked="true"]::after { content: ""; position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; border-radius: 50%; background: #b3261e; border: 2px solid var(--panel); animation: rc-onair 1.4s ease-in-out infinite; }
-html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name::after { content: " \2713"; color: var(--ok); }
-@keyframes rc-onair { 0%, 100% { box-shadow: 0 0 0 0 rgba(179, 38, 30, .55); } 50% { box-shadow: 0 0 0 7px rgba(179, 38, 30, 0); } }
-html body .ct-app .rc .rc-tile-name { min-width: 0; overflow-wrap: anywhere; }
-html body .ct-app .rc .rc-tile-ico { position: relative; display: grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line-strong); overflow: hidden; }
-html body .ct-app .rc .rc-tile-lines { display: grid; gap: 4px; width: 40px; }
-html body .ct-app .rc .rc-tile-lines i { display: block; height: 5px; border-radius: 3px; background: var(--muted); }
-html body .ct-app .rc .rc-tile-lines i:first-child { background: var(--text); }
-html body .ct-app .rc .rc-tile-dot { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #b3261e; }
-html body .ct-app .rc .rc-ico-live .rc-tile-lines { width: 36px; }
-html body .ct-app .rc .rc-tile-pen { display: block; width: 34px; height: 6px; border-bottom: 2px solid var(--text); }
 /* Pick from the order: three rows at a time, then scroll */
 html body .ct-app .rc .rc-pick-list { display: grid; gap: 6px; max-height: 150px; overflow-y: auto; padding-right: 2px; min-width: 0; }
 html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 44px; }
 /* Empty custom title: dashed amber until typed */
-html body .ct-app .rc .rc-stack input.rc-name.empty { border: 2px dashed #d97706; background: #fffbeb; }
-html body .ct-app .rc .rc-stack input.rc-name.typed { border: 1px solid var(--line-strong); }
 /* Look: one row of three, scrolls sideways */
-html body .ct-app .rc .rc-look-label { margin-top: 2px; }
-html body .ct-app .rc .rc-looks-row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px; min-width: 0; }
-html body .ct-app .rc .rc-looks-row .rc-look { flex: 0 0 31%; min-height: 44px; scroll-snap-align: start; white-space: normal; text-align: center; }
 /* Lower third off: the choices stay in view but cannot be tapped */
-html body .ct-app .rc .rc-p-lt.off .rc-tiles { opacity: .45; pointer-events: none; }
 html body .ct-app .rc .rc-p-lt.off .rc-looks-row { opacity: .45; } /* Looks stay tappable: a Bubble look shows itself */
 /* Flash when the on-screen line changes */
 @keyframes rc-flash { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 html body .ct-app .rc .rc-now-line .rc-flash { display: inline-block; animation: rc-flash .45s ease; }
-html body .ct-app .rc .rc-look-label .rc-flash { font-size: 12px; }
 /* Video screens: closed by default, under the record button */
 html body .ct-app .rc .rc-p-video > summary { cursor: pointer; font-weight: 700; list-style: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
 html body .ct-app .rc .rc-p-video > summary::after { content: "⌄"; transition: transform .2s; }
 html body .ct-app .rc .rc-p-video[open] > summary::after { transform: rotate(180deg); }
 html body .ct-app .rc .rc-p-video .rc-chips-row { margin-top: 8px; }
 /* Record button ring pulses gently when ready */
-html body .ct-app .rc .rc-phone-record .rc-rec .rc-rec-dot { animation: rc-ready 2s ease-in-out infinite; }
-@keyframes rc-ready { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 /* Tighter vertical space on the phone */
 html body .ct-app .rc .rc-phone .rc-card { padding: 12px; }
-html body .ct-app .rc .rc-phone-record { margin-top: 0; }
 /* Phone: Look tiles look like tiles; less empty space */
-html body .ct-app .rc .rc-looks-row .rc-look { border: 2px solid var(--line-strong) !important; border-radius: 10px; padding: 10px 6px; font-size: 12px; background: var(--panel) !important; }
-html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"] { border-color: var(--ok) !important; }
-html body .ct-app .rc .rc-look-label { margin: 4px 0 0; }
 html body .ct-app .rc .rc-phone .rc-p-status { padding: 8px 12px; }
 html body .ct-app .rc .rc-phone .rc-p-status .rc-row { min-height: 0; }
 html body .ct-app .rc .rc-p-video > summary { min-height: 40px; }
-html body .ct-app .rc .rc-phone-record .rc-rec { margin-top: 0; }
 /* Phone: the order items sit in three columns, smaller type, scrolling down */
 html body .ct-app .rc .rc-pick-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: none; overflow: visible; }
 html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 48px; padding: 6px 7px; font-size: 12px; line-height: 1.25; }
 html body .ct-app .rc .rc-pick-list .rc-lt-opt strong { font-size: 12px; }
 html body .ct-app .rc .rc-pick-list .rc-lt-opt span { font-size: 12px; }
 /* Phone: Start recording matches the approved sample: full width, 56 px tall, white with a red border and a red ring */
-html body .ct-app .rc .rc-phone-record > button.rc-rec { width: 100%; min-height: 56px; height: 56px; padding: 0 16px; border-radius: 12px; background: var(--panel) !important; border: 2px solid #b3261e !important; color: var(--text) !important; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 12px; }
-html body .ct-app .rc .rc-phone-record > button.rc-rec .rc-rec-dot { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #b3261e; background: transparent; box-shadow: none; flex: none; }
-html body .ct-app .rc .rc-phone-record > button.rc-rec .rc-rec-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #b3261e; }
-html body .ct-app .rc .rc-phone-record > button.rc-rec:disabled { opacity: .5; }
-html body .ct-app .rc .rc-phone-record > button.rc-rec { height: 56px !important; min-height: 56px !important; padding: 0 16px !important; font-size: 17px !important; }
 /* Phone: the three choices sit in three columns, icon above the name */
-html body .ct-app .rc .rc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-html body .ct-app .rc .rc-tile { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 6px; min-height: 96px; padding: 8px 4px; text-align: center; }
-html body .ct-app .rc .rc-tile-name { font-size: 12px; line-height: 1.2; font-weight: 700; }
-html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name::after { content: none; }
-html body .ct-app .rc .rc-tile[aria-checked="true"] .rc-tile-name { color: var(--ok); }
-html body .ct-app .rc .rc-tile-ico { width: 52px; height: 40px; }
 /* Phone: the chosen Look is named above the row and ticked, and it flashes when tapped */
-html body .ct-app .rc .rc-look-label strong { color: var(--ok); text-transform: none; letter-spacing: 0; font-size: 0.95em; }
-html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"] { position: relative; }
-html body .ct-app .rc .rc-looks-row .rc-look[aria-pressed="true"]::after { content: "\2713"; position: absolute; top: 4px; right: 6px; color: var(--ok); font-weight: 800; }
-html body .ct-app .rc .rc-looks-row .rc-look:active { transform: scale(.97); }
 
 /* Disabled buttons stay readable: a solid, quieter fill instead of a faded one (the fade hid their labels) */
 button:disabled:not(.ly-star):not(.sc-star):not(.sc-arrow) { opacity: 1 !important; background: var(--sunken) !important; color: var(--text-2) !important; border-color: var(--line) !important; box-shadow: none !important; }
