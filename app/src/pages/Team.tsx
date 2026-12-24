@@ -26,10 +26,12 @@ export default function Team() {
     <>
       <NavBar />
       <main className="tm lt">
-        <div className="tm-head">
-          <h1 className="sr-only">Team</h1>
-          {cur && <p className="sub">Who can change <b>{cur.name}</b>'s songs, readings and Sunday slides.</p>}
-        </div>
+        <h1 className="sr-only">Team</h1>
+        {cur && (
+          <div className="tm-head">
+            <p className="sub">Who can change <b>{cur.name}</b>'s songs, readings and Sunday slides.</p>
+          </div>
+        )}
         {!ch.ready ? <p className="empty">Loading…</p>
           : !ch.session ? (
             <section className="tm-card tm-signin" aria-labelledby="tm-si">
@@ -274,7 +276,7 @@ function TeamView({ cid, role, code, name }: { cid: string; role: Role; code: st
               );
             })}
             {loaded && members.some((m) => m.is_pastor !== undefined) && (
-              <li className="tm-pnote" role="note">
+              <li className="tm-pnote">
                 {members.some((m) => m.is_pastor)
                   ? <>Prayer requests marked <b>Only the pastors</b> go to: {members.filter((m) => m.is_pastor).map((m) => m.email).join(", ")}.</>
                   : <>No one is marked Pastor, so requests marked <b>Only the pastors</b> go to the admins.</>}

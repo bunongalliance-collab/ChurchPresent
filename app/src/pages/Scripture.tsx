@@ -973,7 +973,7 @@ export default function Scripture() {
   return (
     <>
       <NavBar center={stepPill} />
-      <div className="sc rl lv2 lf ref">
+      <main className="sc rl lv2 lf ref">
         <header className="sc-top">
           <div className="sc-title">
             <h1 className="sr-only">Scripture Slides</h1>
@@ -1342,7 +1342,7 @@ export default function Scripture() {
             </div>
           </div>
         </div>
-      </div>
+      </main>
       {fbShare && (() => {
         const sl = slides.find((x) => x.id === fbShare.id);
         if (!sl) return null;

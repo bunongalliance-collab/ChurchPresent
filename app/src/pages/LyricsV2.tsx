@@ -15,7 +15,7 @@ import { toast as showToast } from "../lib/toast";
 import {
   browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, setSectionRead, takeMetaLines, type Slide,
 } from "../lib/slides";
-import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "./Lyrics";
+import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "../lib/songOptions";
 import { placeText, type HAlign, type VAlign } from "../lib/slides";
 // Lyric has no Justify (its rules say left-aligned unless the deck chooses another position)
 type LyricH = Exclude<HAlign, "justify">;
@@ -634,9 +634,9 @@ export default function LyricsV2() {
   return (
     <>
       <NavBar center={stepPill} />
-      <div className="lv2 lf ref">
+      <main className="lv2 lf ref">
+        <h1 className="sr-only">Create Slide Show</h1>
         <header className="lv2-top">
-          <h1 className="lv2-sr-title">Create Slide Show</h1>
           {/* Wide screens: the slideshow strip sits on the title row. Phones show it as the fourth carousel column instead */}
           <div className="lv2-top-desk">
             <SlideshowStrip inline extra={slideshowExtra}>
@@ -905,7 +905,7 @@ export default function LyricsV2() {
           </div>
         </div>
 
-      </div>
+      </main>
     </>
   );
 }

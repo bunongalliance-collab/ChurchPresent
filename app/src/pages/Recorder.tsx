@@ -10,11 +10,15 @@ import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRe
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
+import { FINAL_LABEL, FINAL_STYLE } from "../lib/recorder/lowerFinal";
+import { NOEL_STYLES } from "../lib/recorder/lowerNoel";
+import { ROUNDED_STYLES } from "../lib/recorder/lowerRounded";
 import { BurgundyWelcome } from "../lib/recorder/holdBurgundy";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
-import { isBubbleStyle } from "../lib/recorder/lowerBubble";
+import { BUBBLE_STYLES, isBubbleStyle } from "../lib/recorder/lowerBubble";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
+import "./RecorderPhone.css";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
 // Recorder: the camera (a camcorder through a capture card, or a webcam) with the current Program Order item as a
@@ -25,6 +29,15 @@ import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, 
 const NO_AUDIO = "none";
 const PREFS_KEY = "recorderInputs";
 
+// Phone: the looks are shown one family at a time, with the family's name left off each button
+const LOOK_FAMILIES: { name: string; looks: { id: LowerStyle; label: string }[] }[] = [
+  { name: "Noel", looks: NOEL_STYLES },
+  { name: "Rounded", looks: ROUNDED_STYLES },
+  { name: "Bubble", looks: BUBBLE_STYLES },
+  { name: "2026", looks: [{ id: FINAL_STYLE, label: FINAL_LABEL }] },
+];
+const familyOf = (id: LowerStyle) => Math.max(0, LOOK_FAMILIES.findIndex((f) => f.looks.some((o) => o.id === id)));
+const shortLook = (label: string) => label.split(" · ").pop() ?? label;
 
 interface Prefs { video: string; audio: string; quality: string; fps: number; follow: FollowMode; code: string }
 const DEFAULT_PREFS: Prefs = { video: "", audio: "", quality: "highest", fps: 30, follow: "local", code: "" };
@@ -55,6 +68,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const barL = useRef<HTMLDivElement>(null);
   const barR = useRef<HTMLDivElement>(null);
   const [camError, setCamError] = useState("");
+  const [camTry, setCamTry] = useState(0); // the phone's Enable camera button asks for the camera again
   const [micError, setMicError] = useState("");
 
   // Quality: the recording's frame size, bitrate and frame rate, and what the camera really sends
@@ -111,6 +125,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
   const [lowerStyle, setLowerStyle] = useState<LowerStyle>(() => readSetup().lowerStyle);
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
+  // Phone: the family of looks in view (choosing one changes nothing on the video), and whether the looks are open
+  const [lookFamily, setLookFamily] = useState(() => familyOf(lowerStyle));
+  const [looksOpen, setLooksOpen] = useState(true);
   // The operator's own full-screen cards for the video (Logo or Welcome). Separate from the presenter's screens.
   // The draw loop reads cardRef; the buttons set both.
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
@@ -256,7 +273,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         : e?.name === "OverconstrainedError" ? "That camera is no longer connected. Choose another camera." : `The camera could not be opened (${e?.name || "unknown error"}).`);
     });
     return () => { cancelled = true; };
-  }, [videoId, W, H, fps, refreshInputs]);
+  }, [videoId, W, H, fps, camTry, refreshInputs]);
 
   // The phone and desktop layouts each have their own video element. When the window crosses the breakpoint the
   // old element goes and the new one is empty, so give the live camera stream to the new element.
@@ -501,7 +518,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : liveRow?.active ? <>Service <strong>{liveRow.title}</strong> · waiting for its screen</>
     : "No service running. Start one on the Program page.";
 
-  // The live and record buttons (one set, used by the desktop bar and the phone header)
+  // The live and record buttons: together in the desktop bar; on a phone, Record sits in the bottom bar
   const liveButtons = (
     <>
       {liveState.kind === "live" || liveState.kind === "connecting" ? (
@@ -517,12 +534,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
       ) : null}
       <button type="button" className="secondary" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
-      {rec ? (
-        <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
-      ) : (
-        <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
-      )}
     </>
+  );
+  const recordButton = rec ? (
+    <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
+  ) : (
+    <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
   );
 
   // Picture readouts and warnings (shared by the desktop details and the phone Setup screen)
@@ -676,6 +693,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setCustom({ title: "", subtitle: "" });
     setCustomOn(false);
     setLowerStyle("noel-evergreen");
+    setLookFamily(familyOf("noel-evergreen"));
     setHidden(false);
   }
 
@@ -690,7 +708,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   return (
     <>
       <NavBar />
-      <div className={`rc${phone ? "" : " rc-studio"}`}>
+      <main className={`rc${phone ? "" : " rc-studio"}`}>
         {phone ? null : (
           <header className="rc-bar">
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
@@ -703,7 +721,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <span className="rc-clock">{liveState.kind === "live" ? `LIVE ${clock(liveNow - liveState.since)}` : rec ? `REC ${clock(now - rec.start)} · ${size(bytes)}` : "STANDBY"}</span>
               <span className="rc-src">{sourceName}</span>
             </div>
-            <div className="rc-bar-r">{liveButtons}</div>
+            <div className="rc-bar-r">{liveButtons}{recordButton}</div>
           </header>
         )}
         {helpDialog}
@@ -725,10 +743,30 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <section className="rc-stage" aria-label="Preview">
                 <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
                 <video ref={videoRef} muted playsInline className="rc-video" />
-                {camError && <p className="rc-camerr" role="alert">{camError}</p>}
+                {camError && (
+                  <div className="rc-camoff">
+                    <p role="alert">{camError}</p>
+                    <button type="button" className="primary" onClick={() => setCamTry((n) => n + 1)}>Enable camera</button>
+                  </div>
+                )}
               </section>
               <p className="rc-now-line"><span className="rc-now-k">On screen now:</span>{" "}
                 {caption ? <strong key={`${caption.title}|${caption.subtitle ?? ""}`} className="rc-flash">{caption.title}{caption.subtitle && <> · {caption.subtitle}</>}</strong> : <span className="rc-none">Nothing</span>}</p>
+            </section>
+
+            <section className={`rc-presets${hidden ? " off" : ""}`} aria-labelledby="rc-presets-h">
+              <div className="rc-presets-head">
+                <h2 className="rc-label" id="rc-presets-h">Quick presets</h2>
+                <span className="rc-note">Tap to use</span>
+              </div>
+              <div className="rc-presets-row" role="radiogroup" aria-label="What the lower third shows">
+                <button type="button" role="radio" aria-checked={customOn} className="rc-preset"
+                  onClick={() => { setLtPick(null); setCustomOn(true); }}>Type my own</button>
+                <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-preset"
+                  onClick={() => { setCustomOn(false); setLtPick(null); }}>Follows the service</button>
+                <button type="button" role="radio" aria-checked={!customOn && ltPick !== null} className="rc-preset"
+                  onClick={() => { setCustomOn(false); setLtPick((p) => p ?? (outline?.length ? 0 : null)); }}>Pick from the order</button>
+              </div>
             </section>
 
             <section className={`rc-card rc-p-lt${hidden ? " off" : ""}`} aria-label="Lower third">
@@ -739,24 +777,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 </div>
                 <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
                   onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
-              </div>
-
-              <div className="rc-tiles" role="radiogroup" aria-label="What the lower third shows">
-                <button type="button" role="radio" aria-checked={customOn} className="rc-tile"
-                  onClick={() => { setLtPick(null); setCustomOn(true); }}>
-                  <span className="rc-tile-ico rc-ico-pen" aria-hidden="true"><span className="rc-tile-pen" /></span>
-                  <span className="rc-tile-name">Type my own</span>
-                </button>
-                <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-tile"
-                  onClick={() => { setCustomOn(false); setLtPick(null); }}>
-                  <span className="rc-tile-ico rc-ico-live" aria-hidden="true"><span className="rc-tile-dot" /><span className="rc-tile-lines"><i /><i /></span></span>
-                  <span className="rc-tile-name">Follows the service</span>
-                </button>
-                <button type="button" role="radio" aria-checked={!customOn && ltPick !== null} className="rc-tile"
-                  onClick={() => { setCustomOn(false); setLtPick((p) => p ?? (outline?.length ? 0 : null)); }}>
-                  <span className="rc-tile-ico rc-ico-list" aria-hidden="true"><span className="rc-tile-lines"><i /><i /><i /></span></span>
-                  <span className="rc-tile-name">Pick from the order</span>
-                </button>
               </div>
 
               {!customOn && ltPick !== null && (outline ?? []).length > 0 && (
@@ -772,25 +792,54 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
               {customOn && (
                 <div className="rc-stack">
-                  <label htmlFor="rc-custom-title">Title</label>
-                  <input id="rc-custom-title" type="text" className={`rc-name${custom.title ? " typed" : " empty"}`} maxLength={80} placeholder="For example Pastor Nguyen"
+                  <label htmlFor="rc-custom-title">Main text / name</label>
+                  <input id="rc-custom-title" type="text" className={`rc-name${custom.title ? "" : " empty"}`} maxLength={80} placeholder="For example Pastor Nguyen"
                     value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-                  <label htmlFor="rc-custom-sub">Subtitle (optional)</label>
-                  <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle"
+                  <label htmlFor="rc-custom-sub">Subtitle / reference</label>
+                  <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Optional"
                     value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
                   <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
                 </div>
               )}
 
-              <div className="rc-label rc-look-label">Look: <strong key={lowerStyle} className="rc-flash">{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></div>
-              <div className="rc-looks rc-looks-row" role="group" aria-label="Look">
-                {LOWER_STYLES.map((o) => (
-                  <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>{o.label}</button>
-                ))}
+              <div className="rc-style">
+                <button type="button" className="rc-style-head" aria-expanded={looksOpen} aria-controls="rc-style-body" onClick={() => setLooksOpen((v) => !v)}>
+                  <span>Style and color</span><span className="rc-style-toggle">{looksOpen ? "Hide" : "Show"}</span>
+                </button>
+                <p className="rc-note">In use: <strong key={lowerStyle} className="rc-flash">{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></p>
+                {looksOpen && (
+                  <div id="rc-style-body" className="rc-style-body">
+                    <div className="rc-families" role="group" aria-label="Kind of look">
+                      {LOOK_FAMILIES.map((f, i) => (
+                        <button key={f.name} type="button" aria-pressed={lookFamily === i} onClick={() => setLookFamily(i)}>{f.name}</button>
+                      ))}
+                    </div>
+                    <div className="rc-style-grid" role="group" aria-label="Look">
+                      {LOOK_FAMILIES[lookFamily].looks.map((o) => (
+                        <button key={o.id} type="button" className="rc-style-opt" aria-label={o.label} aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>
+                          {isBubbleStyle(o.id) && <span className={`rc-swatch ${o.id}`} aria-hidden="true" />}
+                          {shortLook(o.label)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
 
-            <div className="rc-actions rc-phone-record">{liveButtons}</div>
+            <section className="rc-card rc-output" aria-label="Output format and saved file">
+              <div className="rc-switch-row">
+                <div>
+                  <div className="rc-switch-title">Output format</div>
+                  <div className="rc-note">{W}×{H} • {fps} fps</div>
+                  <div className="rc-note rc-file-name">{titledFileName(fileBase, title)}</div>
+                </div>
+                <button type="button" className="secondary" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>{renaming ? "Done" : "Rename"}</button>
+              </div>
+              {renaming && sermonInput}
+            </section>
+
+            <div className="rc-actions rc-live-row">{liveButtons}</div>
 
             <details className="rc-card rc-p-video" aria-label="Video screens">
               <summary>Video screens</summary>
@@ -817,17 +866,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               <label htmlFor="rc-mic">Sound</label>
               <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
               {micError && <p className="rc-note rc-error">{micError}</p>}
-            </section>
-
-            <section className="rc-card rc-file-card" aria-label="Saved file">
-              <div className="rc-switch-row">
-                <div>
-                  <div className="rc-switch-title">Saved file</div>
-                  <div className="rc-file-name">{titledFileName(fileBase, title)}</div>
-                </div>
-                <button type="button" className="secondary" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>{renaming ? "Done" : "Rename"}</button>
-              </div>
-              {renaming && sermonInput}
             </section>
 
             <details className="rc-more">
@@ -857,13 +895,19 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </div>
             </details>
             <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
+
+            <div className="rc-dock" role="group" aria-label="Recording controls">
+              <button type="button" className="rc-dock-lt" aria-pressed={!hidden} aria-label={hidden ? "LT off. Show the lower third" : "LT on. Hide the lower third"}
+                onClick={() => setHidden((v) => !v)}>{hidden ? "LT off" : "LT on"}</button>
+              {recordButton}
+            </div>
           </div>
         ) : (
           <div className="rc-studio-grid">
             <aside className="rc-left" aria-label="Controls">
               <section className="rc-panel">
                 <div className="rc-panel-head">
-                  <h3 className="rc-label">Lower third</h3>
+                  <h2 className="rc-label">Lower third</h2>
                   <div className="rc-row">
                     <button type="button" className="rc-kbtn" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>
                       {hidden ? "Show" : "Hide"} <kbd>H</kbd>
@@ -876,7 +920,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
               <section className="rc-panel">
                 <div className="rc-panel-head">
-                  <h3 className="rc-label">Video screens</h3>
+                  <h2 className="rc-label">Video screens</h2>
                 </div>
                 <div className="rc-cards">
                   <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
@@ -893,7 +937,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </section>
 
               <section className="rc-panel">
-                <h3 className="rc-label">Source</h3>
+                <h2 className="rc-label">Source</h2>
                 <div className="rc-seg" role="group" aria-label="Presentation source">
                   <button type="button" aria-pressed={follow === "local"} title="This computer" onClick={() => setFollow("local")}>Local</button>
                   <button type="button" aria-pressed={follow === "code"} title="Another computer, with the presenter's pairing code" onClick={() => setFollow("code")}>Code</button>
@@ -915,7 +959,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </section>
 
               <section className="rc-panel">
-                <h3 className="rc-label">Look</h3>
+                <h2 className="rc-label">Look</h2>
                 <div className="rc-looks" role="group" aria-label="Look">
                   {LOWER_STYLES.map((o) => (
                     <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>{o.label}</button>
@@ -996,7 +1040,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             </div>
           </section>
         )}
-      </div>
+      </main>
     </>
   );
 }

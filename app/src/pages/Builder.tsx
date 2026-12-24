@@ -136,9 +136,9 @@ export function flatten(items: Item[], s: Settings, size: number): ProjDeck {
     } else if (it.kind === "scripture") {
       it.slides.forEach((sl) => slides.push({ label: sl.label, ref: sl.ref, rows: sl.rows, segs: toSegs(sl.rows ?? []), verse: sl.verse, fmt: sl.fmt, numColor: sl.numColor ?? it.numColor, size: sl.size ?? it.size, bg: sl.bg, fg: sl.fg, font: sl.font, photo: it.photo, scrim: it.scrim }));
     } else if (it.kind === "custom") {
-      // Custom slides get the same verse-number marks as scripture
+      // Verses typed or pasted into a custom slide get the same number marks as scripture; other numbers stay as typed
       // Text that is too long for one slide flows onto the next slides (same engine as Scripture and Lyrics)
-      const lines = it.text.split("\n").filter((l) => l.trim()).map((l) => markVerses(l, true));
+      const lines = it.text.split("\n").filter((l) => l.trim()).map((l) => markVerses(l, "typed"));
       // With no size given, use the automatic size for this text (same as the rest of the deck)
       const fsize = size > 0 ? size : deckSize([lines], s.font, s.perSlide);
       for (const rows of carryFormattingSlides(flowLines(lines, s.font, fsize))) {
@@ -596,7 +596,7 @@ export default function Builder() {
   return (
     <>
     <NavBar center={stepPill} />
-    <div className="builder-page lt">
+    <main className="builder-page lt">
       <header>
         <h1 className="sr-only">Presentation Builder</h1>
       </header>
@@ -813,7 +813,7 @@ export default function Builder() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
     </>
   );
 }

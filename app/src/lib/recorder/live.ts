@@ -13,7 +13,9 @@ export interface LiveHandle { stop(): void }
 // keyId: which saved key to stream with (its name is shown on the Recorder; the key itself stays on the relay)
 export interface LiveAuth { token: string; church: string; keyId?: string }
 
-const LIVE_TYPES = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"];
+// Video waiting to be sent. Above this the stream stops (the relay stops at a higher limit, so this one comes first).
+const LIVE_BACKLOG_LIMIT = 32 * 1024 * 1024;
+const LIVE_TYPES =["video/webm;codecs=vp8,opus", "video/webm;codecs=vp8", "video/webm"];
 const NOT_RUNNING = "The relay could not be reached. Check that it is running on the church computer.";
 
 export function liveMime(): string {
@@ -71,7 +73,10 @@ export function startLive(
       return fail("This browser cannot stream video. Use Chrome or Edge.");
     }
     mr.ondataavailable = (e) => {
-      if (e.data.size && ws?.readyState === WebSocket.OPEN) ws.send(e.data);
+      if (!e.data.size || ws?.readyState !== WebSocket.OPEN) return;
+      // The pieces must all arrive, so none is dropped. If the connection cannot keep up, stop with a clear reason.
+      if (ws.bufferedAmount > LIVE_BACKLOG_LIMIT) return fail("Your internet connection cannot keep up with the video. The stream was stopped.");
+      ws.send(e.data);
     };
     mr.start(1000); // a piece every second
   };

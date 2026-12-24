@@ -126,12 +126,12 @@ export default function Remote() {
   );
 
   return (
-    <div className="rm">
+    <main className="rm">
       {!online && <div className="rm-bar danger" role="status" aria-label="No internet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div>}
       {online && locked && <div className="rm-bar danger" role="status" aria-label="Remote is locked"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>}
 
       <header className="rm-head">
-        <strong>Phone remote</strong>
+        <h1>Phone remote</h1>
         <span className={`rm-conn${connected ? " on" : ""}`}>
           <span className={`rm-dot ${state ? fresh : "gone"}`} aria-hidden="true" />
           {connected ? "Connected to the screen" : state ? "Screen not responding" : "Looking for the screen…"}
@@ -192,6 +192,6 @@ export default function Remote() {
           <button type="button" className={`rm-nextbtn${signalClass("next")}`} onClick={() => send("next")} disabled={!canSend || !state || state.index >= state.total - 1} aria-label="Next slide">Next ›</button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

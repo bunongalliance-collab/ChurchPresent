@@ -274,7 +274,7 @@ export default function Presentations() {
   return (
     <>
       <NavBar />
-      <div className="pl-page lt">
+      <main className="pl-page lt">
         <header className="pl-top">
           <div>
             <h1 className="sr-only">Presentations</h1>
@@ -350,7 +350,7 @@ export default function Presentations() {
             </section>
           </>
         )}
-      </div>
+      </main>
     </>
   );
 }

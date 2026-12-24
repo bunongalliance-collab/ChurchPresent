@@ -398,7 +398,7 @@ export default function Bible() {
       </header>
 
       <div className="wrap">
-        <p className="title">Nau Brah Ndu Ngơi</p>
+        <h1 className="title">Nau Brah Ndu Ngơi</h1>
         <main className={nudgeSpace ? (nudgeSpace > 1 ? "has-nudge two" : "has-nudge") : undefined}>
           <p className="ref">{book.local} &middot; {t("Chapter {n}", { n: s.chap })}</p>
           {back && <button className="svc" onClick={() => goBack(back)}><Icon n="l" />{t("Back to {place}", { place: `${bookName(back.book)} ${back.chap}` })}</button>}

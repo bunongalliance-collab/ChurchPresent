@@ -17,7 +17,10 @@ import FormatRow from "../components/FormatRow";
 import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
-import { READING_THEMES } from "./Readings";
+import { PICKER_PRESETS } from "../lib/slides";
+
+// Theme colours for the Readings page: the five shared picker presets. Saved slides keep their own colours.
+const READING_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 import { photoTextColour } from "../lib/background";
 import { downloadDeckPptx } from "../lib/pptx";
 import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
@@ -452,11 +455,9 @@ export default function ReadingsV2() {
   return (
     <>
       <NavBar center={stepPill} />
-    <div className="lv2 lf ref rl">
+    <main className="lv2 lf ref rl">
+      <h1 className="sr-only">Readings</h1>
       <header className="lv2-top">
-        <div>
-          <h1 className="sr-only">Readings</h1>
-        </div>
         {/* Wide screens: the slideshow strip sits on the title row. Phones show it as the fourth carousel column instead */}
         <div className="lv2-top-desk">
           <SlideshowStrip inline extra={slideshowExtra}>
@@ -613,7 +614,7 @@ export default function ReadingsV2() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
     </>
   );
 }

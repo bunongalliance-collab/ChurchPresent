@@ -181,7 +181,12 @@ const ANY_TOKEN = /^(\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|
 
 // Turns one stored line into a slide line: detected verse numbers are marked (when auto is on),
 // {v} text is marked as a verse number, {n} text is left as normal text. The {v}/{n} markers are removed.
-export function markVerses(line: string, auto: boolean): string {
+// "typed" is for text people type themselves (custom slides), where most numbers are not verses ("Friday, 7 PM"):
+// a number counts only when it opens the line before a capital letter, or carries on from such a number (16 ... 17 ...).
+const NOT_A_VERSE = /^\d{1,3}\s+(?:[AP]\.?M\b|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b)/i;
+const OPENS_VERSE = /^\d{1,3}\s+["“‘']?\p{Lu}/u;
+export function markVerses(line: string, auto: boolean | "typed"): string {
+  let last = 0; // the last verse number found in this line
   let out = "";
   let mode: "" | "v" | "n" = "";
   let prev = ""; // the last visible character
@@ -201,8 +206,10 @@ export function markVerses(line: string, auto: boolean): string {
     const ch = line[i];
     if (mode === "v") { vbuf += ch; prev = ch; i++; continue; }
     if (auto && mode === "" && /\d/.test(ch) && (prev === "" || AUTO_BOUNDARY.test(prev))) {
-      const m = line.slice(i).match(/^\d{1,3}(?=\s)/);
-      if (m) { out += `\u0001${m[0]}`; prev = m[0].slice(-1); i += m[0].length; continue; }
+      const rest = line.slice(i);
+      const m = rest.match(/^\d{1,3}(?=\s)/);
+      const isVerse = auto !== "typed" || (last ? Number(m?.[0]) === last + 1 : prev === "" && OPENS_VERSE.test(rest)) && !NOT_A_VERSE.test(rest);
+      if (m && isVerse) { last = Number(m[0]); out += `\u0001${m[0]}`; prev = m[0].slice(-1); i += m[0].length; continue; }
     }
     out += ch; prev = ch; i++;
   }

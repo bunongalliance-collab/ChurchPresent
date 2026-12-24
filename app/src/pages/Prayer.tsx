@@ -150,7 +150,7 @@ export default function Prayer() {
   return (
     <>
       <NavBar />
-      <div className="py">
+      <main className="py">
         <header className="py-top">
           <div>
             <h1 className="sr-only">Prayer requests</h1>
@@ -268,7 +268,7 @@ export default function Prayer() {
             </aside>
           </div>
         )}
-      </div>
+      </main>
     </>
   );
 }

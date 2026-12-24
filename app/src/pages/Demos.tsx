@@ -83,7 +83,7 @@ export default function Demos() {
   return (
     <>
       <NavBar />
-      <div className="dm-page" lang={lang}>
+      <main className="dm-page" lang={lang}>
         <div className="dm-wrap">
           <div className="dm-head">
             <h1 className="dm-sr">{t.eyebrow}</h1>
@@ -106,7 +106,7 @@ export default function Demos() {
             <a className="dm-cta" href="#lyrics-v2">{t.start}<span aria-hidden="true">→</span></a>
           </div>
         </div>
-      </div>
+      </main>
     </>
   );
 }

@@ -91,7 +91,7 @@ function Grip({ id, data, label }: { id: string; data: { s: number; i: number };
 }
 function StageEnd({ s, children }: { s: number; children: ReactNode }) {
   const drop = useDroppable({ id: `stage-end-${s}`, data: { s, i: -1 } });
-  return <div ref={drop.setNodeRef} className={`ot-add${drop.isOver ? " over" : ""}`}>{children}</div>;
+  return <div ref={drop.setNodeRef} className={`ot-add${drop.isOver ? " over" : ""}`} role="row"><div role="cell" aria-colspan={5}>{children}</div></div>;
 }
 
 export default function OrderTable({ lines, setLines, songOptions = [], passageOptions = [], readingOptions = [], personOptions = [] }: {
@@ -229,7 +229,7 @@ export default function OrderTable({ lines, setLines, songOptions = [], passageO
           const stageName = stage.charAt(0) + stage.slice(1).toLowerCase();
           return (
             <div className="ot-stage" key={s} role="rowgroup" aria-label={stageName}>
-              <div className="ot-stage-name" role="row"><span role="cell">{stageName}{STAGE_BUNONG[s] && <span className="ot-gloss"> · {STAGE_BUNONG[s]}</span>}</span></div>
+              <div className="ot-stage-name" role="row"><span role="cell" aria-colspan={5}>{stageName}{STAGE_BUNONG[s] && <span className="ot-gloss"> · {STAGE_BUNONG[s]}</span>}</span></div>
               {rows.map((r) => {
                 const item = l[r.item];
                 const sub = r.sub !== null ? l[r.sub] : null;
