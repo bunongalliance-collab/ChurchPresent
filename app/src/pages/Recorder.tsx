@@ -10,6 +10,12 @@ import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRe
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
+import { introFileBase, readFirstPassage, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { drawSlate } from "../lib/recorder/intro-draw";
+import SlateChoices from "../components/SlateChoices";
+import { overlayState } from "../lib/recorder/overlayState";
+import { makeDuck, type Duck } from "../lib/recorder/audioDuck";
+import { captionMarker, manualMarker, markersJson, saveFile, saveText, type Marker } from "../lib/recorder/markers";
 import { FINAL_LABEL, FINAL_STYLE } from "../lib/recorder/lowerFinal";
 import { NOEL_STYLES } from "../lib/recorder/lowerNoel";
 import { ROUNDED_STYLES } from "../lib/recorder/lowerRounded";
@@ -97,6 +103,31 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const overlayCode = follow === "code" ? code : getRemoteCode();
   const overlayUrl = `${window.location.origin}${import.meta.env.BASE_URL}#lowerthird:${overlayCode}`;
   const [hidden, setHidden] = useState(() => readSetup().hidden);
+  // Intro slate (plays at the start of a recording, never on Go live) and Preview Slate (not recorded)
+  const [intro, setIntro] = useState<IntroSettings>(() => readIntro());
+  const [preview, setPreview] = useState(false);
+  const [passage, setPassage] = useState<SlatePassage | null>(() => readFirstPassage());
+  const recStartRef = useRef<number | null>(null);   // performance.now() when the recording started
+  const previewStartRef = useRef(0);
+  const duckRef = useRef<Duck | null>(null);   // the microphone gain for this recording (null = microphone unchanged)
+  const duckedRef = useRef(false);
+  // Markers and poster for this recording (stage 4)
+  const markersRef = useRef<Marker[]>([]);
+  const [markerCount, setMarkerCount] = useState(0);
+  const lastCaptionRef = useRef<{ title: string; subtitle: string } | null>(null);
+  const posterRef = useRef<string | null>(null);
+  const recBaseRef = useRef("");
+  const recStartedRef = useRef<Date | null>(null);
+  const slateRef = useRef({ intro, preview, passage, live: false, date: "", recStart: null as number | null, caption: null as { title: string; subtitle: string } | null });
+  useEffect(() => { writeIntro(intro); }, [intro]);
+  // The first passage of the Scripture list changes when the Scripture page is used: check every 2 seconds
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const next = readFirstPassage();
+      setPassage((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next));
+    }, 2000);
+    return () => window.clearInterval(t);
+  }, []);
 
   // Recording
   const recRef = useRef<MediaRecorder | null>(null);
@@ -227,13 +258,15 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     [custom],
   );
   // A full-screen card on the video hides the lower third; the presenter's logo and welcome do not
-  const caption = hidden || videoCard ? null
+  const caption = hidden || videoCard || preview ? null
     : customOn ? customCaption
     : ltPick !== null && outline?.[ltPick] ? captionAt(outline, outline[ltPick].first)
     : hideCaption(screen) ? null
     : captionAt(outline, screen.index, cues);
   const live = useRef(caption);
   live.current = caption;
+  slateRef.current = { intro, preview, passage, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
+    caption: caption ? { title: caption.title, subtitle: caption.subtitle ?? "" } : null };
   // The Bubble rain runs while the lower third is on the output (not hidden, no full-screen card, not black)
   const lowerOn = !hidden && !videoCard && !screen.blackout;
   const lowerOnRef = useRef(lowerOn);
@@ -376,6 +409,29 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const stopTicker = startTicker(fps, () => {
       const t = performance.now();
       drawn++;
+      // The intro slate (while recording) and the Preview Slate take the whole picture, as in the approved sample
+      const sl = slateRef.current;
+      const recStart = recStartRef.current;
+      const introFrame = sl.intro.on && recStart != null ? slateFrame((t - recStart) / 1000, sl.intro.introSec, sl.intro.fadeSec) : null;
+      const st = overlayState({ live: sl.live, recording: recStart != null, introPlaying: !!introFrame?.playing, preview: sl.preview });
+      // The microphone is lowered only while the intro plays in the recording (only when Duck is on)
+      const ducked = st === "record-intro";
+      if (duckRef.current && duckedRef.current !== ducked) { duckRef.current.setDucked(ducked); duckedRef.current = ducked; }
+      const sinceRec = recStart == null ? -1 : (t - recStart) / 1000;
+      if (recStart != null && st === "none") {
+        // Caption markers: each change of the lower third's text while the picture shows (not during the intro)
+        const m = captionMarker(lastCaptionRef.current, sl.caption, sinceRec);
+        if (m) markersRef.current.push(m);
+        lastCaptionRef.current = sl.caption;
+        // Poster: a still of the picture a moment after the intro has ended
+        if (sl.intro.on && posterRef.current == null && sinceRec >= sl.intro.introSec + 0.3) posterRef.current = ctx.canvas.toDataURL("image/jpeg", 0.9);
+      }
+      if (st === "record-intro" || st === "preview-slate") {
+        const frame = st === "record-intro" ? introFrame!
+          : slateFrame(((t - previewStartRef.current) / 1000) % sl.intro.introSec, sl.intro.introSec, sl.intro.fadeSec);
+        drawSlate(ctx, W, H, { style: sl.intro.style, type: sl.intro.type, passage: sl.passage, pastor: sl.intro.pastor, date: sl.date, alpha: frame.alpha, progress: frame.progress, t: t / 1000 });
+        return;
+      }
       // The camera picture, filled to the frame and cropped at the edges if the camera is not 16:9
       const drawCamera = () => {
         const v = videoRef.current;
@@ -424,14 +480,20 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const canvas = canvasRef.current;
     if (!canvas) return;
     setRecError(""); setSaved("");
+    setPreview(false); // Preview Slate stops when recording starts
     const fmt = pickFormat();
     // Chrome and Edge open a save dialog first; say so here, since it can open behind this window
     if (canSaveDirect()) setSaved("Choose where to save the recording in the save window. If you don't see it, check behind this window.");
-    const sink = await openSink(titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
+    // With a passage on the Scripture list the file is named for it: reference, pastor, date
+    const base = introFileBase(readFirstPassage(), intro.pastor, new Date());
+    const sink = await openSink(base ? `${base}.${fmt.ext}` : titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
     if (!sink) { setSaved("Recording did not start: no save location was chosen."); return; }
     setSaved("");
     const stream = canvas.captureStream(fps);
-    audioStream.current?.getAudioTracks().forEach((t) => stream.addTrack(t));
+    // Ducking runs only with an intro and the Duck option on. Otherwise the microphone tracks go in exactly as before.
+    const duck = intro.on && intro.duck && audioStream.current ? makeDuck(audioStream.current) : null;
+    duckRef.current = duck; duckedRef.current = false;
+    (duck ? duck.tracks : audioStream.current?.getAudioTracks() ?? []).forEach((t) => stream.addTrack(t));
     let mr: MediaRecorder;
     try {
       mr = new MediaRecorder(stream, { ...(fmt.mime ? { mimeType: fmt.mime } : {}), videoBitsPerSecond: q.videoBps, audioBitsPerSecond: AUDIO_BPS });
@@ -448,15 +510,37 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       sink.write(e.data).catch(() => setRecError("Writing to the file failed (is the drive full?). Stop and start a new recording."));
     };
     mr.onstop = async () => {
+      // Read the markers, poster and name now, before anything else can change them
+      const markers = markersRef.current.slice();
+      const poster = posterRef.current;
+      const base = recBaseRef.current;
+      const startedAt = recStartedRef.current ?? new Date();
       stream.getVideoTracks().forEach((t) => t.stop()); // the canvas track only; the camera and sound keep running
       try { await sink.close(); setSaved(sink.direct ? `Saved as ${sink.name}.` : `${sink.name} was downloaded (check your Downloads folder).`); }
       catch { setRecError("The file could not be finished. Part of the recording may be missing."); }
-      recRef.current = null; sinkRef.current = null;
+      recRef.current = null; sinkRef.current = null; recStartRef.current = null;
+      // Marker list and poster, saved beside the recording under the same name
+      if (markers.length) saveText(`${base}.markers.json`, markersJson(sink.name, startedAt, markers));
+      if (poster) saveFile(`${base}.jpg`, poster);
+      duckRef.current?.close(); duckRef.current = null;
       setRec(null);
     };
     mr.start(1000); // a piece every second, written to the file as it comes
     setNow(Date.now());
+    recStartRef.current = performance.now();
+    recStartedRef.current = new Date();
+    recBaseRef.current = base ?? sink.name.replace(/\.[^.]+$/, "");
+    markersRef.current = []; setMarkerCount(0); posterRef.current = null;
+    lastCaptionRef.current = live.current ? { title: live.current.title, subtitle: live.current.subtitle ?? "" } : null;
     setRec({ start: Date.now(), name: sink.name, direct: sink.direct, ext: fmt.ext });
+  }
+
+  function addMarker() {
+    if (recStartRef.current == null) return;
+    const sec = (performance.now() - recStartRef.current) / 1000;
+    const on = live.current;
+    markersRef.current.push(manualMarker(sec, on ? { title: on.title, subtitle: on.subtitle ?? "" } : null));
+    setMarkerCount(markersRef.current.length);
   }
 
   function stop() {
@@ -467,6 +551,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const canvas = canvasRef.current;
     if (!canvas) return;
     setLiveConfirm(false);
+    setPreview(false); // Preview Slate stops when going live
     liveRef.current?.stop();
     liveRef.current = startLive(canvas, audioStream.current?.getAudioTracks() ?? [], fps, q.videoBps,
       { token, church: churchId, keyId: keyInUse?.id }, setLiveState);
@@ -537,7 +622,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     </>
   );
   const recordButton = rec ? (
-    <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
+    <>
+      <button type="button" className="secondary rc-marker" onClick={addMarker}>Add marker{markerCount ? ` (${markerCount})` : ""}</button>
+      <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
+    </>
   ) : (
     <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
   );
@@ -705,6 +793,55 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     </>
   );
 
+  // Intro slate settings and the Preview Slate button (phone and desktop)
+  const introPanel = (
+    <section className="rc-card rc-p-intro" aria-label="Intro slate">
+      <div className="rc-switch-row">
+        <div>
+          <div className="rc-switch-title" id="rc-intro-label">Intro slate</div>
+          <div className="rc-note">Plays at the start of the recording. Never on Go live.</div>
+        </div>
+        <button type="button" role="switch" className="rc-switch" aria-checked={intro.on} aria-labelledby="rc-intro-label"
+          onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}><span className="rc-switch-knob" aria-hidden="true" /></button>
+      </div>
+      <label htmlFor="rc-intro-type">Slate</label>
+      <select id="rc-intro-type" value={intro.type} onChange={(e) => setIntro((s) => ({ ...s, type: e.target.value === "simple" ? "simple" : "full" }))}>
+        <option value="full">Full: verse, reference, date and pastor</option>
+        <option value="simple">Simple: church name and date</option>
+      </select>
+      <label id="rc-intro-style-label">Style</label>
+      <SlateChoices type={intro.type} style={intro.style} pastor={intro.pastor} passage={passage} date={slateDate(new Date())}
+        onPick={(style) => setIntro((s) => ({ ...s, style }))} />
+      <label htmlFor="rc-intro-pastor">Pastor name</label>
+      <input id="rc-intro-pastor" type="text" className="rc-name" maxLength={80} placeholder="For example Pastor Nguyen" value={intro.pastor}
+        onChange={(e) => setIntro((s) => ({ ...s, pastor: e.target.value }))} />
+      <div className="rc-grid2">
+        <div>
+          <label htmlFor="rc-intro-sec">Intro seconds</label>
+          <input id="rc-intro-sec" type="number" min={1} max={60} value={intro.introSec}
+            onChange={(e) => setIntro((s) => ({ ...s, introSec: Math.min(60, Math.max(1, Number(e.target.value) || 1)) }))} />
+        </div>
+        <div>
+          <label htmlFor="rc-intro-fade">Fade seconds</label>
+          <input id="rc-intro-fade" type="number" min={0.2} max={5} step={0.2} value={intro.fadeSec}
+            onChange={(e) => setIntro((s) => ({ ...s, fadeSec: Math.min(5, Math.max(0.2, Number(e.target.value) || 0.2)) }))} />
+        </div>
+      </div>
+      <div className="rc-switch-row">
+        <div>
+          <div className="rc-switch-title" id="rc-intro-duck-label">Lower the mic in the intro</div>
+          <div className="rc-note">The microphone is quieter while the slate plays. Recording only.</div>
+        </div>
+        <button type="button" role="switch" className="rc-switch" aria-checked={intro.duck} aria-labelledby="rc-intro-duck-label"
+          onClick={() => setIntro((s) => ({ ...s, duck: !s.duck }))}><span className="rc-switch-knob" aria-hidden="true" /></button>
+      </div>
+      <p className="rc-note">{passage ? `Verse on the slate: ${passage.reference}` :"No passage at the top of the Scripture list: the slate shows the church name and date."}</p>
+      <button type="button" className="secondary" aria-pressed={preview} disabled={!!rec} onClick={() => setPreview((v) => !v)}>
+        {preview ? "Stop Preview" : "Preview Slate"}
+      </button>
+    </section>
+  );
+
   return (
     <>
       <NavBar />
@@ -841,6 +978,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
             <div className="rc-actions rc-live-row">{liveButtons}</div>
 
+            {introPanel}
             <details className="rc-card rc-p-video" aria-label="Video screens">
               <summary>Video screens</summary>
               <p className="rc-showing rc-showing-line"><span className="rc-now-k">Showing now:</span>{" "}
@@ -958,6 +1096,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 </div>
               </section>
 
+              {introPanel}
               <section className="rc-panel">
                 <h2 className="rc-label">Look</h2>
                 <div className="rc-looks" role="group" aria-label="Look">

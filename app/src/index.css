@@ -2924,6 +2924,8 @@ html body .ct-app .rc .rc-guide-btn[aria-pressed="true"] { border-color: var(--h
 
 @media (max-width: 960px) {
   .rc-studio-grid { grid-template-columns: minmax(0, 1fr); }
+  /* One column: the preview goes first, above the controls */
+  .rc-studio-grid > .rc-monitor { order: -1; }
 }
 @media (max-width: 860px) {
   .rc-studio .rc-bar { display: none; }
@@ -5529,3 +5531,13 @@ html body .rm .rm-head h1 { font-size: 1.1rem !important; font-weight: 700 !impo
 @media (min-width: 768px) { html body .ct-app .sc.rl.lf.ref .passage-pick.sc-passage-row input { padding: 4px 2px !important; font-size: 12px !important; } }
 /* Home: the demo tabs are square like the rest of that page */
 html body .ct-app .hm .hm-demo-tabs button:not(.primary):not(.danger) { border-radius: 0; }
+
+/* Intro slate style picker: four small pictures of the slate (see components/SlateChoices.tsx) */
+.rc-slate-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+html body .ct-app .rc .rc-slate-choice { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 6px; border: 1px solid var(--st-border) !important; background: var(--st-bg) !important; color: var(--st-muted) !important; width: auto; margin: 0; text-align: left; }
+html body .ct-app .rc .rc-slate-choice[aria-checked="true"] { border-color: var(--ok) !important; box-shadow: 0 0 0 1px var(--ok) inset; color: var(--text) !important; }
+.rc-slate-pic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 4px; background: #000; }
+.rc-slate-name { font-size: 11px; font-weight: 600; line-height: 1.2; }
+
+/* Space between the intro's last number boxes and the mic switch */
+.rc-p-intro .rc-switch-row { margin-top: 8px; }
