@@ -92,9 +92,10 @@ export function slateDate(d: Date): string {
 
 // ---- Settings (kept in this browser; the account keeps them through accountData KEYS) ----
 export const INTRO_KEY = "recorderIntro";
-export interface IntroSettings { on: boolean; type: SlateType; style: SlateStyle; pastor: string; introSec: number; fadeSec: number; duck: boolean }
+// program: the id of the saved program the slate's verse and pastor come from ("" = none)
+export interface IntroSettings { on: boolean; type: SlateType; style: SlateStyle; program: string; introSec: number; fadeSec: number; duck: boolean }
 // duck: lower the microphone while the intro plays in the recording (off by default: the mic is unchanged)
-export const DEFAULT_INTRO: IntroSettings = { on: false, type: "full", style: "broadcast", pastor: "", introSec: 10, fadeSec: 1, duck: false };
+export const DEFAULT_INTRO: IntroSettings = { on: false, type: "full", style: "broadcast", program: "", introSec: 10, fadeSec: 1, duck: false };
 
 export function readIntro(storage: Pick<Storage, "getItem"> = localStorage): IntroSettings {
   try {
@@ -104,7 +105,7 @@ export function readIntro(storage: Pick<Storage, "getItem"> = localStorage): Int
       on: v.on === true,
       type: v.type === "simple" ? "simple" : "full",
       style: styleOk ? (v.style as SlateStyle) : DEFAULT_INTRO.style,
-      pastor: typeof v.pastor === "string" ? v.pastor.slice(0, 80) : "",
+      program: typeof v.program === "string" ? v.program.slice(0, 64) : "",
       introSec: clampNum(v.introSec, 1, 60, 10),
       fadeSec: clampNum(v.fadeSec, 0.2, 5, 1),
       duck: v.duck === true,

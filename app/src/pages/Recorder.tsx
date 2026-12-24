@@ -10,7 +10,8 @@ import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRe
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
-import { introFileBase, readFirstPassage, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
 import { overlayState } from "../lib/recorder/overlayState";
@@ -106,7 +107,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // Intro slate (plays at the start of a recording, never on Go live) and Preview Slate (not recorded)
   const [intro, setIntro] = useState<IntroSettings>(() => readIntro());
   const [preview, setPreview] = useState(false);
-  const [passage, setPassage] = useState<SlatePassage | null>(() => readFirstPassage());
+  // The saved programs (for the Program dropdown) and the verse and pastor of the chosen one
+  const [programs, setPrograms] = useState<{ status: "loading" | "ready" | "error"; items: ProgramChoice[] }>({ status: "loading", items: [] });
+  const [sourceState, setSourceState] = useState<{ id: string; data: SlateSource | null } | null>(null);
+  const source = intro.program && sourceState?.id === intro.program ? sourceState.data : undefined;   // undefined = still loading
+  const passage: SlatePassage | null = source ? { reference: source.reference, text: source.text } : null;
+  const pastor = source?.pastor ?? "";
   const recStartRef = useRef<number | null>(null);   // performance.now() when the recording started
   const previewStartRef = useRef(0);
   const duckRef = useRef<Duck | null>(null);   // the microphone gain for this recording (null = microphone unchanged)
@@ -118,16 +124,29 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const posterRef = useRef<string | null>(null);
   const recBaseRef = useRef("");
   const recStartedRef = useRef<Date | null>(null);
-  const slateRef = useRef({ intro, preview, passage, live: false, date: "", recStart: null as number | null, caption: null as { title: string; subtitle: string } | null });
+  const slateRef = useRef({ intro, preview, passage, pastor, live: false, date: "", recStart: null as number | null, caption: null as { title: string; subtitle: string } | null });
   useEffect(() => { writeIntro(intro); }, [intro]);
-  // The first passage of the Scripture list changes when the Scripture page is used: check every 2 seconds
+  // The program list, once. Today's program is picked when nothing is chosen yet.
   useEffect(() => {
-    const t = window.setInterval(() => {
-      const next = readFirstPassage();
-      setPassage((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next));
-    }, 2000);
-    return () => window.clearInterval(t);
+    let alive = true;
+    void listProgramChoices().then((items) => {
+      if (!alive) return;
+      if (!items) { setPrograms({ status: "error", items: [] }); return; }
+      setPrograms({ status: "ready", items });
+      const today = new Date().toLocaleDateString("en-CA");
+      const todays = items.find((p) => p.date === today);
+      if (todays) setIntro((s) => (s.program ? s : { ...s, program: todays.id }));
+    });
+    return () => { alive = false; };
   }, []);
+  // The chosen program's verse and pastor, read when the choice changes
+  useEffect(() => {
+    const id = intro.program;
+    if (!id) return;
+    let alive = true;
+    void loadSlateSource(id).then((data) => { if (alive) setSourceState({ id, data }); });
+    return () => { alive = false; };
+  }, [intro.program]);
 
   // Recording
   const recRef = useRef<MediaRecorder | null>(null);
@@ -265,7 +284,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : captionAt(outline, screen.index, cues);
   const live = useRef(caption);
   live.current = caption;
-  slateRef.current = { intro, preview, passage, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
+  slateRef.current = { intro, preview, passage, pastor, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
     caption: caption ? { title: caption.title, subtitle: caption.subtitle ?? "" } : null };
   // The Bubble rain runs while the lower third is on the output (not hidden, no full-screen card, not black)
   const lowerOn = !hidden && !videoCard && !screen.blackout;
@@ -429,7 +448,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       if (st === "record-intro" || st === "preview-slate") {
         const frame = st === "record-intro" ? introFrame!
           : slateFrame(((t - previewStartRef.current) / 1000) % sl.intro.introSec, sl.intro.introSec, sl.intro.fadeSec);
-        drawSlate(ctx, W, H, { style: sl.intro.style, type: sl.intro.type, passage: sl.passage, pastor: sl.intro.pastor, date: sl.date, alpha: frame.alpha, progress: frame.progress, t: t / 1000 });
+        drawSlate(ctx, W, H, { style: sl.intro.style, type: sl.intro.type, passage: sl.passage, pastor: sl.pastor, date: sl.date, alpha: frame.alpha, progress: frame.progress, t: t / 1000 });
         return;
       }
       // The camera picture, filled to the frame and cropped at the edges if the camera is not 16:9
@@ -485,7 +504,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     // Chrome and Edge open a save dialog first; say so here, since it can open behind this window
     if (canSaveDirect()) setSaved("Choose where to save the recording in the save window. If you don't see it, check behind this window.");
     // With a passage on the Scripture list the file is named for it: reference, pastor, date
-    const base = introFileBase(readFirstPassage(), intro.pastor, new Date());
+    const base = introFileBase(passage, pastor, new Date());
     const sink = await openSink(base ? `${base}.${fmt.ext}` : titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
     if (!sink) { setSaved("Recording did not start: no save location was chosen."); return; }
     setSaved("");
@@ -793,9 +812,31 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     </>
   );
 
+  // The Program dropdown: the program whose verse and pastor go on the slate. Desktop: in the top bar. Phone: in the card.
+  const programPicker = (
+    <div className="rc-program-pick">
+      <label htmlFor="rc-program">Program</label>
+      <select id="rc-program" value={intro.program} disabled={programs.status === "loading" || !!rec}
+        onChange={(e) => setIntro((s) => ({ ...s, program: e.target.value }))}>
+        {programs.status === "loading" && <option value="">Loading programs…</option>}
+        {programs.status === "error" && <option value="">Programs could not be loaded</option>}
+        {programs.status === "ready" && <option value="">None</option>}
+        {programs.status === "ready" && programs.items.map((p) => (
+          <option key={p.id} value={p.id}>{`${slateDate(new Date(p.date + "T12:00"))}${p.title ? ` · ${p.title}` : ""}`}</option>
+        ))}
+      </select>
+    </div>
+  );
+  const slateNote = !intro.program
+    ? "No program chosen: the slate shows the church name and date."
+    : source === undefined ? "Loading the verse…"
+    : source ? `Verse on the slate: ${source.reference}${source.pastor ? ` · Pastor: ${source.pastor}` : ""}`
+    : "This program has no Today's Verse, or it could not be read: the slate shows the church name and date.";
+
   // Intro slate settings and the Preview Slate button (phone and desktop)
   const introPanel = (
     <section className="rc-card rc-p-intro" aria-label="Intro slate">
+      {phone && programPicker}
       <div className="rc-switch-row">
         <div>
           <div className="rc-switch-title" id="rc-intro-label">Intro slate</div>
@@ -810,11 +851,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <option value="simple">Simple: church name and date</option>
       </select>
       <label id="rc-intro-style-label">Style</label>
-      <SlateChoices type={intro.type} style={intro.style} pastor={intro.pastor} passage={passage} date={slateDate(new Date())}
+      <SlateChoices type={intro.type} style={intro.style} pastor={pastor} passage={passage} date={slateDate(new Date())}
         onPick={(style) => setIntro((s) => ({ ...s, style }))} />
-      <label htmlFor="rc-intro-pastor">Pastor name</label>
-      <input id="rc-intro-pastor" type="text" className="rc-name" maxLength={80} placeholder="For example Pastor Nguyen" value={intro.pastor}
-        onChange={(e) => setIntro((s) => ({ ...s, pastor: e.target.value }))} />
       <div className="rc-grid2">
         <div>
           <label htmlFor="rc-intro-sec">Intro seconds</label>
@@ -835,7 +873,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <button type="button" role="switch" className="rc-switch" aria-checked={intro.duck} aria-labelledby="rc-intro-duck-label"
           onClick={() => setIntro((s) => ({ ...s, duck: !s.duck }))}><span className="rc-switch-knob" aria-hidden="true" /></button>
       </div>
-      <p className="rc-note">{passage ? `Verse on the slate: ${passage.reference}` :"No passage at the top of the Scripture list: the slate shows the church name and date."}</p>
+      <p className="rc-note" role="status">{slateNote}</p>
       <button type="button" className="secondary" aria-pressed={preview} disabled={!!rec} onClick={() => setPreview((v) => !v)}>
         {preview ? "Stop Preview" : "Preview Slate"}
       </button>
@@ -850,7 +888,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           <header className="rc-bar">
             <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
             <div className="rc-bar-l">
-              <a href="#program" className="rc-brand">Program</a>
+              {programPicker}
               <div className="rc-sermon">{sermonInput}</div>
             </div>
             <div className="rc-bar-m">

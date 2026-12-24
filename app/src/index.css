@@ -5541,3 +5541,9 @@ html body .ct-app .rc .rc-slate-choice[aria-checked="true"] { border-color: var(
 
 /* Space between the intro's last number boxes and the mic switch */
 .rc-p-intro .rc-switch-row { margin-top: 8px; }
+
+/* Live: the Program dropdown (top bar on desktop, inside the Intro card on phone) */
+.rc-program-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rc-program-pick label { margin: 0; font-size: 12px; color: var(--st-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; white-space: nowrap; }
+.rc-program-pick select { min-width: 0; max-width: 320px; margin: 0; }
+.rc-p-intro .rc-program-pick { flex-direction: column; align-items: stretch; gap: 4px; }

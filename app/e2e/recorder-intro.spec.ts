@@ -1,16 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { stubPrograms, TODAY } from "./program-stub";
 
-// The intro slate card on the Live page: switch, type, style, pastor name, seconds, and Preview Slate.
+// The intro slate card on the Live page: switch, type, style, seconds, Preview Slate, and the Program dropdown.
 test.use({
   permissions: ["camera", "microphone"],
   launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
 });
 
-const PASSAGE = JSON.stringify({ slides: [{ id: "a", kind: "passage", title: "John 3:16", text: "For God so loved the world" }] });
-
 test("the intro card is there, starts off, and keeps its settings after leaving", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await stubPrograms(page);
   await page.goto("/#live");
   await page.evaluate(() => localStorage.removeItem("recorderIntro"));
   await page.reload();
@@ -20,7 +20,6 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
-  await card.locator("#rc-intro-pastor").fill("Pastor Nguyen Van A");
   await card.getByRole("radio", { name: "Glass Lower-Glow" }).click();
   await card.locator("#rc-intro-type").selectOption("simple");
   await card.locator("#rc-intro-sec").fill("12");
@@ -28,7 +27,6 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
   await page.reload(); // a fresh visit: the settings come back from this browser
   const again = page.locator(".rc-p-intro");
   await expect(again.getByRole("switch", { name: "Intro slate" })).toHaveAttribute("aria-checked", "true");
-  await expect(again.locator("#rc-intro-pastor")).toHaveValue("Pastor Nguyen Van A");
   await expect(again.getByRole("radio", { name: "Glass Lower-Glow" })).toHaveAttribute("aria-checked", "true");
   await expect(again.locator("#rc-intro-type")).toHaveValue("simple");
   await expect(again.locator("#rc-intro-sec")).toHaveValue("12");
@@ -36,6 +34,7 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
 });
 
 test("the four style pictures show, and tapping one selects it", async ({ page }) => {
+  await stubPrograms(page);
   await page.goto("/#live");
   const card = page.locator(".rc-p-intro");
   const radios = card.getByRole("radio");
@@ -56,6 +55,7 @@ test("the four style pictures show, and tapping one selects it", async ({ page }
 test("Preview Slate turns on, says so, and Stop Preview turns it off", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await stubPrograms(page);
   await page.goto("/#live");
   const card = page.locator(".rc-p-intro");
   const btn = card.getByRole("button", { name: "Preview Slate" });
@@ -67,18 +67,39 @@ test("Preview Slate turns on, says so, and Stop Preview turns it off", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("the card names the verse from the top of the Scripture list", async ({ page }) => {
+test("today's program is picked, and its verse and pastor show on the card", async ({ page }) => {
+  await stubPrograms(page);
   await page.goto("/#live");
-  await page.evaluate((p) => sessionStorage.setItem("scriptureDraft", p), PASSAGE);
+  await page.evaluate(() => localStorage.removeItem("recorderIntro"));
   await page.reload();
-  await expect(page.locator(".rc-p-intro")).toContainText("Verse on the slate: John 3:16");
-  await page.evaluate(() => sessionStorage.removeItem("scriptureDraft"));
+  const picker = page.locator("#rc-program");
+  await expect(picker).toHaveValue("p-today");
+  await expect(page.locator(".rc-p-intro")).toContainText("Verse on the slate: John 3:16 · Pastor: Jordan Lee, Mary Tan");
+});
+
+test("choosing None, or a program with no verse, falls back to the church name and date", async ({ page }) => {
+  await stubPrograms(page);
+  await page.goto("/#live");
+  const card = page.locator(".rc-p-intro");
+  await page.locator("#rc-program").selectOption("");
+  await expect(card).toContainText("No program chosen: the slate shows the church name and date.");
+  await page.locator("#rc-program").selectOption("p-old");
+  await expect(card).toContainText("This program has no Today's Verse");
+});
+
+test("with no programs, or when the list cannot load, the card says so", async ({ page }) => {
+  await stubPrograms(page, { noPrograms: true });
+  await page.goto("/#live");
+  await expect(page.locator("#rc-program")).toHaveValue("");
+  await expect(page.locator(".rc-p-intro")).toContainText("No program chosen");
+  await stubPrograms(page, { failList: true });
   await page.reload();
-  await expect(page.locator(".rc-p-intro")).toContainText("No passage at the top of the Scripture list");
+  await expect(page.locator("#rc-program")).toContainText("Programs could not be loaded");
 });
 
 test("on a phone the card fits the screen width and its controls are on screen", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "phone layout only");
+  await stubPrograms(page);
   await page.goto("/#live");
   const card = page.locator(".rc-p-intro");
   await card.scrollIntoViewIfNeeded();
@@ -92,4 +113,14 @@ test("on a phone the card fits the screen width and its controls are on screen",
     expect(b.x + b.width).toBeLessThanOrEqual(vw);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("the Program dropdown is in the top bar on desktop and in the card on phone", async ({ page }) => {
+  await stubPrograms(page);
+  await page.goto("/#live");
+  const picker = page.locator("#rc-program");
+  await expect(picker).toHaveCount(1);
+  if (test.info().project.name === "phone") await expect(page.locator(".rc-p-intro #rc-program")).toBeVisible();
+  else await expect(page.locator("header.rc-bar #rc-program")).toBeVisible();
+  void TODAY;
 });
