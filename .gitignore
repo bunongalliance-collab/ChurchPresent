@@ -1,3 +1,4 @@
 .DS_Store
 perm-test.txt
 supabase-config.js
+.aider*

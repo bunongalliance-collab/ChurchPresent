@@ -7,7 +7,7 @@ import NavBar from "../components/NavBar";
 import logo from "../assets/church-logo.png?url";
 import { STAGES, buildProgramPdf, todayScripture } from "../lib/programPdf";
 import OrderTable from "../components/OrderTable";
-import { PROGRAM_DRAFT_KEY, STAGE_MIGRATE, defaultLines, isUntouchedOldDefault, linkOf, normalizeLines, rowsToLines, toRows, type Lines } from "../lib/orderLines";
+import { PROGRAM_DRAFT_KEY, STAGE_MIGRATE, defaultLines, isUntouchedOldDefault, linkOf, normalizeLines, rowsToLines, type Lines } from "../lib/orderLines";
 import { loadReadingOptions, recentStudyIds, useSongOptions, type ReadingOption } from "../lib/recentSongs";
 import type { SetStateAction } from "react";
 import { publishService } from "../lib/publishedService";
@@ -47,7 +47,6 @@ export interface Draft {
   prayerGroups: PrayerGroup[];
   scriptureRef: string; scriptureText: string; scriptureCite: string;
   contactName: string; contactAddress: string; contactPhone: string; contactEmail: string; contactWeb: string;
-  lines?: Lines; // the Order of Worship as typed lines (the editor). rows are kept for older saves.
 }
 
 const KEY = PROGRAM_DRAFT_KEY;
@@ -95,11 +94,11 @@ const DEFAULT: Draft = {
       "Ăn ma Rnăk Sa Kôranh nơm nti: — U-Che Kathie.",
       "Ăn ma lẽrngôch phung n'gâng kan. — Ăn gơh nđơi tâm kan khân pằng.",
       "Ăn ma lẽ rngôch phung choh. — Ăn tâm rglắp, tâm nau ndâk niềng.",
-      "Ăn ma lẽ rgôch phung druh ndăm. — Phung gũ tâm nau uăt rja.",
+      "Ăn ma lẽrngôch phung druh ndăm. — Phung gũ tâm nau uăt rja.",
       "Ăn ma lẽrngôch Bu klâu- Bu Ur lẽ geh răk.",
     ] },
     { title: "Nau Mbơh Sơm Ma Phung Gũ Pa Dih Ngih Brah He", items: [
-      "Mbỡ Juy", "U-che kenven", "U-che Danise", "Mbỡ Hoan", "Mbỡ Nui", "Mbỡ Gui", "Mbỡ kdri", "Mbơ tâm", "Mbỡ Ester", "Rnăk: Mbỡ Ui", "Mbỡ Enna", "Mbỡ sư",
+      "Mbỡ Juy", "U-che kenven", "U-che Danise", "Mbỡ Hoan", "Mbỡ Nui", "Mbỡ Gui", "Mbỡ kdri", "Mbỡ tâm", "Mbỡ Ester", "Rnăk: Mbỡ Ui", "Mbỡ Enna", "Mbỡ sư",
       "Mbỡ Enjôlina", "Rnăk: Mbỡ Chan", "Mbỡ phân", "Nhac - Tô - Mblong. Đel.", "Me Chim", "Mbỡ Thiêu", "Mbỡ seth", "Mbỡ kiêt", "U- che Samuel", "Rnăk Kdri", "Mbỡ tham", "Rnăk sa Lại",
     ] },
     { title: "Nau Mbơh sơm Pa Dih Bri. (Nâm bu bri drôn & VN)", items: [
@@ -153,7 +152,7 @@ export function normalizeDraft(data: unknown): Draft {
 // The passage text of a saved study: its passage slides, with formatting markers removed
 function studyText(data: unknown): string {
   const slides = (data as { slides?: { kind?: string; text?: string }[] } | null)?.slides ?? [];
-  return slides.filter((x) => x.kind === "passage" && x.text).map((x) => (x.text ?? "").replace(/\*\*|~~|__|\{#?[^}]*\}|\{\/\}|[\u0001-\u0003]/g, "").trim()).join(" ");
+  return slides.filter((x) => x.kind === "passage" && x.text).map((x) => (x.text ?? "").replace(/\*\*|~~|__|\{#?[^}]*\}|\{\/\}/g, "").trim()).join(" ");
 }
 
 // The passage for the Nau Mpro App: each passage slide as its own paragraph, verse numbers kept as plain numbers
@@ -496,7 +495,7 @@ export default function Program() {
             const made = await shared.startNew(from, blankFor);
             if (!made) return;
             const day = (iso: string) => new Date(iso + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
-            const msg = from === "blank" ? `Blank program for ${day(made.date)}.` : from === "copy" ? `New program for ${day(made.date)}, copied from the last one.` : `New program for ${day(made.date)}, copied from ${day(from.date)}.`;
+            const msg = from === "blank" ? `Blank program for ${day(made.date)}.` : from === "copy" ? `New program for ${day(make.date)}, copied from the last one.` : `New program for ${day(make.date)}, copied from ${day(from.date)}.`;
             setStatus(msg);
             toast(msg);
           }}
@@ -548,17 +547,17 @@ export default function Program() {
             {printedOrder.length ? STAGES.map((stage, si) => {
               const items = printedOrder.filter((r) => r.stage === si);
               return items.length ? (
-                <div key={stage}>
-                  <p className="pv-stage">{stage}</p>
+                <div key={stage} className="pg-po-stage">
+                  <p className="pg-po-stagename"><span aria-hidden="true">• • •</span> {stage}</p>
                   {items.map((r) => (
-                    <div key={r.id} className="pv-row">
-                      <p>{r.item}{(r.lines ?? [])[0] ? ` — ${printCase((r.lines ?? [])[0].text)}` : ""}</p>
-                      {(r.lines ?? []).slice(1).map((ln, k) => <p key={k} className="pv-sub-line">{printCase(ln.text)}</p>)}
+                    <div key={r.id} className="pg-po-row">
+                      <p className="pg-po-item">{r.item}</p>
+                      {(r.lines ?? []).map((ln, k) => <p key={k} className="pg-po-line" style={{ paddingLeft: `${0.45 + (Math.max(1, ln.level) - 1) * 0.22}in` }}>{printCase(ln.text)}</p>)}
                     </div>
                   ))}
                 </div>
               ) : null;
-            }) : <p className="pv-meta">Add items in the Order of worship table.</p>}
+            }) : <p className="pg-po-empty">Add items in the Order of worship table above.</p>}
           </div>
         )}
       </section>
@@ -636,7 +635,7 @@ export default function Program() {
       </div>
 
       {/* Page 2, inside: today's gathering (left), worship together (right) */}
-      <p className="pg-pagelabel">Page 2 · Inside: today’s gathering (left) and worship together (right)</p>
+      <p className="pg-pagelabel">Page 2 · Inside: today’s gathering (left), worship together (right)</p>
       <div className="pg-sheet pg-page" aria-label="Page 2, inside">
         <section className="pg-panel pg-order">
           <div className="pg-gathering-head">
@@ -678,7 +677,7 @@ export default function Program() {
           <div className="pg-announce">
             <p className="pg-eyebrow"><input className="pg-in" value={d.announcementsTitle} onChange={(e) => set("announcementsTitle", e.target.value)} aria-label="Announcements heading" /></p>
             {d.announcements.map((a, i) => (
-              <div className="pg-list-row" key={i}>
+              <div className="pg-list-row" key={i} className="pg-list-row">
                 <input className="pg-in pg-body" value={a} placeholder={`Announcement ${i + 1}`} onChange={(e) => setList("announcements", i, e.target.value)} aria-label={`Announcement ${i + 1}`} />
                 <button className="pg-x" onClick={() => removeFromList("announcements", i)} aria-label={`Remove announcement ${i + 1}`}>×</button>
               </div>
