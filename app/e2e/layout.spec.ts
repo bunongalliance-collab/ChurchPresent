@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Layout rules that hold on every page: the navbar stays in view, the phone menu is reachable to its last button,
 // controls are big enough to read and tap, dropdowns show their arrow, and each page has one main area and a heading.
 
-const PAGES = ["#lyrics-v2", "#readings-v2", "#scripture", "#builder", "#presentations", "#program", "#service", "#thumbnail", "#prayer", "#notes", "#team", "#recorder"];
+const PAGES = ["#lyrics-v2", "#readings-v2", "#scripture", "#builder", "#presentations", "#program", "#service", "#thumbnail", "#prayer", "#notes", "#members", "#team", "#recorder"];
 const open = async (page: Page, url: string) => { await page.goto(url); await expect(page.locator("main").first()).toBeVisible(); };
 
 for (const hash of PAGES) {

@@ -6,6 +6,7 @@ import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { useChurch } from "../lib/church";
+import { loadMemberNames, useMembersAccess } from "../lib/members";
 import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
@@ -227,6 +228,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const { session, current } = churchState;
   const token = session?.access_token ?? "";
   const isAdmin = !!session && !!current && current.status === "active" && current.role === "admin";
+  // Member names, suggested while typing the custom title (admins and pastors only)
+  const seesMembers = useMembersAccess().view;
+  const [memberNames, setMemberNames] = useState<string[]>([]);
+  useEffect(() => {
+    setMemberNames([]);
+    if (!seesMembers || !current) return;
+    let alive = true;
+    void loadMemberNames(current.id).then((names) => { if (alive) setMemberNames(names); });
+    return () => { alive = false; };
+  }, [seesMembers, current?.id]);
   const [relay, setRelay] = useState<RelaySettings | null>(null);
   const [relayErr, setRelayErr] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
@@ -610,7 +621,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     <div className="rc-custombar" id="rc-custombar">
       <span className="rc-custombar-k">Custom text</span>
       <label htmlFor="rc-custom-title" className="sr-only">Title</label>
-      <input id="rc-custom-title" type="text" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
+      <input id="rc-custom-title" type="text" list="rc-member-names" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
         value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
       <label htmlFor="rc-custom-sub" className="sr-only">Subtitle (optional)</label>
       <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
@@ -620,7 +631,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       <p className={`rc-note rc-custombar-note${customOn ? " rc-on" : ""}`}>
         {phone
           ? (customOn ? "On screen now. It stays until you tap Take off." : "Type it here and tap Show. It stays on until you tap Take off.")
-          : (customOn ? "On: shows in the recording whatever is on the presentation screen." : "Off. Type a title, then show it.")}
+          : (customOn ? "On: shows in the recording whatever is on the presentation screen." : `Off. Type a title, then show it.${memberNames.length ? " Member names are suggested as you type." : ""}`)}
       </p>
     </div>
   );
@@ -910,6 +921,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         )}
         {helpDialog}
         {messages}
+        <datalist id="rc-member-names">{memberNames.map((n) => <option key={n} value={n} />)}</datalist>
 
         {phone ? (
           <div className="rc-phone">
@@ -977,7 +989,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               {customOn && (
                 <div className="rc-stack">
                   <label htmlFor="rc-custom-title">Main text / name</label>
-                  <input id="rc-custom-title" type="text" className={`rc-name${custom.title ? "" : " empty"}`} maxLength={80} placeholder="For example Pastor Nguyen"
+                  <input id="rc-custom-title" type="text" list="rc-member-names" className={`rc-name${custom.title ? "" : " empty"}`} maxLength={80} placeholder="For example Pastor Nguyen"
                     value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
                   <label htmlFor="rc-custom-sub">Subtitle / reference</label>
                   <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Optional"
