@@ -5441,6 +5441,11 @@ html body .ct-app .ss button.ss-warnlink:not(.primary):not(.danger) { border: 0;
 .pl-more summary { border-color: var(--ctrl); }
 /* The switch keeps its shape: the 24px button minimum had crushed it */
 html body .ct-app .rc button.rc-switch { width: 56px !important; min-width: 56px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; }
+/* The track: the general button rule clears the background, so the switch sets its own colours with more weight.
+   Off uses the muted token (visible on the panel in both themes); on uses the ok token. */
+html body .ct-app .rc button.rc-switch { background: var(--muted); }
+html body .ct-app .rc button.rc-switch[aria-checked="true"] { background: var(--ok); }
+html body .ct-app .rc button.rc-switch .rc-switch-knob { background: var(--panel); }
 
 @media (max-width: 767px) {
   /* The step tabs in the navbar are one flat control: only the moving marker shows where you are */
@@ -5547,3 +5552,8 @@ html body .ct-app .rc .rc-slate-choice[aria-checked="true"] { border-color: var(
 .rc-program-pick label { margin: 0; font-size: 12px; color: var(--st-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; white-space: nowrap; }
 .rc-program-pick select { min-width: 0; max-width: 320px; margin: 0; }
 .rc-p-intro .rc-program-pick { flex-direction: column; align-items: stretch; gap: 4px; }
+
+/* Phone: the intro switches get a 44px touch area (the drawn track stays 32px) */
+@media (max-width: 860px) {
+  html body .ct-app .rc .rc-switch-row .rc-switch::after { content: ""; position: absolute; inset: -6px -8px; }
+}

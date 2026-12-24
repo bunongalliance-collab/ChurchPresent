@@ -484,7 +484,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       lt.draw(ctx, W, H, t, { ...lookRef.current, showRain: lowerOnRef.current });
     });
     return () => { stopTicker(); window.clearInterval(count); };
-  }, [W, H, fps]);
+  // phone: the phone and desktop layouts mount different canvases, so the loop must draw to the one on screen
+  }, [W, H, fps, phone]);
 
   // The timer and file size while recording
   useEffect(() => {
@@ -495,7 +496,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     return () => { window.clearInterval(t); window.removeEventListener("beforeunload", warn); };
   }, [rec]);
 
+  // A second click while the save dialog is open must not open a second dialog
+  const startingRef = useRef(false);
   async function start() {
+    if (startingRef.current || recRef.current) return;
+    startingRef.current = true;
+    try { await startRecording(); } finally { startingRef.current = false; }
+  }
+  async function startRecording() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     setRecError(""); setSaved("");
@@ -517,6 +525,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     try {
       mr = new MediaRecorder(stream, { ...(fmt.mime ? { mimeType: fmt.mime } : {}), videoBitsPerSecond: q.videoBps, audioBitsPerSecond: AUDIO_BPS });
     } catch {
+      duck?.close(); duckRef.current = null; // release the ducking audio context
       setRecError("This browser cannot record video. Use Chrome or Edge.");
       return;
     }

@@ -94,6 +94,15 @@ function corners(ctx: CanvasRenderingContext2D, W: number, H: number) {
 }
 
 // Text helpers
+// Curly quotes around the verse; no second pair when the text already starts with a quote mark
+export const quoted = (t: string) => (/^[\u201C\u201D"]/.test(t.trim()) ? t : `\u201C${t}\u201D`);
+// A short gold rule above the verse (centred), the accent that makes the verse stand out
+function accentRule(ctx: CanvasRenderingContext2D, W: number, y: number, s: number) {
+  ctx.save();   // restores the text colour the verse is drawn with
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(W / 2 - 60 * s, y, 120 * s, 3 * s);
+  ctx.restore();
+}
 function centredLines(ctx: CanvasRenderingContext2D, lines: string[], cx: number, y: number, lh: number) {
   lines.forEach((l, i) => ctx.fillText(l, cx, y + i * lh));
   return y + lines.length * lh;
@@ -114,19 +123,20 @@ export function drawSlate(ctx: CanvasRenderingContext2D, W: number, H: number, d
     corners(ctx, W, H);
     ctx.textAlign = "center";
     if (full) {
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(25 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(28 * s)}px ${SANS}`;
       ctx.fillText(church.toUpperCase(), W / 2, H * 0.18);
-      ctx.fillStyle = WHITE; ctx.font = `600 ${Math.round(61 * s)}px ${SERIF}`;
-      const lines = fitWords(`"${d.passage!.text}"`, W * 0.72, 4, (x) => ctx.measureText(x).width).lines;
-      const end = centredLines(ctx, lines, W / 2, H * 0.36, 74 * s);
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(29 * s)}px ${SANS}`;
-      ctx.fillText(d.passage!.reference.toUpperCase(), W / 2, end + 30 * s);
-      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(25 * s)}px ${SANS}`;
-      ctx.fillText(`${d.pastor || ""}${d.pastor ? " · " : ""}${d.date}`, W / 2, end + 70 * s);
+      ctx.fillStyle = WHITE; ctx.font = `600 ${Math.round(68 * s)}px ${SERIF}`;
+      const lines = fitWords(quoted(d.passage!.text), W * 0.72, 4, (x) => ctx.measureText(x).width).lines;
+      accentRule(ctx, W, H * 0.36 - 74 * s, s);
+      const end = centredLines(ctx, lines, W / 2, H * 0.36, 80 * s);
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(40 * s)}px ${SANS}`;
+      ctx.fillText(d.passage!.reference.toUpperCase(), W / 2, end + 36 * s);
+      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(32 * s)}px ${SANS}`;
+      ctx.fillText(`${d.pastor || ""}${d.pastor ? " · " : ""}${d.date}`, W / 2, end + 92 * s);
     } else {
       ctx.fillStyle = WHITE; ctx.font = `600 ${Math.round(74 * s)}px ${SERIF}`;
       ctx.fillText(church, W / 2, H * 0.47);
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(35 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(40 * s)}px ${SANS}`;
       ctx.fillText(d.date.toUpperCase(), W / 2, H * 0.6);
     }
   } else if (d.style === "letterbox") {
@@ -135,19 +145,20 @@ export function drawSlate(ctx: CanvasRenderingContext2D, W: number, H: number, d
     ctx.fillRect(0, H * 0.88, W, H * 0.12);
     ctx.textAlign = "center";
     if (full) {
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(23 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(28 * s)}px ${SANS}`;
       ctx.fillText(church.toUpperCase(), W / 2, H * 0.2);
-      ctx.fillStyle = WHITE; ctx.font = `italic 400 ${Math.round(58 * s)}px ${SERIF}`;
-      const lines = fitWords(`"${d.passage!.text}"`, W * 0.76, 4, (x) => ctx.measureText(x).width).lines;
-      const end = centredLines(ctx, lines, W / 2, H * 0.4, 70 * s);
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(29 * s)}px ${SANS}`;
-      ctx.fillText(d.passage!.reference.toUpperCase(), W / 2, end + 30 * s);
-      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(25 * s)}px ${SANS}`;
-      ctx.fillText(`${d.pastor || ""}${d.pastor ? " · " : ""}${d.date}`, W / 2, end + 70 * s);
+      ctx.fillStyle = WHITE; ctx.font = `italic 400 ${Math.round(64 * s)}px ${SERIF}`;
+      const lines = fitWords(quoted(d.passage!.text), W * 0.76, 4, (x) => ctx.measureText(x).width).lines;
+      accentRule(ctx, W, H * 0.4 - 74 * s, s);
+      const end = centredLines(ctx, lines, W / 2, H * 0.4, 78 * s);
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(40 * s)}px ${SANS}`;
+      ctx.fillText(d.passage!.reference.toUpperCase(), W / 2, end + 36 * s);
+      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(32 * s)}px ${SANS}`;
+      ctx.fillText(`${d.pastor || ""}${d.pastor ? " · " : ""}${d.date}`, W / 2, end + 92 * s);
     } else {
       ctx.fillStyle = WHITE; ctx.font = `italic 400 ${Math.round(72 * s)}px ${SERIF}`;
       ctx.fillText(church, W / 2, H * 0.5);
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(35 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(40 * s)}px ${SANS}`;
       ctx.fillText(d.date.toUpperCase(), W / 2, H * 0.62);
     }
   } else if (d.style === "split") {
@@ -156,23 +167,23 @@ export function drawSlate(ctx: CanvasRenderingContext2D, W: number, H: number, d
     ctx.fillStyle = GOLD;
     ctx.save(); ctx.translate(W * 0.53, H * 0.5); ctx.rotate(-8 * Math.PI / 180); ctx.fillRect(-0.9 * s, -H * 0.6, 1.8 * s, H * 1.2); ctx.restore();
     const left = W * 0.08;
-    const width = W * 0.42;
+    const width = W * 0.46;
     ctx.textAlign = "left";
     if (full) {
-      ctx.fillStyle = GOLD; ctx.font = `800 ${Math.round(22 * s)}px ${SANS}`;
-      ctx.fillText("LIVE PROGRAM", left, H * 0.2);
-      ctx.fillStyle = WHITE; ctx.font = `800 ${Math.round(50 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `800 ${Math.round(28 * s)}px ${SANS}`;
+      ctx.fillText(church.toUpperCase(), left, H * 0.2);
+      ctx.fillStyle = WHITE; ctx.font = `800 ${Math.round(64 * s)}px ${SANS}`;
       const lines = fitWords(d.passage!.text.toUpperCase(), width, 5, (x) => ctx.measureText(x).width).lines;
-      const end = centredLines(ctx, lines, left, H * 0.3, 56 * s);
-      ctx.fillStyle = GOLD; ctx.font = `800 ${Math.round(29 * s)}px ${SANS}`;
-      ctx.fillText(d.passage!.reference.toUpperCase(), left, end + 34 * s);
-      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(25 * s)}px ${SANS}`;
-      ctx.fillText(`${d.pastor || ""}${d.pastor ? " · " : ""}${d.date}`, left, end + 74 * s);
+      const end = centredLines(ctx, lines, left, H * 0.3, 74 * s);
+      ctx.fillStyle = GOLD; ctx.font = `800 ${Math.round(40 * s)}px ${SANS}`;
+      ctx.fillText(d.passage!.reference.toUpperCase(), left, end + 40 * s);
+      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(32 * s)}px ${SANS}`;
+      ctx.fillText(`${d.pastor || ""}${d.pastor ? " · " : ""}${d.date}`, left, end + 88 * s);
     } else {
       ctx.fillStyle = WHITE; ctx.font = `800 ${Math.round(60 * s)}px ${SANS}`;
       const lines = fitWords(church.toUpperCase(), width, 3, (x) => ctx.measureText(x).width).lines;
       const end = centredLines(ctx, lines, left, H * 0.36, 66 * s);
-      ctx.fillStyle = GOLD; ctx.font = `800 ${Math.round(35 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `800 ${Math.round(40 * s)}px ${SANS}`;
       ctx.fillText(d.date.toUpperCase(), left, end + 40 * s);
     }
   } else {
@@ -184,19 +195,20 @@ export function drawSlate(ctx: CanvasRenderingContext2D, W: number, H: number, d
     ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 22 * s); ctx.fill(); ctx.stroke();
     ctx.textAlign = "center";
     if (full) {
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(23 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(28 * s)}px ${SANS}`;
       ctx.fillText(church.toUpperCase(), W / 2, H * 0.12);
-      ctx.fillStyle = WHITE; ctx.font = `600 ${Math.round(52 * s)}px ${SERIF}`;
-      const lines = fitWords(`"${d.passage!.text}"`, gw * 0.84, 3, (x) => ctx.measureText(x).width).lines;
-      const end = centredLines(ctx, lines, W / 2, gy + gh * 0.36, 66 * s);
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(26 * s)}px ${SANS}`;
-      ctx.fillText(`${d.passage!.reference.toUpperCase()} · ${d.date.toUpperCase()}`, W / 2, end + 24 * s);
-      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(24 * s)}px ${SANS}`;
-      ctx.fillText(d.pastor || "", W / 2, end + 64 * s);
+      ctx.fillStyle = WHITE; ctx.font = `600 ${Math.round(56 * s)}px ${SERIF}`;
+      const lines = fitWords(quoted(d.passage!.text), gw * 0.84, 3, (x) => ctx.measureText(x).width).lines;
+      accentRule(ctx, W, gy + gh * 0.36 - 70 * s, s);
+      const end = centredLines(ctx, lines, W / 2, gy + gh * 0.36, 70 * s);
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(34 * s)}px ${SANS}`;
+      ctx.fillText(`${d.passage!.reference.toUpperCase()} · ${d.date.toUpperCase()}`, W / 2, end + 30 * s);
+      ctx.fillStyle = MINT; ctx.font = `400 ${Math.round(30 * s)}px ${SANS}`;
+      ctx.fillText(d.pastor || "", W / 2, end + 76 * s);
     } else {
       ctx.fillStyle = WHITE; ctx.font = `600 ${Math.round(64 * s)}px ${SERIF}`;
       ctx.fillText(church, W / 2, gy + gh * 0.45);
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(29 * s)}px ${SANS}`;
+      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(36 * s)}px ${SANS}`;
       ctx.fillText(d.date.toUpperCase(), W / 2, gy + gh * 0.7);
     }
   }
