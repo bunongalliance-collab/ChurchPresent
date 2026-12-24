@@ -8,6 +8,7 @@ import { usePastor } from "../lib/pastor";
 import SignInForm from "./SignInForm";
 import { useChurch, switchChurch } from "../lib/church";
 import NotificationBell, { WelcomeBanner } from "./NotificationBell";
+import { useMembersAccess } from "../lib/members";
 import { countNewPrayer } from "../lib/prayer";
 
 // Shared navigation for the app's pages. The current page is marked with aria-current.
@@ -59,7 +60,10 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
   // The Pastor tab: first, and only for members marked Pastor on the Team page (lib/pastor.ts)
   const pastor = usePastor();
   // The Pastor page is its own installable app (/pastor/), so installing it gives the Pastor icon and name
-  const pages = pastor.isPastor ? [{ href: "/pastor/", label: "Pastor" }, ...PAGES] : PAGES;
+  // Members: only for the church's admins and pastors
+  const members = useMembersAccess();
+  const base = members.view ? PAGES.flatMap((p) => (p.href === "#team" ? [{ href: "#members", label: "Members" }, p] : [p])) : PAGES;
+  const pages = pastor.isPastor ? [{ href: "/pastor/", label: "Pastor" }, ...base] : base;
   // One menu open at a time: the church switcher, Apps, the account menu or the sign-in form
   const [pop, setPop] = useState<"" | "church" | "apps" | "acct" | "signin">("");
   useEffect(() => {

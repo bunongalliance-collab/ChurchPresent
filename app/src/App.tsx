@@ -15,6 +15,7 @@ import Presentations from "./pages/Presentations";
 import Notes from "./pages/Notes";
 import Prayer from "./pages/Prayer";
 import Pastor from "./pages/Pastor";
+import Members from "./pages/Members";
 import Team from "./pages/Team";
 import Home from "./pages/Home";
 import Demos from "./pages/Demos";
@@ -53,6 +54,7 @@ function renderPage(page: string) {
   if (page === "#notes") return <Notes />;
   if (page === "#prayer") return <Prayer />;
   if (page === "#pastor") return <Pastor />;
+  if (page === "#members") return <Members />;
   if (page === "#team") return <Team />;
   if (page === "#lyrics-v2") return <LyricsV2 />;
   if (page === "#readings-v2") return <ReadingsV2 />;
