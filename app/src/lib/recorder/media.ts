@@ -103,18 +103,47 @@ export async function openSink(name: string, mime: string, ext: string): Promise
       // Any other failure (for example a blocked folder): fall back to a download
     }
   }
+  const download = (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  // No save dialog: write each piece to a temporary file in the browser's private storage (OPFS), so memory stays flat.
+  // At Stop the file is downloaded from disk and the temporary copy is removed after the download has started.
+  const storage = (navigator as unknown as { storage?: { getDirectory?: () => Promise<FsDir> } }).storage;
+  const dir = await storage?.getDirectory?.().catch(() => undefined);
+  if (dir) {
+    try {
+      const tmpName = `recording-${Date.now()}.${ext}`;
+      const fh = await dir.getFileHandle(tmpName, { create: true });
+      const out = await fh.createWritable();
+      let queue = Promise.resolve();
+      return {
+        name, direct: false,
+        write: (b) => (queue = queue.then(() => out.write(b))),
+        close: async () => {
+          await queue;
+          await out.close();
+          download(await fh.getFile());
+          setTimeout(() => { dir.removeEntry(tmpName).catch(() => undefined); }, 120_000);
+        },
+      };
+    } catch { /* no private storage here: keep the pieces in memory below */ }
+  }
   const parts: Blob[] = [];
   return {
     name, direct: false,
     write: async (b) => { parts.push(b); },
-    close: async () => {
-      const url = URL.createObjectURL(new Blob(parts, { type: base }));
-      const a = document.createElement("a");
-      a.href = url; a.download = name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    },
+    close: async () => download(new Blob(parts, { type: base })),
   };
+}
+
+// The parts of the private file system used above (not in every TypeScript library)
+interface FsDir {
+  getFileHandle(name: string, o: { create: boolean }): Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }>; getFile(): Promise<File> }>;
+  removeEntry(name: string): Promise<void>;
 }
 
 export function fileName(ext: string, d = new Date()): string {
