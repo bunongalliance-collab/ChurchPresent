@@ -32,12 +32,12 @@ const cuesOf = (deck: ProjDeck | null): SlideCue[] | undefined => deck?.slides.m
 // Why following cannot start, or "" when it can. Shown to the person as it is.
 export function followProblem(mode: FollowMode, hasDatabase: boolean, cleanedCode: string, churchId: string, hasBroadcast: boolean): string {
   if (mode === "code") {
-    if (!hasDatabase) return "Following another computer needs the app's database settings, which this copy of the app does not have.";
+    if (!hasDatabase) return "Following another computer needs database settings this copy lacks.";
     if (cleanedCode.length !== 8) return "Enter the presenter's 8-letter pairing code (Presenter view → Phone remote).";
     return "";
   }
   if (mode === "church") {
-    if (!hasDatabase) return "Following your church's service needs the app's database settings, which this copy of the app does not have.";
+    if (!hasDatabase) return "Following your church's service needs database settings this copy lacks.";
     if (!churchId) return "Sign in to follow your church's service.";
     return "";
   }

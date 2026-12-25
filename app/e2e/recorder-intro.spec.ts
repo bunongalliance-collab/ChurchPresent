@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stubPrograms, TODAY } from "./program-stub";
+import { stubPrograms } from "./program-stub";
 
 // The intro slate card on the Live page: switch, type, style, seconds, Preview Slate, and the Program dropdown.
 test.use({
@@ -14,6 +14,7 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
   await page.goto("/#live");
   await page.evaluate(() => localStorage.removeItem("recorderIntro"));
   await page.reload();
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const card = page.locator(".rc-p-intro");
   await expect(card).toHaveCount(1); // one card, phone or desktop layout
   const sw = card.getByRole("switch", { name: "Intro slate" });
@@ -25,6 +26,7 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
   await card.locator("#rc-intro-sec").fill("12");
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200))); // the save runs on change
   await page.reload(); // a fresh visit: the settings come back from this browser
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const again = page.locator(".rc-p-intro");
   await expect(again.getByRole("switch", { name: "Intro slate" })).toHaveAttribute("aria-checked", "true");
   await expect(again.getByRole("radio", { name: "Glass Lower-Glow" })).toHaveAttribute("aria-checked", "true");
@@ -36,6 +38,7 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
 test("the four style pictures show, and tapping one selects it", async ({ page }) => {
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const card = page.locator(".rc-p-intro");
   const radios = card.getByRole("radio");
   await expect(radios).toHaveCount(4);
@@ -57,6 +60,7 @@ test("Preview Slate turns on, says so, and Stop Preview turns it off", async ({ 
   page.on("pageerror", (e) => errors.push(e.message));
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const card = page.locator(".rc-p-intro");
   const btn = card.getByRole("button", { name: "Preview Slate" });
   await expect(btn).toHaveAttribute("aria-pressed", "false");
@@ -72,6 +76,7 @@ test("today's program is picked, and its verse and pastor show on the card", asy
   await page.goto("/#live");
   await page.evaluate(() => localStorage.removeItem("recorderIntro"));
   await page.reload();
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const picker = page.locator("#rc-program");
   await expect(picker).toHaveValue("p-today");
   await expect(page.locator(".rc-p-intro")).toContainText("Verse on the slate: John 3:16 · Pastor: Jordan Lee, Mary Tan");
@@ -80,6 +85,7 @@ test("today's program is picked, and its verse and pastor show on the card", asy
 test("choosing None, or a program with no verse, falls back to the church name and date", async ({ page }) => {
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const card = page.locator(".rc-p-intro");
   await page.locator("#rc-program").selectOption("");
   await expect(card).toContainText("No program chosen: the slate shows the church name and date.");
@@ -90,10 +96,12 @@ test("choosing None, or a program with no verse, falls back to the church name a
 test("with no programs, or when the list cannot load, the card says so", async ({ page }) => {
   await stubPrograms(page, { noPrograms: true });
   await page.goto("/#live");
+  await page.getByRole("tab", { name: "Overlays" }).click();
   await expect(page.locator("#rc-program")).toHaveValue("");
   await expect(page.locator(".rc-p-intro")).toContainText("No program chosen");
   await stubPrograms(page, { failList: true });
   await page.reload();
+  await page.getByRole("tab", { name: "Overlays" }).click();
   await expect(page.locator("#rc-program")).toContainText("Programs could not be loaded");
 });
 
@@ -101,6 +109,7 @@ test("on a phone the card fits the screen width and its controls are on screen",
   test.skip(test.info().project.name !== "phone", "phone layout only");
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const card = page.locator(".rc-p-intro");
   await card.scrollIntoViewIfNeeded();
   const vw = page.viewportSize()!.width;
@@ -115,12 +124,10 @@ test("on a phone the card fits the screen width and its controls are on screen",
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("the Program dropdown is in the top bar on desktop and in the card on phone", async ({ page }) => {
+test("the Program dropdown is in the intro card", async ({ page }) => {
   await stubPrograms(page);
   await page.goto("/#live");
-  const picker = page.locator("#rc-program");
-  await expect(picker).toHaveCount(1);
-  if (test.info().project.name === "phone") await expect(page.locator(".rc-p-intro #rc-program")).toBeVisible();
-  else await expect(page.locator("header.rc-bar #rc-program")).toBeVisible();
-  void TODAY;
+  await page.getByRole("tab", { name: "Overlays" }).click();
+  await expect(page.locator("#rc-program")).toHaveCount(1);
+  await expect(page.locator(".rc-p-intro #rc-program")).toBeVisible();
 });

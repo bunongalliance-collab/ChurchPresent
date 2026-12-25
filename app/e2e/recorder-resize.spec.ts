@@ -27,7 +27,7 @@ test("the picture stays on screen when the window is resized across the phone br
   await page.goto("/#live");
   await expect.poll(() => litShare(page), { timeout: 15000 }).toBeGreaterThan(0.05);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".rc-p-intro")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Controls" })).toBeVisible();
   await expect.poll(() => litShare(page), { timeout: 15000 }).toBeGreaterThan(0.05);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(() => litShare(page), { timeout: 15000 }).toBeGreaterThan(0.05);
@@ -36,6 +36,7 @@ test("the picture stays on screen when the window is resized across the phone br
 test("the phone intro switch has a 44px touch area", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "phone layout only");
   await page.goto("/#live");
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const sw = page.locator(".rc-p-intro").getByRole("switch", { name: "Intro slate" });
   await sw.scrollIntoViewIfNeeded();
   await expect(sw).toBeVisible();

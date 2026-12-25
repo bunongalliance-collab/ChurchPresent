@@ -10,6 +10,7 @@ test("Lower the mic is off by default and its choice is kept", async ({ page }) 
   await page.goto("/#live");
   await page.evaluate(() => localStorage.removeItem("recorderIntro"));
   await page.reload();
+  await page.getByRole("tab", { name: "Overlays" }).click();
   const card = page.locator(".rc-p-intro");
   const duck = card.getByRole("switch", { name: "Lower the mic in the intro" });
   await expect(duck).toHaveAttribute("aria-checked", "false");
@@ -17,6 +18,7 @@ test("Lower the mic is off by default and its choice is kept", async ({ page }) 
   await expect(duck).toHaveAttribute("aria-checked", "true");
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200))); // the save runs on change
   await page.reload();
+  await page.getByRole("tab", { name: "Overlays" }).click();
   await expect(page.locator(".rc-p-intro").getByRole("switch", { name: "Lower the mic in the intro" })).toHaveAttribute("aria-checked", "true");
 });
 
