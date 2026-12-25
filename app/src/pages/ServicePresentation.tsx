@@ -10,7 +10,7 @@ import { useRecheck } from "../lib/access";
 import { PROGRAM_DRAFT_KEY, rowsToLines } from "../lib/orderLines";
 import { STAGES } from "../lib/programPdf";
 import { parseItems, type Resources } from "../lib/servicePresentation";
-import { loadServiceResources, resultFor, toProjDeck } from "../lib/serviceDeck";
+import { loadServiceResources, resultFor, serviceFontLoaded, SERVICE_FONT, toProjDeck } from "../lib/serviceDeck";
 
 // The lower third fits about this many characters of name and of detail before the text is cut off
 const LOWER_TITLE_MAX = 50;
@@ -69,11 +69,17 @@ export default function ServicePresentation() {
     window.addEventListener("focus", check);     // coming back to this tab
     return () => { window.removeEventListener("storage", check); window.removeEventListener("focus", check); };
   }, [refresh]);
+  // Slides built before the font arrived (a slow connection) are built again when it does
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => {
+    if (document.fonts.check(`40px "${SERVICE_FONT}"`)) return;
+    void serviceFontLoaded().then(() => setFontTick((t) => t + 1));
+  }, []);
   useEffect(() => {
     let cancelled = false;
     loadServiceResources(lines).then((r) => { if (!cancelled) setRes(r); }).catch(() => { if (!cancelled) setRes({ songs: {}, songIdForLabel: () => undefined, readings: {}, studies: {} }); });
     return () => { cancelled = true; };
-  }, [lines, program]);
+  }, [lines, program, fontTick]);
 
   // A study on these slides that is no longer shared (made Only me, deleted) leaves them. Only on a clear answer from
   // the database, so a weak connection during a service never empties the slides.

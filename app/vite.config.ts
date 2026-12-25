@@ -168,7 +168,7 @@ export default defineConfig(({ mode }) => {
           // The main bundle is about 2.3 MB; the default 2 MB limit left it out of the offline cache
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           // The Nau Mpro reader's manifest and lyric fonts are saved too, so the reader opens offline
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'nau-mpro/*.webmanifest', 'scripture/*.webmanifest', 'nau-brah-ndu-ngoi/*.webmanifest', 'pastor/*.webmanifest', 'fonts/NotoSerif-*.ttf'],
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'nau-mpro/*.webmanifest', 'scripture/*.webmanifest', 'nau-brah-ndu-ngoi/*.webmanifest', 'pastor/*.webmanifest', 'fonts/NotoSerif-*.ttf', 'fonts/CormorantGaramond*.ttf'],
           // Reader fonts: only the Latin and Vietnamese letter sets are needed
           globIgnores: ['**/*-cyrillic-*.woff2', '**/*-cyrillic-ext-*.woff2', '**/*-greek-*.woff2', '**/*-greek-ext-*.woff2'],
           navigateFallback: 'index.html',

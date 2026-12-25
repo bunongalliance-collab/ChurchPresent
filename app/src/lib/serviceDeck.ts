@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { subKind, type Lines, rowsToLines } from "./orderLines";
 import { findSongOptions, loadSongOptions, matchSong } from "./recentSongs";
-import { buildServiceDeck, parseItems, type Resources, type ServiceDeck, type SongData } from "./servicePresentation";
+import { buildServiceDeck, parseItems, SERVICE_SIZES, type Resources, type ServiceDeck, type SongData } from "./servicePresentation";
 import { browserMeasure } from "./slides";
 import { flatten, type Item, type Settings } from "../pages/Builder";
 import { buildOutput } from "../pages/Scripture";
@@ -13,7 +13,13 @@ import type { Row } from "../pages/Program";
 
 export const SERVICE_BG = "obsidian";
 export const SERVICE_FG = "#f5f2ea";
-export const SERVICE_FONT = "Arial";
+export const SERVICE_FONT = "Cormorant Garamond";
+
+// Text is measured to lay the slides out, so the font has to be there first
+export function serviceFontLoaded(): Promise<unknown> {
+  if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
+  return Promise.all(["400", "700"].map((w) => document.fonts.load(`${w} 40px "${SERVICE_FONT}"`))).catch(() => undefined);
+}
 const BG = SERVICE_BG;
 const FG = SERVICE_FG;
 const FONT = SERVICE_FONT;
@@ -28,6 +34,8 @@ export function linesOf(p: ProgramSource): Lines {
 
 // Load what the Program's lines point at: songs (public), recent readings (this browser) and scripture studies (the owner's)
 export async function loadServiceResources(lines: Lines): Promise<Resources> {
+  // Wait for the font, but never hold the slides back for more than 3 s (the page rebuilds if it arrives later)
+  await Promise.race([serviceFontLoaded(), new Promise((done) => setTimeout(done, 3000))]);
   const items = parseItems(lines);
   // Songs typed by hand (or kept from the Program's older format) are matched to a saved song: by "number. title", by number,
   // by title, and, when the song list does not hold it, by asking the database. The whole list is only loaded when needed.
@@ -81,7 +89,7 @@ export async function loadServiceResources(lines: Lines): Promise<Resources> {
     const { data } = await supabase.from("scripture_studies").select("id, study_title, data").in("id", [...studyIds]);
     for (const row of data ?? []) {
       const d = row.data as { slides?: unknown[] } & Record<string, unknown>;
-      const look = { font: FONT, perSlide: 4, aspect: "16:9", bg: BG, fg: FG, verseNumbers: true, showLabels: false, numColor: "#f2c14e", labelColor: "#f2c14e", ...d };
+      const look = { perSlide: 4, aspect: "16:9", bg: BG, fg: FG, verseNumbers: true, showLabels: false, numColor: "#f2c14e", labelColor: "#f2c14e", ...d, font: FONT };
       const out = buildOutput((d.slides ?? []) as never, look as never);
       if (!out.slides.length) continue;
       const item: Item = {
@@ -108,7 +116,7 @@ export function resultFor(p: ProgramSource, res: Resources): ServiceDeck & { sli
 
 // The deck the Presenter view, the screen window, the Recorder and Print use
 export function toProjDeck(result: ServiceDeck & { slideBetween?: boolean }): ProjDeck {
-  return { font: FONT, size: 60, bg: BG, fg: FG, showLabels: true, slideBetweenItems: result.slideBetween !== false, slides: result.slides,
+  return { font: FONT, size: 60, bg: BG, fg: FG, showLabels: true, sizes: SERVICE_SIZES, slideBetweenItems: result.slideBetween !== false, slides: result.slides,
     outline: result.outline.filter((o) => o.count > 0).map((o) => ({ title: o.detail ? `${o.item}: ${o.detail}` : o.item, first: o.first, count: o.count, item: o.item, detail: o.detail, ...(o.label ? { label: o.label } : {}) })) };
 }
 

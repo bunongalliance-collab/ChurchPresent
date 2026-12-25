@@ -1,7 +1,7 @@
 import { LYRIC_LABEL_INSET, LYRIC_LABEL_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD } from "../lib/slides";
 import { groupParagraphs, paragraphEnds, VERSE_SPLIT } from "../lib/richtext";
 import { slideBackground } from "../lib/background";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isItemBoundary } from "../lib/servicePresentation";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
@@ -39,6 +39,7 @@ export interface ProjSlide {
   titleOnly?: boolean;  // a title, number or heading on its own: centred both ways
   vertical?: "flex-start" | "center" | "flex-end"; // where the text block sits (Auto: middle)
   lyric?: boolean;      // a lyric slide: the label sits small inside the bottom padding
+  cats?: ("item" | "detail" | "name")[]; // what each row is, for service slides' sizes (deck.sizes)
 }
 export interface ProjDeck {
   font: string;
@@ -49,12 +50,13 @@ export interface ProjDeck {
   scrim?: number;       // the dark layer over the photo, 0 to 0.7 (lib/background.ts)
   showLabels: boolean;
   numColor?: string;
+  sizes?: { item: number; detail: number; name: number; ref: number }; // service slides: size per kind of line, % of slide width
   labelColor?: string;  // slide title / label colour
   padBottomPct?: number;
   reserve?: boolean;
   tagPt?: number;
   tagOpacity?: number;
-  slideBetweenItems?: boolean; // slide in when Next or Back reaches another item (on when missing)
+  slideBetweenItems?: boolean; // the text rises in when Next or Back reaches another item (on when missing)
   slides: ProjSlide[];
   outline?: DeckItem[]; // the order of worship items, for the presenter's side list (each item's first slide and slide count)
 }
@@ -169,10 +171,12 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
   const numColor = slide.verse ? (slide.numColor || deck.numColor || "#f2c14e") : null;
   const textStyle = { "--size": slide.size || deck.size, ...(slide.lineH ? { "--lh": slide.lineH } : {}), ...(slide.pad ? { "--pad": slide.pad } : {}) } as React.CSSProperties;
   const ends = paragraphEnds(lines.map((l) => l.map((s) => s.text).join("")));
+  const catVars = deck.sizes ? Object.fromEntries(Object.entries(deck.sizes).map(([k, v]) => [`--cat-${k}`, `${v}cqw`])) : {};
+  const catClass = (i: number) => (slide.cats?.[i] ? `cat-${slide.cats[i]}` : undefined);
   return (
     <div
-      className={`stage${deck.reserve || slide.ref ? " reserve" : ""}${extraClass}`}
-      style={{ background: slideBackground(slide.bg ?? deck.bg, slide.photo ?? deck.photo, slide.photo ? slide.scrim : deck.scrim), color: slide.fg ?? deck.fg, fontFamily: `${slide.font ?? deck.font}, Arial, sans-serif` }}
+      className={`stage${deck.reserve || slide.ref ? " reserve" : ""}${deck.sizes ? " cats" : ""}${extraClass}`}
+      style={{ ...catVars, background: slideBackground(slide.bg ?? deck.bg, slide.photo ?? deck.photo, slide.photo ? slide.scrim : deck.scrim), color: slide.fg ?? deck.fg, fontFamily: `${slide.font ?? deck.font}, Arial, sans-serif` }}
       onClick={onClick}
     >
       <div className="text" style={{
@@ -190,11 +194,11 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
           {slide.align === "justify" && !slide.wrap
             // Justified: each paragraph (verse) is one block, so the browser wraps it and fills the full width
             ? groupParagraphs(ends).map((grp, gi) => (
-              <div key={gi} style={{ textAlign: "justify" }}>
+              <div key={gi} style={{ textAlign: "justify", "--li": gi } as React.CSSProperties}>
                 {grp.map((i, k) => <span key={i}>{k > 0 ? " " : null}{lineNodes(lines[i], numColor)}</span>)}
               </div>
             ))
-            : shownLines.map((segs, i) => <div key={i}>{lineNodes(segs, numColor)}</div>)}
+            : shownLines.map((segs, i) => <div key={i} className={catClass(i)} style={{ "--li": i } as React.CSSProperties}>{lineNodes(segs, numColor)}</div>)}
         </div>
       </div>
       {slide.ref && <div className="ref-tag">{slide.ref}</div>}
@@ -216,13 +220,13 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
   );
 }
 
-// The slide-in between order-of-worship items. Only a one-step move (Next or Back) across an item plays it:
-// call jumpTo(target) before a jump (outline, thumbnail, first, last). draw() puts the leaving slide under the new one.
+// The text rise between order-of-worship items. Only a one-step move (Next or Back) across an item plays it:
+// call jumpTo(target) before a jump (outline, thumbnail, first, last). draw() marks the new slide with "rise".
 export function useItemSlide(deck: ProjDeck | null, index: number) {
   const prev = useRef(index);
   const shown = useRef(deck); // the deck on screen at the last change: a rebuilt preview is not a step
   const jump = useRef<number | null>(null);
-  const [move, setMove] = useState<{ from: number; to: number; dir: "forward" | "back" } | null>(null);
+  const [move, setMove] = useState<{ to: number } | null>(null);
   useLayoutEffect(() => {
     const from = prev.current;
     const jumped = jump.current === index || shown.current !== deck;
@@ -231,22 +235,22 @@ export function useItemSlide(deck: ProjDeck | null, index: number) {
     jump.current = null;
     if (from === index) { if (jumped) setMove(null); return; }
     const on = deck && deck.slideBetweenItems !== false && !jumped && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const dir = on ? isItemBoundary(deck.outline ?? [], from, index) : null;
-    setMove(dir ? { from, to: index, dir } : null);
+    setMove(on && isItemBoundary(deck.outline ?? [], from, index) ? { to: index } : null);
   }, [index, deck]);
+  // A timer ends the move: each line has its own animation, so the first one to finish must not end it.
+  // 1.2s, longer for a slide with so many lines that the last one is still rising then.
+  useEffect(() => {
+    if (!move) return;
+    const slide = deck?.slides[move.to];
+    const lines = (slide?.segs ?? slide?.rows ?? []).length;
+    const timer = window.setTimeout(() => setMove(null), Math.max(1200, 400 + lines * 120));
+    return () => window.clearTimeout(timer);
+  }, [move, deck]);
   const jumpTo = useCallback((target: number) => { jump.current = target; }, []);
   const draw = (slide: ProjSlide, extraClass = "", onClick?: () => void) => {
     if (!deck) return null;
-    const m = move && move.to === index && deck.slides[move.from] ? move : null;
-    const back = m?.dir === "back" ? "-back" : "";
-    return (
-      <>
-        {m && <div key="out" className="slide-leaving" aria-hidden="true">{renderStage(deck.slides[m.from], deck, `${extraClass} slide-out${back}`)}</div>}
-        <div key={index} className="slide-current" onAnimationEnd={() => setMove(null)}>
-          {renderStage(slide, deck, `${extraClass}${m ? ` slide-in${back}` : ""}`, onClick)}
-        </div>
-      </>
-    );
+    // The key gives each slide a new stage, so the rise starts again on every move
+    return <Fragment key={index}>{renderStage(slide, deck, `${extraClass}${move?.to === index ? " rise" : ""}`, onClick)}</Fragment>;
   };
   return { jumpTo, draw };
 }

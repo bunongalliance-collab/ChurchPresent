@@ -198,7 +198,7 @@ export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: stri
   const hBox = bp + T.eyebrow * LEAD + T.h3 * LEAD + heightOf(cTextFit, fonts.serifItalic, verse.size, inW, verse.size * LEAD) + (scripture.cite ? T.eyebrow * LEAD : 0) + (scripture.reader ? T.eyebrow * LEAD : 0) + bp;
   p1.drawRectangle({ x: bx, y: H - cy - hBox, width: boxW, height: hBox, color: rgb(0xfa / 255, 0xf6 / 255, 0xf3 / 255) });
   let iy = cy + bp;
-  iy = line(p1, upper("Today’s scripture"), { x: bx + bp, y: iy, width: inW, font: fonts.sansBold, size: T.eyebrow, color: BURGUNDY }) + 1;
+  iy = line(p1, upper("Today’s verse"), { x: bx + bp, y: iy, width: inW, font: fonts.sansBold, size: T.eyebrow, color: BURGUNDY }) + 1;
   iy = line(p1, cRef, { x: bx + bp, y: iy, width: inW, font: fonts.serifBold, size: T.h3 }) + 1;
   iy = line(p1, cTextFit, { x: bx + bp, y: iy, width: inW, font: fonts.serifItalic, size: verse.size, color: CHARCOAL }) + 1;
   if (scripture.cite) iy = line(p1, scripture.cite, { x: bx + bp, y: iy, width: inW, font: fonts.sansBold, size: T.eyebrow, color: BURGUNDY });
@@ -279,7 +279,7 @@ export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: stri
     const boxH = 16 * K + E * LEAD + SC * LEAD + heightOf(sText, fonts.serifItalic, B, INNER - 14, B * LEAD) + E * LEAD + (scripture.reader ? B * LEAD : 0);
     page.drawRectangle({ x: xl2 - 7, y: H - y - boxH + 2, width: INNER + 14, height: boxH, color: rgb(0xfa / 255, 0xf6 / 255, 0xf3 / 255) });
     y += 7 * K;
-    y = line(page, upper("Today’s scripture"), { x: xl2, y, width: INNER, font: fonts.sansBold, size: E, color: BURGUNDY }) + 1;
+    y = line(page, upper("Today’s verse"), { x: xl2, y, width: INNER, font: fonts.sansBold, size: E, color: BURGUNDY }) + 1;
     y = line(page, scripture.ref, { x: xl2, y, width: INNER, font: fonts.serifBold, size: SC }) + 1;
     y = line(page, sText, { x: xl2, y, width: INNER, font: fonts.serifItalic, size: B, color: CHARCOAL }) + 1;
     y = line(page, scripture.cite, { x: xl2, y, width: INNER, font: fonts.sansBold, size: E, color: BURGUNDY });

@@ -57,7 +57,7 @@ const DEFAULT: Draft = {
   lang: "en",
   slideBetween: true,
   eyebrow: "A PLACE TO BELONG", welcomeTo: "Welcome to", church: "Montagnard Bunong Alliance Church",
-  welcomeText: "We are glad you are here. Whether this is your first Sunday or you have been with us for years, you are part of today’s worshiping community.",
+  welcomeText: "",
   // Blank slots: the welcome steps, weekly lines and website are filled in for each church, not left as sample text
   steps: [
     { title: "", text: "" },
@@ -67,7 +67,7 @@ const DEFAULT: Draft = {
   weekLines: [""],
   webLine: "",
   date: "2026-11-15", coverName1: "MONTAGNARD", coverName2: "BUNONG ALLIANCE CHURCH", coverKind: "SUNDAY SERVICE", tagline: "Worship · Word · Community",
-  verse: "“Let us draw near with a true heart in full assurance of faith.”", verseRef: "HEBREWS 10:22",
+  verse: "", verseRef: "",
   coverTime: "10:00 AM", coverPlace: "4116 Freedom Dr. · Charlotte, NC 28208",
   gatheringLabel: "TODAY’S GATHERING", leader: "",
   orderTitle: "Order of Worship",
@@ -79,7 +79,7 @@ const DEFAULT: Draft = {
     { id: uid(), item: "Songs of Praise", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Children Choir", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Youth Choir", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
-    { id: uid(), item: "Today's Verse", kind: "scripture", detail: "Psalm 23", led: "", text: "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures. He leads me beside still waters. He restores my soul.", names: [], stage: 0 },
+    { id: uid(), item: "Today's Verse", kind: "scripture", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Response & Prayer", kind: "prayer", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Prayer for the Offering", kind: "prayer", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Offering & Announcements", kind: "custom", detail: "", led: "", text: "", names: [], stage: 0 },
@@ -87,30 +87,16 @@ const DEFAULT: Draft = {
     { id: uid(), item: "Closing Song", kind: "song", detail: "", led: "", text: "", names: [], stage: 0 },
     { id: uid(), item: "Closing Prayer", kind: "prayer", detail: "", led: "", text: "", names: [], stage: 0 },
   ],
-  orderNote: "Please feel free to participate as you are comfortable. Children are welcome throughout the service.",
+  orderNote: "",
   worshipTitle: "WORSHIP TOGETHER", visitTitle: "For your visit",
   announcementsTitle: "Announcements", announcements: [""],
   prayerGroups: [
-    { title: "Nau Mbơh Sơm Ăp Pơh Tâm Trôm Ngih Brah He, Tâm 7 Ntil:", items: [
-      "Ăn geh ntũk Ăn Ndeh. — Sân đậu xe của nhà thờ.",
-      "Ăn lộch tâm ron Manh Prăk. — Tổng Liên Hội.",
-      "Ăn ma Rnăk Sa Kôranh nơm nti: — U-Che Kathie.",
-      "Ăn ma lẽrngôch phung n'gâng kan. — Ăn gơh nđơi tâm kan khân pằng.",
-      "Ăn ma lẽ rngôch phung choh. — Ăn tâm rglắp, tâm nau ndâk niềng.",
-      "Ăn ma lẽ rgôch phung druh ndăm. — Phung gũ tâm nau uăt rja.",
-      "Ăn ma lẽrngôch Bu klâu- Bu Ur lẽ geh răk.",
-    ] },
-    { title: "Nau Mbơh Sơm Ma Phung Gũ Pa Dih Ngih Brah He", items: [
-      "Mbỡ Juy", "U-che kenven", "U-che Danise", "Mbỡ Hoan", "Mbỡ Nui", "Mbỡ Gui", "Mbỡ kdri", "Mbơ tâm", "Mbỡ Ester", "Rnăk: Mbỡ Ui", "Mbỡ Enna", "Mbỡ sư",
-      "Mbỡ Enjôlina", "Rnăk: Mbỡ Chan", "Mbỡ phân", "Nhac - Tô - Mblong. Đel.", "Me Chim", "Mbỡ Thiêu", "Mbỡ seth", "Mbỡ kiêt", "U- che Samuel", "Rnăk Kdri", "Mbỡ tham", "Rnăk sa Lại",
-    ] },
-    { title: "Nau Mbơh sơm Pa Dih Bri. (Nâm bu bri drôn & VN)", items: [
-      "Nau kan phung nsong mbơh tâm Bri Drôn.",
-      "Tâm Ăp Rplay ngih Brah tâm Viêtnam. Trong tơm: Yêrêmi 33:3.",
-    ] },
+    { title: "Nau Mbơh Sơm Ăp Pơh Tâm Trôm Ngih Brah He, Tâm 7 Ntil:", items: [] },
+    { title: "Nau Mbơh Sơm Ma Phung Gũ Pa Dih Ngih Brah He", items: [] },
+    { title: "Nau Mbơh sơm Pa Dih Bri. (Nâm bu bri drôn & VN)", items: [] },
   ],
-  scriptureRef: "Psalm 23", scriptureText: "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures. He leads me beside still waters. He restores my soul.",
-  scriptureCite: "— Psalm 23:1–3",
+  scriptureRef: "", scriptureText: "",
+  scriptureCite: "",
   contactName: "Montagnard Bunong Alliance Church", contactAddress: "4116 Freedom Dr. · Charlotte, NC 28208", contactPhone: "", contactEmail: "", contactWeb: "",
 };
 

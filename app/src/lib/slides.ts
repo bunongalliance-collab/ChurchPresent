@@ -25,8 +25,9 @@ export const RECOMMENDED_PT = 58;
 export const SING_MAX_PT = RECOMMENDED_PT;
 
 // Average character width as a fraction of font size, per font (bold adds about 5%)
-export const CHAR_W: Record<string, number> = { Arial: 0.487, Verdana: 0.58, Calibri: 0.44, Georgia: 0.52, "Times New Roman": 0.45 }; // average bold character width, measured (x1.05 safety factor applied in the engine)
-export const FONTS = Object.keys(CHAR_W);
+export const CHAR_W: Record<string, number> = { Arial: 0.487, Verdana: 0.58, Calibri: 0.44, Georgia: 0.52, "Times New Roman": 0.45, "Cormorant Garamond": 0.43 }; // average bold character width, measured (x1.05 safety factor applied in the engine)
+// Cormorant Garamond is for the service slides only, so the other pages' font lists leave it out
+export const FONTS = Object.keys(CHAR_W).filter((f) => f !== "Cormorant Garamond");
 
 // Visible length of text: formatting markers (bold, colour, highlight, verse-number marks) take no space
 const MARKER_RE = /\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}|[\u0001-\u0003]/g;
@@ -347,7 +348,7 @@ export function packSection(sec: Slide, font: string, size: number, perSlide: nu
 export const LYRIC_PT = 70;
 export const LYRIC_LH = 1.15; // tight enough to fill the slide; fits every Vietnamese mark in Arial and Times New Roman
 // Fonts whose tallest accent plus deepest descender is taller than 1.15 em get more room (measured with the real fonts)
-export const LYRIC_LH_BY_FONT: Record<string, number> = { Verdana: 1.22, Georgia: 1.3, Calibri: 1.3 };
+export const LYRIC_LH_BY_FONT: Record<string, number> = { Verdana: 1.22, Georgia: 1.3, Calibri: 1.3, "Cormorant Garamond": 1.22 };
 export const lyricLineHeight = (font: string) => LYRIC_LH_BY_FONT[font] ?? LYRIC_LH;
 export const LYRIC_LABEL_PT = 16;                    // section label (V1, C): small, in the band below the text
 export const SLIDE_H_PT = SLIDE_W_PT * (SLIDE_H_IN / SLIDE_W_IN);

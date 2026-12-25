@@ -86,6 +86,12 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Projector view: full screen, 16:9 stage that fits the window */
 /* Projector page only: no scrolling and a black background. The lyrics page keeps normal scrolling. */
+/* Service slides' font (variable weight 300 to 700), served by the app so it also works offline */
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/CormorantGaramond.ttf") format("truetype"); font-weight: 300 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/CormorantGaramond-Italic.ttf") format("truetype"); font-weight: 300 700; font-style: italic; font-display: block; }
+/* Bunong letters Cormorant lacks (ƀ Ɓ Ɗ Ƀ ɓ ɗ): the same family, drawn from Noto Serif */
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/NotoSerif-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: block; unicode-range: U+0180-0181, U+018A, U+0243, U+0253, U+0257; }
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/NotoSerif-SemiBold.ttf") format("truetype"); font-weight: 600 800; font-style: normal; font-display: block; unicode-range: U+0180-0181, U+018A, U+0243, U+0253, U+0257; }
 html:has(.stage), html:has(.projector-blackout), html:has(.projector-message) { height: 100%; overflow: hidden; }
 body:has(.stage), body:has(.projector-blackout), body:has(.projector-message) { height: 100%; overflow: hidden; background: #000; }
 .stage { position: fixed; inset: 0; margin: auto; width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; }
@@ -98,19 +104,10 @@ body:has(.stage), body:has(.projector-blackout), body:has(.projector-message) { 
 .projector-message { color: #ddd; font: 18px var(--font-ui); padding: 24px; text-align: center; }
 .projector-blackout { position: fixed; inset: 0; background: #000; }
 
-/* Slide-in between order-of-worship items: the new slide comes from the right (Back: from the left) */
-.slide-leaving, .slide-current { display: contents; }
-.stage.slide-in { animation: slide-in-right 0.4s ease-out; }
-.stage.slide-out { animation: slide-out-left 0.4s ease-out forwards; }
-.stage.slide-in-back { animation: slide-in-left 0.4s ease-out; }
-.stage.slide-out-back { animation: slide-out-right 0.4s ease-out forwards; }
-.ss-stagewrap .slide-leaving > .stage.in-pres { position: absolute; inset: 0; }
-.ss-stagewrap { overflow: clip; }   /* clip, not hidden: hidden lets the flex column squash the preview to nothing */
-@keyframes slide-in-right { from { transform: translateX(100%); opacity: 0; } }
-@keyframes slide-out-left { to { transform: translateX(-100%); opacity: 0; } }
-@keyframes slide-in-left { from { transform: translateX(-100%); opacity: 0; } }
-@keyframes slide-out-right { to { transform: translateX(100%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .stage.slide-in, .stage.slide-out, .stage.slide-in-back, .stage.slide-out-back { animation: none; } }
+/* Between order-of-worship items only the new slide's text enters: each line rises, one after the other */
+.stage.rise .text > div > div { animation: rise-line 0.4s ease-out both; animation-delay: calc(var(--li, 0) * 0.12s); }
+@keyframes rise-line { from { opacity: 0; transform: translateY(4cqw); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stage.rise .text > div > div { animation: none; } }
 
 /* Preview size control (the grid columns are set on the slides list itself) */
 .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -790,6 +787,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* Passage reference, bottom-right on every slide of a passage: small, faded, readable on light and dark */
 .stage .ref-tag { position: absolute; right: 3%; bottom: 3%; font-size: calc(20 / 960 * 100cqw); font-weight: 600; opacity: 0.75; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,0.7); line-height: 1.2; }
+/* Service slides: regular body, and a fixed size for each kind of line (share of the slide width) */
+.stage.cats .text { font-weight: 400; }
+.stage.cats .text .cat-item { font-size: var(--cat-item); }
+.stage.cats .text .cat-detail { font-size: var(--cat-detail); }
+.stage.cats .text .cat-name { font-size: var(--cat-name); }
+.stage.cats .ref-tag { font-size: var(--cat-ref); }
 .sc .sc-big-ref, .sc .sc-card-ref { position: absolute; right: 3%; bottom: 3%; font-weight: 600; opacity: 0.75; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,0.7); line-height: 1.2; }
 .sc .sc-big-ref { font-size: 2.2cqw; }
 .sc .sc-card-ref { font-size: 2.6cqw; }

@@ -1,7 +1,7 @@
 // The service presentation: slides built from the Program's order of worship, in the Program's order.
 // It reads the Program, songs, readings and scriptures; it stores nothing of its own, so the Program stays the one source.
 // Pure functions (no storage or network), so they are easy to test. The page loads the data and passes it in.
-import { buildDeck, CHAR_W, LYRIC_BOX_H, LYRIC_BOX_W, LYRIC_PAD_CSS, SLIDE_PAD, plainText, visLen, type Measure } from "./slides";
+import { buildDeck, CHAR_W, LYRIC_BOX_H, LYRIC_BOX_W, LYRIC_PAD_CSS, SLIDE_PAD, SLIDE_W_PT, plainText, visLen, type Measure } from "./slides";
 import { STAGES } from "./programPdf";
 import { itemLabel, subKind, type Line, type Lines } from "./orderLines";
 import type { ProjSlide } from "../pages/Projector";
@@ -51,22 +51,20 @@ export function parseItems(lines: Lines): ProgItem[] {
 // ---------- Plain slides (title, details, names) ----------
 type RowKind = "title" | "detail" | "name";
 interface Row { text: string; kind: RowKind }
-const SIZE_MAX = 76;
-const SIZE_MIN = 44;
 const LH = 1.2;
+// Each kind of line has its own size, as a share of the slide width. ref is the passage reference, bottom-right.
+export const SERVICE_SIZES = { item: 6.2, detail: 3.6, name: 1.6, ref: 1.6 };
+const CAT = { title: "item", detail: "detail", name: "name" } as const;
+const NAME_COLOR = "#f2c14e"; // the slides' gold
 
-function mix(a: string, b: string, t: number): string {
-  const part = (h: string, i: number) => parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16);
-  return `#${[0, 1, 2].map((i) => Math.round(part(a, i) * (1 - t) + part(b, i) * t).toString(16).padStart(2, "0")).join("")}`;
-}
-
-// Slides for a block of rows, centred, at the biggest size at which they fit. When they cannot fit at the smallest
-// comfortable size, the detail and name rows continue on more slides, and each keeps the title.
+// Slides for a block of rows, centred, each kind of line at its own size. Rows that do not fit on one slide
+// continue on more slides, and each keeps the title.
 export function textSlides(rows: Row[], o: BuildOptions): ProjSlide[] {
   const measure = o.measureFor?.(o.font);
   const W = LYRIC_BOX_W * 0.985;
   const H = LYRIC_BOX_H;
   const widthOf = (t: string, s: number) => (measure ? measure(plainText(t), s) : visLen(t) * (CHAR_W[o.font] ?? 0.5) * 1.05 * s);
+  const ptOf = (r: Row) => (SERVICE_SIZES[CAT[r.kind]] / 100) * SLIDE_W_PT;
   const rowsAt = (t: string, s: number) => {
     let n = 0;
     let cur = "";
@@ -76,39 +74,45 @@ export function textSlides(rows: Row[], o: BuildOptions): ProjSlide[] {
     }
     return n + (cur ? 1 : 0) || 1;
   };
-  const best = (rs: Row[], floor: number) => {
-    for (let s = SIZE_MAX; s >= floor; s -= 2) if (rs.reduce((n, r) => n + rowsAt(r.text, s), 0) * s * LH <= H) return s;
-    return 0;
-  };
-  const muted = mix(o.fg, o.bg, 0.3);
-  const make = (rs: Row[], size: number): ProjSlide => ({
+  const fits = (rs: Row[]) => rs.reduce((h, r) => h + rowsAt(r.text, ptOf(r)) * ptOf(r) * LH, 0) <= H;
+  const make = (rs: Row[]): ProjSlide => ({
     label: "",
     rows: rs.map((r) => r.text),
+    cats: rs.map((r) => CAT[r.kind]),
     segs: rs.map((r) => [{
       text: r.text,
-      f: r.kind === "title" ? { bold: true } : r.kind === "name" ? { bold: false, italic: true, color: muted } : { bold: false },
+      f: r.kind === "title" ? { bold: true } : r.kind === "name" ? { bold: false, color: NAME_COLOR } : { bold: false },
     }]),
-    size, lineH: LH, pad: LYRIC_PAD_CSS,
+    lineH: LH, pad: LYRIC_PAD_CSS,
   });
-  if (best(rows, SIZE_MIN)) return [make(rows, best(rows, SIZE_MIN))];
+  if (fits(rows)) return [make(rows)];
   // Too much for one slide: chunk the body rows, repeating the title
   const head = rows.filter((r) => r.kind === "title");
-  const body = rows.filter((r) => r.kind !== "title");
+  const cont = head.map((h) => ({ ...h, text: `${h.text} (continued)` }));
+  // A row too tall to sit under the title on its own is cut between words
+  const body = rows.filter((r) => r.kind !== "title").flatMap((r) => {
+    if (fits([...cont, r])) return [r];
+    const parts: Row[] = [];
+    let cur = "";
+    for (const w of r.text.split(/\s+/).filter(Boolean)) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && !fits([...cont, { ...r, text: next }])) { parts.push({ ...r, text: cur }); cur = w; } else cur = next;
+    }
+    return [...parts, { ...r, text: cur }];
+  });
   const out: ProjSlide[] = [];
   let chunk: Row[] = [];
   const flush = () => {
     if (!chunk.length) return;
-    const title = out.length ? head.map((h) => ({ ...h, text: `${h.text} (continued)` })) : head;
-    const set = [...title, ...chunk];
-    out.push(make(set, best(set, SIZE_MIN) || best(set, 28) || 28));
+    out.push(make([...(out.length ? cont : head), ...chunk]));
     chunk = [];
   };
   for (const r of body) {
-    if (chunk.length && !best([...head, ...chunk, r], SIZE_MIN)) flush();
+    if (chunk.length && !fits([...cont, ...chunk, r])) flush();
     chunk.push(r);
   }
   flush();
-  return out.length ? out : [make(rows, 28)];
+  return out.length ? out : [make(rows)];
 }
 
 // ---------- Songs ----------
@@ -117,16 +121,15 @@ const songLabel = (number: string, title: string) => `${number ? `${number}. ` :
 // A song's lyrics as slides, with the Lyric page's rules (70 pt, left-aligned, padded, split at verse boundaries)
 function lyricSlides(song: SongData, o: BuildOptions): ProjSlide[] {
   const look = song.look ?? {};
-  const font = look.font || o.font;
   const deck = buildDeck({
-    lyrics: song.lyrics, font, perSlide: 4, removeRepeats: false, showTitle: false, songTitle: song.title, songNumber: song.number,
-    customSize: look.customSize ?? 0, keepLines: true, fill: true, measure: o.measureFor?.(font),
+    lyrics: song.lyrics, font: o.font, perSlide: 4, removeRepeats: false, showTitle: false, songTitle: song.title, songNumber: song.number,
+    customSize: look.customSize ?? 0, keepLines: true, fill: true, measure: o.measureFor?.(o.font),
   });
   return deck.slides.map((s) => ({
     label: s.label ?? "", rows: [...s], size: s.size, lineH: s.lineH,
     pad: s.left ? LYRIC_PAD_CSS : SLIDE_PAD,
     ...(s.left ? { align: "left" as const, top: true, lyric: true } : {}),
-    ...(look.bg ? { bg: look.bg } : {}), ...(look.fg ? { fg: look.fg } : {}), ...(look.font ? { font: look.font } : {}),
+    ...(look.bg ? { bg: look.bg } : {}), ...(look.fg ? { fg: look.fg } : {}),
   }));
 }
 
@@ -169,7 +172,7 @@ function passageItemSlides(it: ProgItem, store: Record<string, ProjSlide[]>, idO
     ], o));
     const id = idOf(sub.line);
     const slides = id ? store[id] : undefined;
-    if (slides?.length) out.push(...slides);
+    if (slides?.length) out.push(...(what === "reading" ? slides.map((x) => ({ ...x, font: undefined, wrap: true })) : slides));
     else if (id) warn.push(`"${sub.text}" could not be loaded${what === "scripture" ? " (saved scriptures need the owner to be signed in)" : " (it is no longer in the recent readings)"}, so only its title is shown.`);
     else warn.push(`"${sub.text}" was typed, not chosen from the Recent ${what}s list, so only its title is shown.`);
   }
