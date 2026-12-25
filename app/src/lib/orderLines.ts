@@ -16,7 +16,7 @@ export type Lines = Record<number, Line[]>;
 export const ITEMS = [
   "Prayer Requests", "Opening Prayer", "Program Leader", "Welcome", "Opening Song", "Songs of Praise", "Today's Verse",
   "Children Choir", "Youth Choir", "Offering", "Sok Nh'hor", "Prayer for the Offering", "Reading",
-  "Prayer before the Message", "Message", "Closing Song", "Closing Prayer", "Response & Prayer", "Announcements",
+  "Closing Song", "Closing Prayer", "Response & Prayer", "Announcements",
 ];
 // Saved orders from the five-stage version: Mid-service becomes Program; Sharing the Word and Closing join Message;
 // Fellowship becomes Announcements. Used when a saved order is opened.
@@ -30,30 +30,27 @@ export function normalizeLines(lines: Lines | undefined): Lines | undefined {
 // The Bunong term for each item and stage, as the church's bulletin uses it. Shown beside the English in the builder only:
 // it is not saved in the order and not printed.
 export const ITEM_BUNONG: Record<string, string> = {
-  "Prayer Requests": "Mbơh sơm tâm tang",
-  "Program Leader": "Nơm leo Prôgram (person who leads the program)",
-  "Welcome": "Leo nau mbơh sơm",
-  "Opening Song": "Mprơ yơk mbah mrô",
-  "Opening Prayer": "Mbơh sơm lăp rbăn",
-  "Songs of Praise": "Mprơ yơk mbah mrô",
-  "Children Choir": "Phung kon se mprơ",
-  "Youth Choir": "Phung kâp mprơ",
-  "Prayer for the Offering": "Mbơh sơm nhhơr",
-  "Offering": "Sŏk Nhhơr",
-  "Announcements": "Nau Mboh",
-  "Sok Nh'hor": "Sŏk Nhhơr",
+  "Prayer Requests": "Kơl Mbơh Sơm",
+  "Program Leader": "Leo Prôgram",
+  "Welcome": "Kuh Mbah Le R'ngôch",
+  "Opening Song": "Mprơ Lăp Rbun",
+  "Opening Prayer": "Mbơh Sơm Lăp R'bun",
+  "Songs of Praise": "Mprơ Yơk Mbah",
+  "Children Choir": "Phung Kon Se Mprơ",
+  "Youth Choir": "Phung Kâp Mprơ",
+  "Prayer for the Offering": "Mbơh Sơm Nh'hơr",
+  "Offering": "Sŏk Nh'hơr",
+  "Announcements": "Nau Mbơh",
   "Today's Verse": "N'kô Trong",
-  "Scripture Reading": "N'kô Trong", // legacy name kept so saved orders still show the Bunong hint
-  "Prayer before the Message": "Mbơh sơm tỉng nau nti",
-  "Message": "Nti Nau Brah Ndu Ngơi",
-  "Closing Song": "Mprơ Haleluya",
-  "Closing Prayer": "Mbơh sơm nhanh",
+  "Prayer Message": "Mbơh Sơm Tỉng Nau Nti",
+  "Closing Song": "Mprơ Lôch Rbun",
+  "Closing Prayer": "Mbơh Sơm Lôch Rbun",
 };
 export const STAGE_BUNONG = [
-  "Mbơh sơm tâm tang (prayer requests)",
-  "Nơm leo Prôgram (person who leads the program)",
-  "Nti Nau Brah Ndu Ngơi (person who preaches)",
-  "Nau Mboh (announcements)",
+  " ",
+  " ",
+  " ",
+  " ",
 ];
 export const emptyLines = (): Lines => Object.fromEntries(STAGES.map((_, s) => [s, [] as Line[]]));
 
@@ -61,7 +58,7 @@ export const emptyLines = (): Lines => Object.fromEntries(STAGES.map((_, s) => [
 export const DEFAULT_ORDER: [number, string[]][] = [
   [0, ["Prayer Requests", "Opening Prayer"]],
   [1, ["Program Leader", "Welcome", "Opening Song", "Reading", "Children Choir", "Youth Choir", "Offering", "Prayer for the Offering"]],
-  [2, ["Today's Verse", "Prayer before the Message", "Message", "Closing Song", "Closing Prayer"]],
+  [2, ["Today's Verse", "Closing Song", "Closing Prayer"]],
   [3, ["Announcements"]],
 ];
 // The items of the earlier default order. A saved order that still has only these, with nothing typed under them,
