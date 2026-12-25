@@ -31,3 +31,15 @@ test("an item with no Bunong name stays in English with a note, and the choice i
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("in Bunong, an item name that starts like a known one can still be typed in full", async ({ page }) => {
+  await stubPrograms(page);
+  await page.goto("/#program");
+  await page.getByRole("radio", { name: "Bunong" }).check();
+  const table = page.getByRole("table", { name: "Order of worship" });
+  await table.getByRole("button", { name: "+ Add an item" }).first().click();
+  await table.getByRole("menuitem", { name: "Something else…" }).click();
+  const custom = table.locator("input.ot-item:focus");
+  await custom.pressSequentially("Offering & Announcements");
+  await expect(custom).toHaveValue("Offering & Announcements");
+});
