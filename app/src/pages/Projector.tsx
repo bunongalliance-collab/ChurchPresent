@@ -220,14 +220,16 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
 // call jumpTo(target) before a jump (outline, thumbnail, first, last). draw() puts the leaving slide under the new one.
 export function useItemSlide(deck: ProjDeck | null, index: number) {
   const prev = useRef(index);
+  const shown = useRef(deck); // the deck on screen at the last change: a rebuilt preview is not a step
   const jump = useRef<number | null>(null);
   const [move, setMove] = useState<{ from: number; to: number; dir: "forward" | "back" } | null>(null);
   useLayoutEffect(() => {
     const from = prev.current;
-    const jumped = jump.current === index;
+    const jumped = jump.current === index || shown.current !== deck;
+    shown.current = deck;
     prev.current = index;
     jump.current = null;
-    if (from === index) return;
+    if (from === index) { if (jumped) setMove(null); return; }
     const on = deck && deck.slideBetweenItems !== false && !jumped && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dir = on ? isItemBoundary(deck.outline ?? [], from, index) : null;
     setMove(dir ? { from, to: index, dir } : null);

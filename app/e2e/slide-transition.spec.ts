@@ -81,6 +81,12 @@ test("the Service Slides preview slides on Next and not on an outline click", as
   expect((await wrap.boundingBox())!.height).toBeCloseTo(height, 0);   // the preview keeps its size while sliding
   expect(await anims(page)).toEqual(FORWARD);
   await expect(page.locator(".ss-stagewrap .stage")).toHaveCount(1);
+  // Rebuilding the preview (Refresh) is not a Next or Back step, even though the slides go away and come back
+  await page.getByRole("button", { name: "Refresh" }).filter({ visible: true }).first().click();
+  await page.waitForTimeout(500);
+  await expect(count).toContainText("Slide 2 of");
+  expect(await anims(page)).toEqual([]);
+  await expect(page.locator(".slide-in, .slide-in-back")).toHaveCount(0);
   await page.locator(".ss-item").first().click();
   await expect(count).toContainText("Slide 1 of");
   expect(await anims(page)).toEqual([]);
