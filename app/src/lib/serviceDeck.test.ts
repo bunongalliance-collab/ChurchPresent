@@ -17,7 +17,7 @@ describe("toProjDeck", () => {
       { title: "Prayer: Pastor Tom", first: 0, count: 1, item: "Prayer", detail: "Pastor Tom" },
       { title: "Song", first: 1, count: 1, item: "Song", detail: undefined },
     ]);
-    expect(deck.bg).toBe("#213648");
+    expect(deck.bg).toBe("obsidian");
     expect(deck.size).toBe(60);
   });
 });

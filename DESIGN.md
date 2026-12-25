@@ -10,9 +10,9 @@ colors:
   ink: "#0F172A"
   slate-text: "#475569"
   muted-slate: "#526177"
-  indigo: "#4F46E5"
-  indigo-deep: "#4338CA"
-  indigo-on-soft: "#3730A3"
+  obsidian-blue: "#3B82F6"
+  obsidian-blue-deep: "#2563EB"
+  obsidian-on-soft: "#1E40AF"
   song-blue: "#1D5FA8"
   reading-violet: "#6A3FA0"
   scripture-amber: "#B65A00"
@@ -26,8 +26,8 @@ colors:
   night-line: "#23283D"
   night-ink: "#F8FAFC"
   night-muted: "#8B98AD"
-  night-indigo: "#5B5CE6"
-  night-indigo-text: "#A5B4FC"
+  night-blue: "#3B82F6"
+  night-blue-text: "#60A5FA"
   print-burgundy: "#86151B"
   hymnal-paper: "#FBF9F4"
   hymnal-pine: "#1F5F4A"
@@ -81,14 +81,14 @@ spacing:
   xl: "16px"
 components:
   button-primary:
-    backgroundColor: "{colors.indigo}"
+    backgroundColor: "{colors.obsidian-blue}"
     textColor: "{colors.panel-white}"
     typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "6px 14px"
     height: "32px"
   button-primary-hover:
-    backgroundColor: "{colors.indigo-deep}"
+    backgroundColor: "{colors.obsidian-blue-deep}"
   button-secondary:
     backgroundColor: "{colors.sunken-slate}"
     textColor: "{colors.ink}"
@@ -119,27 +119,27 @@ components:
 
 **Creative North Star: "The Sound Desk"**
 
-NauBrah's team app is a desk of clearly labelled controls that a volunteer works from while the service is going on. The interface stays quiet so the slides, the songs and the scripture are the brightest things on the screen. Cool slate surfaces hold the work, thin lines separate it, and one indigo marks the thing to press.
+NauBrah's team app is a desk of clearly labelled controls that a volunteer works from while the service is going on. The interface stays quiet so the slides, the songs and the scripture are the brightest things on the screen. Cool slate surfaces hold the work, thin lines separate it, and one Obsidian Blue marks the thing to press.
 
 It is a working tool, so familiar patterns win: tabs across the top, fields with labels, lists that open an editor, a preview that matches the projector exactly. Light is the default and dark is complete, because the same pages are used in an office and in a dim room.
 
-The other surfaces have their own worlds on purpose. Nau Mpro is a warm paper hymnal with pine green. The Bible reader is warm paper with sage. The Pastor page is a calm mist-teal column. Home is linen, thatch and hanging Bunong letters, and opens dark. The printed program is serif with burgundy headings. Do not carry the slate and indigo into them, or their colours into the team app.
+The other surfaces have their own worlds on purpose. Nau Mpro is a warm paper hymnal with pine green. The Bible reader is warm paper with sage. The Pastor page is a calm mist-teal column. Home is linen, thatch and hanging Bunong letters, and opens dark. The printed program is serif with burgundy headings. Do not carry the slate and Obsidian Blue into them, or their colours into the team app.
 
 **Key Characteristics:**
 - Cool slate canvas, white panels, thin outlines
-- One indigo accent for actions and selection
+- One Obsidian Blue accent for actions and selection
 - One control size per device
 - Small, plain type with a 12px floor
 - Slides shown exactly as the projector shows them
 
 ## Colors
 
-Cool, low-saturation slate with a single strong indigo. Components use the CSS tokens in `app/src/index.css`, never raw values.
+Deep obsidian blue surfaces with cool slate text and a single Obsidian Blue accent (#3B82F6). Components use the CSS tokens in `app/src/index.css`, never raw values.
 
 ### Primary
-- **Indigo** (#4F46E5; dark mode fill #5B5CE6): the main action, the current step and selection. Token `--accent`.
-- **Indigo Deep** (#4338CA): hover on indigo fills. Token `--accent-hover`.
-- **Night Indigo Text** (#A5B4FC): indigo as text, icons and focus rings in dark mode. Token `--accent-text`, which is #4F46E5 in light mode.
+- **Obsidian Blue** (#3B82F6, both modes): the main action, the current step and selection. Token `--accent`. White text on it passes contrast only at 600 weight; text-bearing fills use **Obsidian Blue Deep** (#2563EB) where a check fails.
+- **Obsidian Blue Deep** (#2563EB): hover on Obsidian Blue fills. Token `--accent-hover`.
+- **Obsidian Blue Text**: Obsidian Blue as text, icons and focus rings. Token `--accent-text`: #2563EB in light mode, #60A5FA in dark mode (both pass 4.5:1 on their canvas).
 
 ### Secondary
 - **Private Orange** (#C2410C on #FDE7D6): "Only me" items. Tokens `--private*`.
@@ -220,7 +220,7 @@ Known inconsistency: main buttons have 6px corners on the slide pages and are fu
 ### Buttons
 Compact and plain, named by their action.
 - **Size:** 32px high on desktop, 40px on phones, 6px by 14px padding.
-- **Primary:** indigo fill, white text, darker on hover. One main action per area.
+- **Primary:** Obsidian Blue fill, white text, Obsidian Blue Deep on hover. One main action per area.
 - **Secondary:** sunken slate fill, control outline, ink text.
 - **Disabled:** sunken fill with slate text, still readable.
 - **Focus:** a visible ring in `--focus`.
@@ -235,10 +235,10 @@ White panel, hairline outline, 14px padding, `--card-shadow` in light mode. Pane
 Sunken slate fill, 6 to 8px corners, 32px high on desktop, 44px on phones. Every field has a label. Dropdowns keep 30px on the right for their arrow.
 
 ### Navigation
-Text tabs at 600 weight in muted slate; the current page is in ink with an indigo underline. The phone menu lists every page and Sign in.
+Text tabs at 600 weight in muted slate; the current page is in ink with an Obsidian Blue underline. The phone menu lists every page and Sign in.
 
 ### Step tabs (signature)
-On phones, Lyric, Readings, Scripture, Builder and Service Slides show their steps in the top bar as one segmented control with an indigo marker, inside a 44px touch area.
+On phones, Lyric, Readings, Scripture, Builder and Service Slides show their steps in the top bar as one segmented control with an Obsidian Blue marker, inside a 44px touch area.
 
 ### Slide preview (signature)
 A 16:9 stage that uses the same layout code as the projector and the PowerPoint export. Its padding, text size and line breaks follow `CLAUDE.md` and are not styled per page.
@@ -259,4 +259,4 @@ A 16:9 stage that uses the same layout code as the projector and the PowerPoint 
 - **Don't** turn rows, cards or menu items into full pills.
 - **Don't** shrink, split or clip words on a slide.
 - **Don't** use the private orange (#C2410C) for anything except "Only me".
-- **Don't** bring the slate and indigo of the team app into Nau Mpro, the Bible reader, Home or the printed program.
+- **Don't** bring the slate and Obsidian Blue of the team app into Nau Mpro, the Bible reader, Home or the printed program.

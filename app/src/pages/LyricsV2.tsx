@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StepPill, useCarousel } from "../components/StepPill";
 import PptxGenJS from "pptxgenjs";
-import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground, solidColor } from "../lib/background";
 import { applyPhotoBackground, preparePhoto } from "../lib/pptx";
 import { photoTextColour } from "../lib/background";
 import type { Session } from "@supabase/supabase-js";
@@ -9,6 +9,7 @@ import { onAuthChange, selectAll, supabase, withTimeout } from "../lib/supabase"
 import SlideshowStrip from "../components/SlideshowStrip";
 import FormatCard from "../components/FormatCard";
 import FormatRow from "../components/FormatRow";
+import { breakAt } from "../lib/slideBreak";
 import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
@@ -99,7 +100,7 @@ export default function LyricsV2() {
   const [font, setFont] = useState<string>(draft?.font ?? "Arial");
   const [perSlide, setPerSlide] = useState<number>(draft?.perSlide ?? 4);
   const [customSize, setCustomSize] = useState<string>(draft?.customSize ?? "");
-  const [colorBg, setColorBg] = useState<string>(draft?.colorBg ?? "#213648");
+  const [colorBg, setColorBg] = useState<string>(draft?.colorBg ?? OBSIDIAN_BG);
   const [colorText, setColorText] = useState<string>(draft?.colorText ?? "#f5f2ea");
   // A background photo (none by default) and its dark layer (lib/background.ts)
   const [photo, setPhoto] = useState<string | null>(draft?.photo ?? null);
@@ -480,6 +481,14 @@ export default function LyricsV2() {
 
   // ---------- Editor helpers ----------
   // Shortcuts ("v1" → "Verse 1") and Title/Number lines move as you type
+  // Break+: a blank line at the cursor starts a new slide (the lyrics auto-split still runs on each part)
+  function breakLyrics() {
+    const ta = lyricsRef.current;
+    const r = breakAt(lyrics, ta?.selectionStart ?? lyrics.length);
+    if ("error" in r) { showToast(r.error, true); return; }
+    onLyricsChange(r.text, r.caret);
+  }
+
   function onLyricsChange(text: string, caret: number) {
     const expanded = expandShortcuts(text, caret);
     const taken = takeMetaLines(expanded.text, expanded.caret);
@@ -498,7 +507,7 @@ export default function LyricsV2() {
     const pptx = new PptxGenJS();
     pptx.layout = "LAYOUT_WIDE";
     pptx.title = deck.title || "Lyrics";
-    const bg = colorBg.replace("#", "");
+    const bg = solidColor(colorBg).replace("#", "");
     const fg = colorText.replace("#", "");
     // With a photo: the photo is the background, under a dark layer at the same strength as the preview
     const photoPath = await preparePhoto(photo);
@@ -774,6 +783,7 @@ export default function LyricsV2() {
                 onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
                 align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
                 valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
+                onBreak={breakLyrics}
               />
               <div className="lv2-lyrics-field">
                 <textarea
@@ -824,6 +834,7 @@ export default function LyricsV2() {
                 onSize={(n) => (n == null ? setCustomSize("") : setSizeClamped(n))}
                 align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
                 valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
+                onBreak={breakLyrics}
               />}
             </section>
           </div>

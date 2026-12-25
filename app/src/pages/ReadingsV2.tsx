@@ -16,6 +16,7 @@ import FormatCard, { type FormatCardProps } from "../components/FormatCard";
 import FormatRow from "../components/FormatRow";
 import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lists";
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
+import { breakAt } from "../lib/slideBreak";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
 import { PICKER_PRESETS } from "../lib/slides";
 
@@ -23,7 +24,7 @@ import { PICKER_PRESETS } from "../lib/slides";
 const READING_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 import { photoTextColour } from "../lib/background";
 import { downloadDeckPptx } from "../lib/pptx";
-import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground } from "../lib/background";
 import type { ProjDeck, ProjSlide } from "./Projector";
 import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
 
@@ -36,7 +37,7 @@ export interface Reading { id: string; number: string; title: string; subtitle: 
 export interface Category { id: string; name: string; sort: number }
 
 const SEED_CATEGORIES = ["Scripture", "Responsive Reading", "Prayer", "Declaration", "Church Orders", "Special Occasions", "Other"];
-const DEFAULT_LOOK: ReadingLook = { font: "Arial", perSlide: 4, customSize: 0, bg: "#213648", fg: "#f5f2ea", align: "left", valign: "auto" };
+const DEFAULT_LOOK: ReadingLook = { font: "Arial", perSlide: 4, customSize: 0, bg: OBSIDIAN_BG, fg: "#F1F5F9", align: "left", valign: "auto" };
 // Vertical position of the text block: Auto and Middle centre it, Top and Bottom anchor it
 const vOf = (v?: ReadingLook["valign"]): "flex-start" | "center" | "flex-end" => (v === "top" ? "flex-start" : v === "bottom" ? "flex-end" : "center");
 const PROJECTOR_KEY = "lyricsDeck";
@@ -447,6 +448,13 @@ export default function ReadingsV2() {
     onClear: clearFormat,
     lists: { active: activeListAt(content, sel.start, sel.end), onList: applyList },
     onReset: () => setContent(stripMarkers(content)),
+    // Break+: a blank line at the cursor starts a new slide (the auto-split still runs on each part)
+    onBreak: () => {
+      const at = liveSelection("rv2-content", content) ?? sel;
+      const r = breakAt(content, at.start);
+      if ("error" in r) say(r.error, true);
+      else put(r.text, r.caret, r.caret);
+    },
     align: { value: look.align ?? "left", options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as ReadingLook["align"] }) },
     valign: { value: look.valign ?? "auto", options: [{ v: "auto", label: "Auto", path: "" }, { v: "top", label: "Top", path: "" }, { v: "middle", label: "Middle", path: "" }, { v: "bottom", label: "Bottom", path: "" }], onChange: (v) => setLook({ ...look, valign: v as ReadingLook["valign"] }) },
   };

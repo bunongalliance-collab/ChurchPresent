@@ -15,7 +15,7 @@ import VisSwitch from "../components/VisSwitch";
 import { buildDeck, PICKER_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, SCRIPTURE_REF_BAND_PT, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_PAD_PCT, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
 import { applyPhotoBackground, breakRow, preparePhoto } from "../lib/pptx";
-import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground, solidColor } from "../lib/background";
 import PhotoBackground from "../components/PhotoBackground";
 import { photoTextColour } from "../lib/background";
 import { groupParagraphs, paragraphEnds, carryFormatting, carryFormattingSlides, carryLines, setColors, markVerses, setVerseMode, VERSE_SPLIT, contrastText, HIGHLIGHT_OPTIONS, parseRich, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
@@ -124,7 +124,7 @@ interface StudyData extends Look { slides: StudySlide[] }
 interface SavedStudy { id: string; title: string; reference: string; data: StudyData; owner?: string; church?: string; private?: boolean }   // private: Only me (supabase/plans-only-me.sql)
 
 const DEFAULT_LOOK: Look = {
-  font: "Arial", perSlide: 4, aspect: "16:9", bg: "#213648", fg: "#f5f2ea", verseNumbers: true, showLabels: false, verseNewLines: false,
+  font: "Arial", perSlide: 4, aspect: "16:9", bg: OBSIDIAN_BG, fg: "#F1F5F9", verseNumbers: true, showLabels: false, verseNewLines: false,
   numColor: "#f2c14e", labelColor: "#f2c14e", customSize: 0, align: "left", valign: "auto",
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -791,6 +791,26 @@ export default function Scripture() {
     setSlides((cur) => cur.filter((s) => s.id !== id));
     if (selectedId === id) setSelectedId("");
   }
+  // Break+: splits the selected slide at the cursor into two slides (both keep its format).
+  // Refuses when a half would be empty, or when the cut would leave a bold / italic / underline / colour mark open.
+  function breakSlide() {
+    if (!selected) return;
+    const at = liveSelection("sc-text", selected.text) ?? sel;
+    const before = selected.text.slice(0, at.start).replace(/\s+$/, "");
+    const after = selected.text.slice(at.start).replace(/^\s+/, "");
+    if (!before.trim() || !after.trim()) { say("Put the cursor between two words or lines in the text, then press Break+.", true); return; }
+    const open = ["**", "~~", "__"].some((tok) => before.split(tok).length % 2 === 0);
+    if (open) { say("Move the cursor out of the bold, italic or underlined text, then press Break+.", true); return; }
+    const id = uid();
+    setSlides((cur) => {
+      const i = cur.findIndex((s) => s.id === selected.id);
+      if (i < 0) return cur;
+      const first = { ...cur[i], text: before };
+      const second = { ...cur[i], id, text: after };
+      return [...cur.slice(0, i), first, second, ...cur.slice(i + 1)];
+    });
+    setSelectedId(id);
+  }
 
   // ---------- Fetch ----------
   async function fetchPassage() {
@@ -968,6 +988,7 @@ export default function Scripture() {
     onClear: clearMarkers,
     onReset: () => update(selected.id, { fmt: selected.fmt?.read ? { read: true } : undefined, text: stripMarkers(selected.text) }),
     lists: { active: activeListAt(selected.text, sel.start, sel.end), onList: applyList },
+    onBreak: breakSlide,
   } : null;
 
   return (
@@ -1297,11 +1318,11 @@ export default function Scripture() {
                       <div className="sc-presets" role="group" aria-label="Recommended colours">
                         {SCRIPTURE_THEMES.map((p) => (
                           <button key={p.name} type="button" className={`sc-preset${look.bg === p.bg && look.fg === p.fg ? " on" : ""}`} title={p.name} aria-label={p.name}
-                            style={{ background: p.bg, color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
+                            style={{ background: slideBackground(p.bg), color: p.fg }} onClick={() => setLook({ ...look, bg: p.bg, fg: p.fg })}>Aa</button>
                         ))}
                       </div>
                       <div className="sc-colors">
-                        <label>Background <input type="color" value={look.bg} onChange={(e) => setLook({ ...look, bg: e.target.value })} /></label>
+                        <label>Background <input type="color" value={solidColor(look.bg)} onChange={(e) => setLook({ ...look, bg: e.target.value })} /></label>
                         <label>Text <input type="color" value={look.fg} onChange={(e) => setLook({ ...look, fg: e.target.value })} /></label>
                         <label>Verse number <input type="color" value={look.numColor} onChange={(e) => setLook({ ...look, numColor: e.target.value })} /></label>
                         <label>Title <input type="color" value={look.labelColor} onChange={(e) => setLook({ ...look, labelColor: e.target.value })} /></label>

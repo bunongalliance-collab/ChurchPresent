@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { FormatCardProps } from "./FormatCard";
 import PhotoBackground from "./PhotoBackground";
-import { DEFAULT_SCRIM } from "../lib/background";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 
 // The desktop format row: the controls used most (marks, lists, verse, text colours, size) sit in one
 // row above the text box, one click away. The rest (highlight, theme, align, auto size, clear, reset)
@@ -152,6 +152,10 @@ export default function FormatRow(p: FormatCardProps) {
         <button type="button" className="fr-btn fr-reset" title="Reset this slide" onClick={p.onReset}>Reset</button>
       )}
 
+      {p.onBreak && (
+        <button type="button" className="fr-btn fr-break" title="Break+: start a new slide at the cursor" onMouseDown={keepSelection} onClick={p.onBreak}>Break+</button>
+      )}
+
       <button type="button" className="fr-btn fr-style" aria-expanded={menu} aria-haspopup="menu" aria-pressed={menu} onClick={() => setMenu((m) => !m)}>
         Style <span aria-hidden="true">▾</span>
       </button>
@@ -164,7 +168,7 @@ export default function FormatRow(p: FormatCardProps) {
               const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
               return (
                 <button key={t.name} type="button" className="fr-theme" aria-pressed={on} aria-label={t.name} title={t.name} onClick={() => p.onTheme(t)}>
-                  <span className="fr-theme-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
+                  <span className="fr-theme-dot" style={{ background: slideBackground(t.bg), color: t.fg }}>Aa</span>
                   <span>{t.name}</span>
                 </button>
               );
@@ -229,7 +233,7 @@ export default function FormatRow(p: FormatCardProps) {
                   const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
                   return (
                     <button key={t.name} type="button" className="fr-swatch" aria-pressed={on} aria-label={`${t.name} theme`} title={t.name}
-                      style={{ background: t.bg, color: t.fg }} onClick={() => p.onTheme(t)} />
+                      style={{ background: slideBackground(t.bg), color: t.fg }} onClick={() => p.onTheme(t)} />
                   );
                 })}
               </>

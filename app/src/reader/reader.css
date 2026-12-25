@@ -5,16 +5,16 @@
 @font-face { font-family: "Noto Serif"; src: url("/fonts/NotoSerif-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
 
 .nm {
-  --nm-paper: #fbf9f4;      /* warm white page */
-  --nm-panel: #f5f2ea;      /* bars and the song list */
+  --nm-paper: #EFF4FB;      /* warm white page */
+  --nm-panel: #F3F7FD;      /* bars and the song list */
   --nm-sheet: #ffffff;      /* behind the scans */
-  --nm-ink: #23221d;
-  --nm-muted: #6b695e;
-  --nm-rule: #e3dfd3;
-  --nm-green: #1F5F4A;   /* the reader's accent (Pine) */
-  --nm-green-soft: #E3EEE8;
-  --nm-on-green: #fbf9f4;
-  --nm-shadow: rgb(35 34 29 / 0.14);
+  --nm-ink: #0B1730;
+  --nm-muted: #475569;
+  --nm-rule: #DBE4F0;
+  --nm-green: #2563EB;   /* the reader's accent (Obsidian Blue, text-safe) */
+  --nm-green-soft: #DBEAFE;
+  --nm-on-green: #FFFFFF;
+  --nm-shadow: rgb(11 23 48 / 0.14);
   --nm-serif: "Alegreya", "Noto Serif", Georgia, "Times New Roman", serif;
   --nm-sans: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --nm-tap: 36px;
@@ -25,8 +25,8 @@
   --accent: var(--nm-green); --accent-text: var(--nm-green); --accent-hover: var(--nm-green); --accent-soft: var(--nm-green-soft); --on-accent: var(--nm-on-green); --on-soft: var(--nm-ink);
 }
 [data-theme="dark"] .nm {
-  --nm-paper: #1b1c19; --nm-panel: #222420; --nm-sheet: #f3f0e8; --nm-ink: #e8e5da; --nm-muted: #a4a193;
-  --nm-rule: #353731; --nm-green: #7FC4A8; --nm-green-soft: #263329; --nm-on-green: #1b1c19; --nm-shadow: rgb(0 0 0 / 0.4);
+  --nm-paper: #060912; --nm-panel: #0B1120; --nm-sheet: #121C33; --nm-ink: #F1F5F9; --nm-muted: #94A3B8;
+  --nm-rule: #1E2A44; --nm-green: #60A5FA; --nm-green-soft: #13254A; --nm-on-green: #060912; --nm-shadow: rgb(0 0 0 / 0.4);
 }
 
 html, body, #root { height: 100%; }

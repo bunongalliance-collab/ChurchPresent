@@ -12,9 +12,9 @@ export function breakRow(runs: { text: string; options: Record<string, unknown> 
   else runs[runs.length - 1].text += " ";
 }
 import type { ProjDeck } from "../pages/Projector";
-import { clampScrim, coverPhoto, safePhotoUrl } from "./background";
+import { clampScrim, coverPhoto, safePhotoUrl, solidColor } from "./background";
 
-const hex = (c: string) => c.replace("#", "");
+const hex = (c: string) => solidColor(c).replace("#", "");
 
 // The photo for a PowerPoint background, cropped to 16:9 first (PowerPoint would stretch the original).
 // If the crop fails, the original address is used. Returns null when there is no photo.

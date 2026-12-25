@@ -4,7 +4,7 @@ import { contrastText } from "../lib/richtext";
 import type { ListKind } from "../lib/lists";
 import { trackKeyboard } from "../lib/keyboard";
 import PhotoBackground from "./PhotoBackground";
-import { DEFAULT_SCRIM } from "../lib/background";
+import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
 
 // The phone format card (approved sample): one slim bar at the bottom of the editor, and one sheet
 // for everything else. Shown on phones only; the desktop format panel stays as it is.
@@ -40,6 +40,8 @@ export type FormatCardProps = {
   valign?: { value: string; options: Option[]; onChange: (v: string) => void };  // vertical position: Auto, Top, Middle, Bottom
   onClear?: () => void;
   onReset?: () => void;
+  onBreak?: () => void;                // Scripture: Break+ splits the slide at the cursor
+
   lists?: { active: ListKind | null; onList: (k: ListKind) => void };  // bulleted and numbered list buttons
   barThemeSize?: boolean;              // Lyric: Theme and Size buttons on the bar, each opening its own tab
   onPresent?: () => void;              // phones: a floating Present button above the bar, within thumb reach
@@ -153,7 +155,7 @@ export default function FormatCard(p: FormatCardProps) {
         const on = sameHex(t.bg, p.theme.bg) && sameHex(t.fg, p.theme.fg);
         return (
           <button key={t.name} type="button" className="fc-chip" aria-pressed={on} aria-label={t.name} onClick={() => { p.onTheme(t); setOpen(null); }}>
-            <span className="fc-dot" style={{ background: t.bg, color: t.fg }}>Aa</span>
+            <span className="fc-dot" style={{ background: slideBackground(t.bg), color: t.fg }}>Aa</span>
           </button>
         );
       })}
@@ -178,7 +180,7 @@ export default function FormatCard(p: FormatCardProps) {
           <>
             <button type="button" className="fc-btn fc-theme-btn" aria-label="Theme" aria-expanded={open === "theme"} aria-controls="fc-sheet"
               onClick={() => (open === "theme" ? setOpen(null) : show("theme"))}>
-              <span className="fc-theme-dot" style={{ background: p.theme.bg, color: p.theme.fg }} aria-hidden="true">Aa</span>
+              <span className="fc-theme-dot" style={{ background: slideBackground(p.theme.bg), color: p.theme.fg }} aria-hidden="true">Aa</span>
             </button>
             <button type="button" className="fc-btn fc-size-btn fc-hide-kb" aria-label="Text size" aria-expanded={open === "size"} aria-controls="fc-sheet"
               onClick={() => (open === "size" ? setOpen(null) : show("size"))}>Sz</button>
@@ -351,6 +353,7 @@ export default function FormatCard(p: FormatCardProps) {
                 </>
               )}
               {p.onClear && <button type="button" className="fc-row" onMouseDown={keepSelection} onClick={() => { p.onClear!(); setOpen(null); }}>Clear formatting of selection</button>}
+              {p.onBreak && <button type="button" className="fc-row" onMouseDown={keepSelection} onClick={() => { p.onBreak!(); setOpen(null); }}>Break+: new slide at the cursor</button>}
               {p.onReset && <button type="button" className="fc-row fc-danger" onClick={() => { p.onReset!(); setOpen(null); }}>Reset this slide</button>}
             </div>
           </div>

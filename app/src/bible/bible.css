@@ -1,8 +1,8 @@
 /* Bunong Bible reader. Its own page, so it does not use the team app's index.css.
    Layout: one centred reading column (720px), header aligned to it; panels are bottom sheets on phones, centred dialogs on desktop. */
 :root {
-  --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --muted: #6b665c; --line: #e6e1d6;
-  --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a35a39; --gold: #b08a2e; --hl: #f4e7b8;
+  --bg: #EFF4FB; --surface: #ffffff; --fg: #0B1730; --muted: #475569; --line: #DBE4F0;
+  --sage: #2563EB; --sage-soft: #DBEAFE; --clay: #a35a39; --gold: #b08a2e; --hl: #f4e7b8;
   --scrim: rgba(38, 36, 31, .32); --shadow: rgba(0, 0, 0, .12);
   --fb: #1877F2; --fb-hover: #0F63D6; --on-fb: #ffffff;   /* Facebook's own blue, for Facebook buttons only */
   --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
@@ -12,15 +12,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --muted: #C2BBB4; --line: #48423E;
-    --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
+    --bg: #060912; --surface: #0B1120; --fg: #F1F5F9; --muted: #94A3B8; --line: #1E2A44;
+    --sage: #60A5FA; --sage-soft: #13254A; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
     --scrim: rgba(10, 9, 8, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
   --fb: #1877F2; --fb-hover: #3B8CF5; --on-fb: #ffffff;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --muted: #C2BBB4; --line: #48423E;
-  --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
+  --bg: #060912; --surface: #0B1120; --fg: #F1F5F9; --muted: #94A3B8; --line: #1E2A44;
+  --sage: #60A5FA; --sage-soft: #13254A; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35;
   --scrim: rgba(10, 9, 8, .6); --shadow: rgba(0, 0, 0, .4); color-scheme: dark;
 }
 

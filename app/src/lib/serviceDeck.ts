@@ -11,7 +11,7 @@ import type { Row } from "../pages/Program";
 // The service's slides, built from the Program's order of worship. Shared by the Service Slides page and the
 // Program page (Start service, Print slides), so both build exactly the same deck.
 
-export const SERVICE_BG = "#213648";
+export const SERVICE_BG = "obsidian";
 export const SERVICE_FG = "#f5f2ea";
 export const SERVICE_FONT = "Arial";
 const BG = SERVICE_BG;

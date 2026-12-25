@@ -17,7 +17,7 @@ import { programLinks } from "../lib/orderLines";
 import { StepPill, useCarousel } from "../components/StepPill";
 import PhotoBackground from "../components/PhotoBackground";
 import { photoTextColour } from "../lib/background";
-import { DEFAULT_SCRIM, slideBackground } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground } from "../lib/background";
 
 // Formatted segments for the projector and preview, from the slide text
 const toSegs = (rows: string[]): Seg[][] => rows.map((r) => parseRich(r).map((seg) => ({
@@ -102,7 +102,7 @@ export interface Presentation {
 interface LibrarySong { id: string; title: string; number: string; lyrics: string; look?: Partial<Settings> & { bg?: string; fg?: string; customSize?: number } }
 
 const DEFAULT_SETTINGS: Settings = {
-  font: "Arial", perSlide: 4, bg: "#213648", fg: "#f5f2ea", showLabels: true, removeRepeats: false,
+  font: "Arial", perSlide: 4, bg: OBSIDIAN_BG, fg: "#F1F5F9", showLabels: true, removeRepeats: false,
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
 const DRAFT_KEY = "builderDraft";
@@ -453,7 +453,7 @@ export default function Builder() {
   // Add a saved scripture study to the sequence, with its slides built the same way as on the scripture page
   function addScripture(study: RecentStudy, quiet = false): boolean {
     const d = study.data as { slides?: { kind: "passage" | "custom" | "questions"; title: string; text: string }[] } & Record<string, unknown>;
-    const look = { font: "Arial", perSlide: 4, aspect: "16:9", bg: "#213648", fg: "#f5f2ea", verseNumbers: true, showLabels: false, numColor: "#f2c14e", labelColor: "#f2c14e", ...d };
+    const look = { font: "Arial", perSlide: 4, aspect: "16:9", bg: OBSIDIAN_BG, fg: "#F1F5F9", verseNumbers: true, showLabels: false, numColor: "#f2c14e", labelColor: "#f2c14e", ...d };
     const out = buildOutput((d.slides ?? []) as never, look as never);
     if (!out.slides.length) { say("That study has no text yet."); return false; }
     const item: ScriptureItem = {

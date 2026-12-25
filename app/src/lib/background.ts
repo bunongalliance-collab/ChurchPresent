@@ -59,12 +59,29 @@ export function clampScrim(scrim: number | null | undefined): number {
   return Math.min(MAX_SCRIM, Math.max(0, scrim));
 }
 
-// The CSS background for a slide. With no photo it is the colour alone, exactly as before.
+// Obsidian slide backgrounds: each theme is a token with its own gradient and a solid fallback
+// (the solid one is used for export and anywhere a plain colour is needed; saved decks keep their own colour).
+export const OBSIDIAN_BG = "obsidian";
+const OBSIDIAN_FILLS: Record<string, { css: string; solid: string }> = {
+  obsidian: { css: "radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%), #060912", solid: "#091124" },
+  "obsidian-slate": { css: "linear-gradient(160deg, #1e293b 0%, #0f172a 55%, #050811 100%), #060912", solid: "#0f172a" },
+  "obsidian-ember": { css: "radial-gradient(circle at 80% 15%, #3b2412 0%, #1a1009 62%, #050811 100%), #060912", solid: "#1a1009" },
+  "obsidian-emerald": { css: "radial-gradient(circle at 20% 85%, #123d33 0%, #0a1f1b 65%, #050811 100%), #060912", solid: "#0a1f1b" },
+  "obsidian-violet": { css: "radial-gradient(circle at 75% 20%, #2e2157 0%, #120d26 65%, #050811 100%), #060912", solid: "#120d26" },
+};
+export const OBSIDIAN_GRADIENT = OBSIDIAN_FILLS.obsidian.css;
+export const OBSIDIAN_SOLID = "#091124";
+const fillOf = (c: string) => (Object.prototype.hasOwnProperty.call(OBSIDIAN_FILLS, c) ? OBSIDIAN_FILLS[c] : undefined);
+export const isObsidian = (c: string) => fillOf(c) !== undefined;
+export const solidColor = (c: string) => fillOf(c)?.solid ?? c;
+
+// The CSS background for a slide. With no photo it is the colour alone (or the Obsidian gradient).
 export function slideBackground(color: string, photo?: string | null, scrim?: number | null): string {
+  const fill = fillOf(color)?.css ?? color;
   const url = safePhotoUrl(photo);
-  if (!url) return color;
+  if (!url) return fill;
   const s = clampScrim(scrim);
-  return `linear-gradient(rgba(0, 0, 0, ${s}), rgba(0, 0, 0, ${s})), url("${url}") center / cover no-repeat, ${color}`;
+  return `linear-gradient(rgba(0, 0, 0, ${s}), rgba(0, 0, 0, ${s})), url("${url}") center / cover no-repeat, ${fill}`;
 }
 
 // The photo cropped to the slide's 16:9 shape, as a JPEG data address (the same crop the preview uses: fill, centred).

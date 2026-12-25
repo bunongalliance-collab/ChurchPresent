@@ -589,24 +589,18 @@ export function parseBulk(text: string): ParsedSong[] {
     .filter((s) => s.lyrics);
 }
 
-// Recommended background and text colour combinations (they read clearly from the back of a room)
+// Slide themes: Obsidian only. Each theme has its own background (gradient shape and colour) and its own text colour.
+// Saved slides keep their own colours, so changing this list only changes what the picker offers.
 export const COLOR_PRESETS: { name: string; bg: string; fg: string; num: string }[] = [
-  { name: "Navy and cream", bg: "#213648", fg: "#F5F2EA", num: "#F2C14E" },
-  { name: "Black and white", bg: "#000000", fg: "#FFFFFF", num: "#FFC857" },
-  { name: "Black and yellow", bg: "#000000", fg: "#FFD54A", num: "#FFFFFF" },
-  { name: "Deep green and cream", bg: "#0F3B2E", fg: "#F4F1DE", num: "#E9B44C" },
-  { name: "Deep blue and gold", bg: "#0B2545", fg: "#FFD166", num: "#7EC8E3" },
-  { name: "Maroon and white", bg: "#5C1A1B", fg: "#F7F3EA", num: "#F6C6A8" },
-  { name: "Charcoal and light", bg: "#2B2B2B", fg: "#EDEDED", num: "#7FD1B9" },
-  { name: "Cream and brown", bg: "#F3E7C9", fg: "#3A2B12", num: "#B5452D" },
-  { name: "White and navy", bg: "#FFFFFF", fg: "#1B2A41", num: "#C2410C" },
-  { name: "Pale green and green", bg: "#E8F1EC", fg: "#1F5F4A", num: "#B5452D" },
+  { name: "Obsidian", bg: "obsidian", fg: "#F1F5F9", num: "#F59E0B" },
+  { name: "Obsidian slate", bg: "obsidian-slate", fg: "#E2E8F0", num: "#93C5FD" },
+  { name: "Obsidian ember", bg: "obsidian-ember", fg: "#FDE7C8", num: "#FB923C" },
+  { name: "Obsidian emerald", bg: "obsidian-emerald", fg: "#D1FAE5", num: "#5EEAD4" },
+  { name: "Obsidian violet", bg: "obsidian-violet", fg: "#EDE9FE", num: "#C4B5FD" },
 ];
 
-// The themes shown in the picker: five, one per main colour. Saved slides keep their own colours, so
-// removing a theme here only hides it from the picker.
-const PICKER_THEME_NAMES = ["White and navy", "Cream and brown", "Navy and cream", "Deep green and cream", "Charcoal and light"];
-export const PICKER_PRESETS = COLOR_PRESETS.filter((p) => PICKER_THEME_NAMES.includes(p.name));
+// The themes shown in the picker: all the Obsidian options above.
+export const PICKER_PRESETS = COLOR_PRESETS;
 
 // Scripture slides: one text block that wraps at word boundaries, with 10 px padding (about 8 pt on the
 // 960 pt slide) and a band at the bottom for the reference.

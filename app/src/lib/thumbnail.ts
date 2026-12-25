@@ -26,14 +26,14 @@ export const DATE_RE = new RegExp(`\\b((?:(?:Sunday|Monday|Tuesday|Wednesday|Thu
 export const STYLES: Record<string, any> = {
   bold: {
     label: "Bold circle",
-    colors: { bg: "#1f4f8a", text: "#ffffff", hi: "#f5c542" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#f5c542" },
     bgGradient: true, glow: 0.06,
     photo: { x: W - SAFE - 460, y: (H - 460) / 2, w: 460, h: 460 }, mode: "circle",
     layout: { x: SAFE, width: 600, align: "left", anchor: "top" },
   },
   fade: {
     label: "Full-bleed fade",
-    colors: { bg: "#213648", text: "#e4e3e2", hi: "#b9955f" },
+    colors: { bg: "#091124", text: "#e4e3e2", hi: "#b9955f" },
     bgGradient: true, glow: 0, texture: true,
     photo: { x: 560, y: 0, w: 720, h: 720 }, mode: "fade-left",
     layout: { x: SAFE, width: 460, align: "left", anchor: "center" },
@@ -47,7 +47,7 @@ export const STYLES: Record<string, any> = {
   },
   duo: {
     label: "Navy duotone",
-    colors: { bg: "#1d2f4a", text: "#ffffff", hi: "#f2c14e" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#f2c14e" },
     bgGradient: false, glow: 0, texture: true,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "duotone",
     front: (c, colors) => {
@@ -62,7 +62,7 @@ export const STYLES: Record<string, any> = {
   },
   diag: {
     label: "Diagonal band",
-    colors: { bg: "#111418", text: "#ffffff", hi: "#ffd166" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#ffd166" },
     bgGradient: false, glow: 0,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "rect",
     front: (c, colors) => {
@@ -82,7 +82,7 @@ export const STYLES: Record<string, any> = {
   },
   glass: {
     label: "Glass card",
-    colors: { bg: "#1b1f3b", text: "#ffffff", hi: "#ffc857" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#ffc857" },
     bgGradient: true, glow: 0,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "rect",
     front: (c, colors) => {
@@ -111,7 +111,7 @@ export const STYLES: Record<string, any> = {
   },
   poster: {
     label: "Bold poster",
-    colors: { bg: "#0b0b0b", text: "#ffffff", hi: "#ff3b30" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#ff3b30" },
     bgGradient: false, glow: 0,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "rect",
     front: (c, colors) => {
@@ -126,14 +126,14 @@ export const STYLES: Record<string, any> = {
   },
   duoSplit: {
     label: "Duotone split",
-    colors: { bg: "#1d2f4a", text: "#ffffff", hi: "#f2c14e" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#f2c14e" },
     bgGradient: true, glow: 0, texture: true,
     photo: { x: 620, y: 0, w: 660, h: 720 }, mode: "duotone-left",
     layout: { x: SAFE, width: 500, align: "left", anchor: "center", upper: true, titleSize: 84, titleWeight: 800, titleFx: { shadow: true } },
   },
   duoFrame: {
     label: "Gold frame",
-    colors: { bg: "#17263b", text: "#ffffff", hi: "#d4a955" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#d4a955" },
     bgGradient: false, glow: 0, texture: true,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "duotone",
     front: (c, colors) => {
@@ -150,14 +150,14 @@ export const STYLES: Record<string, any> = {
   },
   fadeRight: {
     label: "Fade right",
-    colors: { bg: "#16202c", text: "#eef1f5", hi: "#e0b15c" },
+    colors: { bg: "#091124", text: "#eef1f5", hi: "#e0b15c" },
     bgGradient: true, glow: 0, texture: true,
     photo: { x: 0, y: 0, w: 720, h: 720 }, mode: "fade-right",
     layout: { x: W - SAFE - 520, width: 520, align: "left", anchor: "center", titleFx: { shadow: true } },
   },
   glassBand: {
     label: "Glass band",
-    colors: { bg: "#14213d", text: "#ffffff", hi: "#f7c873" },
+    colors: { bg: "#091124", text: "#ffffff", hi: "#f7c873" },
     bgGradient: true, glow: 0,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "rect",
     front: (c, colors) => {
@@ -181,22 +181,22 @@ export const STYLES: Record<string, any> = {
   },
   seriesStandard: {
     label: "Series standard",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: 640, y: 0, w: 640, h: 720 }, mode: "duotone-left",
     layout: { x: SAFE, width: 500, align: "left", anchor: "center", upper: true, titleSize: 80, titleWeight: 800, titleFx: { shadow: true }, verseGold: true, badgeColor: "#F2C14E" },
   },
   seriesMirror: {
     label: "Series mirror",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: 0, y: 0, w: 640, h: 720 }, mode: "duotone-right",
     layout: { x: W - SAFE - 500, width: 500, align: "right", anchor: "center", upper: true, titleSize: 80, titleWeight: 800, titleFx: { shadow: true }, verseGold: true, badgeColor: "#F2C14E" },
   },
   seriesCentered: {
     label: "Series centered",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: 320, y: 0, w: 640, h: 720 }, mode: "duotone-both",
     front: (c, colors) => {
       c.fillStyle = lin(c, 0, H, 0, H * 0.45, [
@@ -209,15 +209,15 @@ export const STYLES: Record<string, any> = {
   },
   seriesBottom: {
     label: "Series low portrait",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: 480, y: 0, w: 800, h: 560 }, mode: "duotone",
     layout: { x: SAFE, width: 700, align: "left", anchor: "bottom", upper: true, titleSize: 80, titleWeight: 800, titleFx: { shadow: true }, verseGold: true, badgeColor: "#F2C14E" },
   },
   seriesFrame: {
     label: "Series framed",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: 640, y: 0, w: 640, h: 720 }, mode: "duotone-left",
     front: (c, colors) => {
       c.strokeStyle = colors.hi;
@@ -228,15 +228,15 @@ export const STYLES: Record<string, any> = {
   },
   naturalFade: {
     label: "Natural fade",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: 620, y: 0, w: 660, h: 720 }, mode: "fade-left",
     layout: { x: SAFE, width: 480, align: "left", anchor: "center", upper: true, titleSize: 80, titleWeight: 800, titleFx: { shadow: true }, verseGold: true, badgeColor: "#F2C14E" },
   },
   naturalArch: {
     label: "Natural arch",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: W - SAFE - 440, y: SAFE, w: 440, h: H - 2 * SAFE }, mode: "arch",
     back: (c, colors, b) => {
       archPath(c, { x: b.x - 14, y: b.y - 14, w: b.w + 28, h: b.h + 28 });
@@ -247,14 +247,14 @@ export const STYLES: Record<string, any> = {
   },
   naturalCircle: {
     label: "Natural circle",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
-    bgGradient: false, bgTo: "#1D2F4A", glow: 0, texture: true,
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
+    bgGradient: false, bgTo: "#091124", glow: 0, texture: true,
     photo: { x: W - SAFE - 460, y: (H - 460) / 2, w: 460, h: 460 }, mode: "circle",
     layout: { x: SAFE, width: 600, align: "left", anchor: "center", upper: true, titleSize: 80, titleWeight: 800, titleFx: { shadow: true }, verseGold: true, badgeColor: "#F2C14E" },
   },
   naturalFull: {
     label: "Natural full-bleed",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
     bgGradient: false, glow: 0,
     photo: { x: 0, y: 0, w: W, h: H }, mode: "rect",
     front: (c, colors) => {
@@ -270,7 +270,7 @@ export const STYLES: Record<string, any> = {
   },
   naturalBottom: {
     label: "Natural bottom fade",
-    colors: { bg: "#213648", text: "#F5F2EA", hi: "#B9955F" },
+    colors: { bg: "#091124", text: "#F5F2EA", hi: "#B9955F" },
     bgGradient: false, glow: 0,
     photo: { x: 640, y: 0, w: 640, h: 480 }, mode: "fade-bottom",
     layout: { x: SAFE, width: 520, align: "left", anchor: "bottom", upper: true, titleSize: 84, titleWeight: 800, titleFx: { shadow: true }, verseGold: true, badgeColor: "#F2C14E" },
@@ -730,7 +730,12 @@ export function renderTo(c: any, key: string, cw: number, ch: number, data: any,
   const s = STYLES[key];
   c.setTransform(cw / W, 0, 0, ch / H, 0, 0);
 
-  if (s.bgTo) {
+  if (colors.bg.toLowerCase() === "#091124") {
+    // Obsidian: the same radial gradient as the slides (centre 20% 18%, #14264a to #091124 to #050811)
+    const g = c.createRadialGradient(W * 0.2, H * 0.18, 0, W * 0.2, H * 0.18, Math.hypot(W * 0.8, H * 0.82));
+    g.addColorStop(0, "#14264a"); g.addColorStop(0.68, "#091124"); g.addColorStop(1, "#050811");
+    c.fillStyle = g;
+  } else if (s.bgTo) {
     c.fillStyle = lin(c, 0, 0, W, H, [[0, colors.bg], [1, s.bgTo]]);
   } else if (s.bgGradient) {
     const g = c.createLinearGradient(0, 0, W, H);
