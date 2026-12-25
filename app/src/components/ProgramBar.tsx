@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ProgramInfo, SaveState } from "../lib/programs";
 import { canDeleteWork } from "../lib/church";
 
@@ -11,6 +11,7 @@ interface Props {
   onOpen: (p: ProgramInfo) => void; onNew: (from: "copy" | "blank" | ProgramInfo) => void; onDelete: () => Promise<string | null>;
   onTheirs: () => void; onMine: () => void;
   onPublish: () => void; publishing: boolean;
+  actions?: ReactNode;   // buttons shown in this row, before New program (Start service, Download PDF)
 }
 
 const short = (iso: string) => new Date(iso + "T12:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -71,6 +72,7 @@ export default function ProgramBar(p: Props) {
           <button className="pgb-arrow" aria-label="Next program" disabled={i < 0 || i >= p.list.length - 1} onClick={() => p.onOpen(p.list[i + 1])}><Chevron d="M9 5l7 7-7 7" /></button>
         </div>
         <span className={`pgb-saved${p.state === "error" ? " err" : ""}`} role="status">{status}</span>
+        {p.actions}
         <button className="pgb-new" aria-haspopup="menu" aria-expanded={menu === "new"} disabled={!p.current} onClick={() => setMenu(menu === "new" ? "" : "new")}>New program</button>
         <button className="pgb-pub" onClick={p.onPublish} disabled={p.publishing || !p.current} title="Shows this order of worship and its songs at the top of the Nau Mpro App">{p.publishing ? "Publishing…" : "Publish to Nau Mpro App"}</button>
         {menu === "list" && (

@@ -2855,6 +2855,8 @@ button.tm-link { background: none; border: 0; padding: 0; color: var(--accent-te
 .pgb-tag { border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; background: var(--sunken); color: var(--text); }
 .pgb-tag.pub { background: var(--accent-hover); color: var(--on-accent); }
 .pgb-saved { flex: 1 1 220px; min-width: 0; color: var(--muted); font-size: 0.88rem; }
+.pgb .pg-btn:not(#pgb-x) { min-height: 36px; font-size: 0.9rem; }
+.pgb .pg-btn.primary:not(#pgb-x) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .pgb-saved b { color: var(--text); font-weight: 600; }
 .pgb-saved.err { color: var(--danger); }
 .pgb button.pgb-new:not(#pgb-x) { min-height: 36px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--accent-text); font-weight: 600; }

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { supabase } from "../lib/supabase";
 import { canEdit, saveChurchId, useChurch } from "../lib/church";
 import { shownInChurch, useRecheck } from "../lib/access";
@@ -15,7 +14,7 @@ import { toast } from "../lib/toast";
 import { useSharedProgram } from "../lib/programs";
 import { loadSermonPlans, withSermonTitle } from "../lib/sermonPlan";
 import ProgramBar from "../components/ProgramBar";
-import { PROJECTOR_KEY, moveToOtherScreen, renderStage, type ProjDeck } from "./Projector";
+import { PROJECTOR_KEY, moveToOtherScreen } from "./Projector";
 import { buildProgramDeck } from "../lib/serviceDeck";
 import { endLiveRow, readLocalService, startLiveRow, writeLocalService, type LocalService } from "../lib/liveService";
 
@@ -289,22 +288,6 @@ export default function Program() {
     });
   }, [planTitle, d.date]);
 
-  // Print: builds the brochure PDF and opens it in a new tab, ready to print. The tab opens straight from the
-  // click (so it is not blocked as a pop-up) and shows the PDF once it is made.
-  async function printBrochure() {
-    const tab = window.open("", "_blank");
-    setStatus("Making the PDF…");
-    try {
-      const bytes = await buildProgramPdf(pdfDraft, logo, coverDate);
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
-      if (tab) tab.location.href = url; else window.open(url, "_blank");
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      setStatus("The brochure opened in a new tab, ready to print.");
-    } catch (err) {
-      tab?.close();
-      setStatus(`Could not make the PDF: ${err instanceof Error ? err.message : "unknown error"}`);
-    }
-  }
   const setStep = (i: number, patch: Partial<Step>) => set("steps", d.steps.map((s, k) => (k === i ? { ...s, ...patch } : s)));
   const setList = (key: "weekLines" | "announcements", i: number, v: string) => set(key, d[key].map((x, k) => (k === i ? v : x)));
   // Announcements: no limit
@@ -386,13 +369,6 @@ export default function Program() {
   const [starting, setStarting] = useState(false);
   // The service running on this computer, for this church (saved in this browser; lib/liveService.ts)
   const [local, setLocal] = useState<LocalService | null>(readLocalService);
-  // Print slides: the deck is drawn into the page for a moment, the print dialog opens, then the copy is cleared
-  const [printDeck, setPrintDeck] = useState<ProjDeck | null>(null);
-  useEffect(() => {
-    if (!printDeck) return;
-    const t = window.setTimeout(() => { window.print(); setPrintDeck(null); }, 300);
-    return () => window.clearTimeout(t);
-  }, [printDeck]);
   async function startService() {
     if (starting) return;
     // Both windows open straight from the click (browsers block pop-ups opened after a wait), then fill in once built
@@ -439,11 +415,6 @@ export default function Program() {
     }
     setStatus(`Service ended.${note}`);
   }
-  async function printSlides() {
-    const { deck } = await buildProgramDeck(d);
-    if (!deck) { setStatus("Nothing to print yet. Add items to the order of worship first."); return; }
-    setPrintDeck(deck);
-  }
   async function publishToReader() {
     if (!userId) { setStatus("Sign in to publish the order of worship to the Nau Mpro App."); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) { setStatus("Set the service date first."); return; }
@@ -457,29 +428,26 @@ export default function Program() {
     toast(`Published for ${dateLabel}.`);
   }
 
+  const startButton = (
+    <button className="pg-btn primary" onClick={startService} disabled={starting} title="Opens the Presenter view and the screen window with this order of worship">{starting ? "Starting…" : "Start service"}</button>
+  );
+  const pdfButton = <button className="pg-btn primary" onClick={generatePdf}>Download PDF</button>;
+
   return (
     <>
       <NavBar />
-      {printDeck && createPortal(
-        <div className="ss-print-host"><div className="ss-print" aria-hidden="true">
-          {printDeck.slides.map((sl, i) => <div className="ss-print-page" key={i}>{renderStage(sl, printDeck, " in-pres")}</div>)}
-        </div></div>,
-        document.body,
-      )}
     <main className="pg lt">
-      <div className="pg-top">
-        <div>
-          <h1 className="sr-only">Service program</h1>
+      <h1 className="sr-only">Service program</h1>
+      {/* Signed in, these two sit in the program bar; signed out (no bar) they sit on their own row */}
+      {!shared.active && (
+        <div className="pg-top">
+          <div className="pg-actions">
+            {startButton}
+            <button className="pg-btn link" onClick={publishToReader} disabled={publishing} title="Shows this order of worship and its songs at the top of the Nau Mpro App">{publishing ? "Publishing…" : "Publish to Nau Mpro App"}</button>
+            {pdfButton}
+          </div>
         </div>
-        <div className="pg-actions">
-          <button className="pg-btn primary" onClick={startService} disabled={starting} title="Opens the Presenter view and the screen window with this order of worship">{starting ? "Starting…" : "Start service"}</button>
-          <button className="pg-btn link" onClick={printSlides} title="Prints the service slides, one per landscape page">Print slides</button>
-          <button className="pg-btn link" onClick={printBrochure} title="Opens the brochure PDF in a new tab, ready to print">Print</button>
-          {/* With the program bar, Publish sits next to New program; signed out (no bar) it stays here */}
-          {!shared.active && <button className="pg-btn link" onClick={publishToReader} disabled={publishing} title="Shows this order of worship and its songs at the top of the Nau Mpro App">{publishing ? "Publishing…" : "Publish to Nau Mpro App"}</button>}
-          <button className="pg-btn primary" onClick={generatePdf}>Download PDF</button>
-        </div>
-      </div>
+      )}
 
       {local && local.churchId === saveChurchId() && (
         <p className="pg-live-note" role="status">
@@ -490,7 +458,7 @@ export default function Program() {
 
       {shared.active && (
         <ProgramBar state={shared.state} message={shared.message} list={shared.list} current={shared.current} published={shared.published}
-          notice={shared.notice} me={shared.me}
+          notice={shared.notice} me={shared.me} actions={<>{startButton}{pdfButton}</>}
           onOpen={(p) => void shared.open(p)}
           onNew={async (from) => {
             const made = await shared.startNew(from, blankFor);

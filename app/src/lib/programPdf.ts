@@ -111,6 +111,14 @@ export const clipToHeight = (text: string, font: PDFFont, size: number, width: n
   return words.slice(0, best).join(" ").replace(/[\s,;:.!?—–-]+$/, "") + "…";
 };
 
+// The largest size (down to minSize) at which the whole passage fits maxH; below that the passage is cut with clipToHeight
+export const fitVerse = (text: string, font: PDFFont, width: number, maxH: number, maxSize: number, minSize = 8): { size: number; text: string } => {
+  const clean = text.replace(/\s+/g, " ").trim();
+  let size = maxSize;
+  while (size > minSize && heightOf(clean, font, size, width, size * LEAD) > maxH) size -= 0.5;
+  return { size, text: clipToHeight(clean, font, size, width, size * LEAD, maxH) };
+};
+
 export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: string): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -183,13 +191,15 @@ export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: stri
   // Room for the passage: from the box's top to 14 pt above the time and place line, less the box's other lines
   const coverFoot = H - M - PAD - T.body * LEAD - 14;
   const boxFixed = bp + T.eyebrow * LEAD + 1 + T.h3 * LEAD + 1 + 1 + (scripture.cite ? T.eyebrow * LEAD : 0) + (scripture.reader ? T.eyebrow * LEAD : 0) + bp;
-  const cTextFit = clipToHeight(cText, fonts.serifItalic, T.body, inW, T.body * LEAD, coverFoot - cy - boxFixed);
-  const hBox = bp + T.eyebrow * LEAD + T.h3 * LEAD + heightOf(cTextFit, fonts.serifItalic, T.body, inW, T.body * LEAD) + (scripture.cite ? T.eyebrow * LEAD : 0) + (scripture.reader ? T.eyebrow * LEAD : 0) + bp;
+  // A long passage is set smaller (to 8 pt at the least) so it stays whole on the cover
+  const verse = fitVerse(cText, fonts.serifItalic, inW, coverFoot - cy - boxFixed, T.body);
+  const cTextFit = verse.text;
+  const hBox = bp + T.eyebrow * LEAD + T.h3 * LEAD + heightOf(cTextFit, fonts.serifItalic, verse.size, inW, verse.size * LEAD) + (scripture.cite ? T.eyebrow * LEAD : 0) + (scripture.reader ? T.eyebrow * LEAD : 0) + bp;
   p1.drawRectangle({ x: bx, y: H - cy - hBox, width: boxW, height: hBox, color: rgb(0xfa / 255, 0xf6 / 255, 0xf3 / 255) });
   let iy = cy + bp;
   iy = line(p1, upper("Today’s scripture"), { x: bx + bp, y: iy, width: inW, font: fonts.sansBold, size: T.eyebrow, color: BURGUNDY }) + 1;
   iy = line(p1, cRef, { x: bx + bp, y: iy, width: inW, font: fonts.serifBold, size: T.h3 }) + 1;
-  iy = line(p1, cTextFit, { x: bx + bp, y: iy, width: inW, font: fonts.serifItalic, size: T.body, color: CHARCOAL }) + 1;
+  iy = line(p1, cTextFit, { x: bx + bp, y: iy, width: inW, font: fonts.serifItalic, size: verse.size, color: CHARCOAL }) + 1;
   if (scripture.cite) iy = line(p1, scripture.cite, { x: bx + bp, y: iy, width: inW, font: fonts.sansBold, size: T.eyebrow, color: BURGUNDY });
   if (scripture.reader) line(p1, `Read by ${titleCase(scripture.reader)}`, { x: bx + bp, y: iy, width: inW, font: fonts.sans, size: T.body, color: GREY });
   cy += hBox + 10;
