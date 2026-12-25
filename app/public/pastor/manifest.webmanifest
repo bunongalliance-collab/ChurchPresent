@@ -6,10 +6,11 @@
   "start_url": "/pastor/",
   "scope": "/pastor/",
   "display": "standalone",
-  "theme_color": "#1D503A",
-  "background_color": "#EEF3F6",
+  "theme_color": "#0B1120",
+  "background_color": "#060912",
   "icons": [
-    { "src": "/pastor/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/pastor/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/pastor/icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pastor/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/pastor/icon-maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

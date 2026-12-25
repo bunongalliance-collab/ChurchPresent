@@ -18,9 +18,9 @@
     --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   body[data-theme="dark"] {
-    --linen: #1f1b18; --ink: #eee6d8; --muted: #a99c8c; --accent: #d77a86; --edge: rgba(255,240,220,.1); --shadow: rgba(0,0,0,.5);
-    --app-bg: #181512; --app-panel: #27221e; --app-sunken: #332c26; --app-text: #eee6d8; --app-muted: #a99c8c;
-    --app-accent: #d77a86; --on-accent: #1f1b18; --app-soft: #3d2629; --app-on-soft: #f0c3c8;
+    --linen: #091124; --ink: #EEF2F8; --muted: #A3B1C6; --accent: #60A5FA; --edge: rgba(147,197,253,.16); --shadow: rgba(0,0,0,.5);
+    --app-bg: #060912; --app-panel: #0B1120; --app-sunken: #121C33; --app-text: #F1F5F9; --app-muted: #94A3B8;
+    --app-accent: #60A5FA; --on-accent: #060912; --app-soft: #13254A; --app-on-soft: #BFDBFE;
   }
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; background: var(--linen); color: var(--ink); font-family: var(--mono); overflow-x: clip;
@@ -211,16 +211,18 @@
   .wrap { padding: 4px 2px 24px; max-width: none; }
 </style>
 <style id="real-app">
+  /* Same colour scheme as the page around it: otherwise the browser paints the frame's corners white in dark mode */
+  html:has(body[data-theme="dark"]) { color-scheme: dark; }
   /* ?real=1 (Demos page): show the app window in the real app's light colours (index.css), on any page theme */
   body.real, body.real[data-theme="dark"], body.real[data-theme="light"] {
-    --app-bg: #F1F4EF; --app-panel: #F9FBF7; --app-sunken: #E6ECE2; --app-text: #243028; --app-muted: #5F6E64;
-    --app-accent: #1F5F4A; --on-accent: #FFFFFF; --app-soft: #D3E7DB; --app-on-soft: #174A3A;
-    --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --rmuted: #6b665c; --line: #e6e1d6;
-    --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32);
+    --app-bg: #EFF4FB; --app-panel: #FFFFFF; --app-sunken: #E7EEF9; --app-text: #0B1730; --app-muted: #526177;
+    --app-accent: #2563EB; --on-accent: #FFFFFF; --app-soft: #DBEAFE; --app-on-soft: #1E40AF;
+    --bg: #EFF4FB; --surface: #ffffff; --fg: #0B1730; --rmuted: #475569; --line: #DBE4F0;
+    --sage: #2563EB; --sage-soft: #DBEAFE; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32);
   }
   /* Text and marks inside the window follow the light window, not the page theme */
-  body.real .win { --ink: #2b2420; --muted: #6d6155; --linen: #efe7d5; --accent: #7a1f2b; --edge: rgba(43,36,32,.14); color-scheme: light; }
-  body.real .win { border: 1px solid rgba(36,48,40,.12); box-shadow: 0 2px 4px rgba(20,30,25,.06), 0 32px 70px -18px rgba(20,30,25,.38); }
+  body.real .win { --ink: #0B1730; --muted: #526177; --linen: #E7EEF9; --accent: #2563EB; --edge: rgba(15,23,42,.14); color-scheme: light; }
+  body.real .win { border: 1px solid rgba(15,23,42,.12); box-shadow: 0 2px 4px rgba(15,23,42,.06), 0 32px 70px -18px rgba(15,23,42,.38); }
   body.real[data-theme="dark"] .win { border-color: rgba(255,255,255,.08); box-shadow: 0 34px 90px -16px rgba(0,0,0,.75); }
 </style>
 <script>if (new URLSearchParams(location.search).get("real") === "1") document.addEventListener("DOMContentLoaded", () => document.body.classList.add("real"));</script>

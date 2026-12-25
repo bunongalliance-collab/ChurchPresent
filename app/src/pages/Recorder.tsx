@@ -769,7 +769,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   const shell = (
     <main className="studio">
-      <header className="st-top rc-bar">
+      <header className={`st-top rc-bar${rec ? " recording" : ""}`}>
         <button type="button" className="st-icon" aria-label={navOpen ? "Close pages menu" : "Open pages menu"} aria-expanded={navOpen} onClick={() => setNavOpen((v) => !v)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={navOpen ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
         </button>

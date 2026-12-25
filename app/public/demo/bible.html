@@ -15,26 +15,26 @@
     --linen: #efe7d5; --ink: #2b2420; --muted: #6d6155; --accent: #7a1f2b; --edge: rgba(43,36,32,.14); --shadow: rgba(60,40,20,.16);
     --app-bg: #e9e0cc; --app-panel: #f6f0e2; --app-sunken: #ddd2bb;
     /* The reader's own colours (bible.css) */
-    --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --rmuted: #6b665c; --line: #e6e1d6;
-    --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32); --pshadow: rgba(0,0,0,.12);
+    --bg: #EFF4FB; --surface: #ffffff; --fg: #0B1730; --rmuted: #475569; --line: #DBE4F0;
+    --sage: #2563EB; --sage-soft: #DBEAFE; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32); --pshadow: rgba(0,0,0,.12);
     --display: "Fraunces", Georgia, serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
     --serif: "Source Serif 4", Georgia, "Times New Roman", serif; --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-    --linen: #1f1b18; --ink: #eee6d8; --muted: #a99c8c; --accent: #d77a86; --edge: rgba(255,240,220,.1); --shadow: rgba(0,0,0,.5);
-    --app-bg: #181512; --app-panel: #27221e; --app-sunken: #332c26;
-    --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --rmuted: #C2BBB4; --line: #48423E;
-    --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35; --scrim: rgba(10,9,8,.6); --pshadow: rgba(0,0,0,.4); color-scheme: dark; } }
+    --linen: #091124; --ink: #EEF2F8; --muted: #A3B1C6; --accent: #60A5FA; --edge: rgba(147,197,253,.16); --shadow: rgba(0,0,0,.5);
+    --app-bg: #060912; --app-panel: #0B1120; --app-sunken: #121C33;
+    --bg: #060912; --surface: #0B1120; --fg: #F1F5F9; --rmuted: #94A3B8; --line: #1E2A44;
+    --sage: #60A5FA; --sage-soft: #13254A; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35; --scrim: rgba(10,9,8,.6); --pshadow: rgba(0,0,0,.4); color-scheme: dark; } }
   :root[data-theme="dark"], body[data-theme="dark"] {
-    --linen: #1f1b18; --ink: #eee6d8; --muted: #a99c8c; --accent: #d77a86; --edge: rgba(255,240,220,.1); --shadow: rgba(0,0,0,.5);
-    --app-bg: #181512; --app-panel: #27221e; --app-sunken: #332c26;
-    --bg: #211F1E; --surface: #2B2826; --fg: #F2EEE9; --rmuted: #C2BBB4; --line: #48423E;
-    --sage: #A8B89F; --sage-soft: #38332F; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35; --scrim: rgba(10,9,8,.6); --pshadow: rgba(0,0,0,.4); color-scheme: dark; }
+    --linen: #091124; --ink: #EEF2F8; --muted: #A3B1C6; --accent: #60A5FA; --edge: rgba(147,197,253,.16); --shadow: rgba(0,0,0,.5);
+    --app-bg: #060912; --app-panel: #0B1120; --app-sunken: #121C33;
+    --bg: #060912; --surface: #0B1120; --fg: #F1F5F9; --rmuted: #94A3B8; --line: #1E2A44;
+    --sage: #60A5FA; --sage-soft: #13254A; --clay: #D0A091; --gold: #D9BC74; --hl: #574F35; --scrim: rgba(10,9,8,.6); --pshadow: rgba(0,0,0,.4); color-scheme: dark; }
   body[data-theme="light"] {
     --linen: #efe7d5; --ink: #2b2420; --muted: #6d6155; --accent: #7a1f2b; --edge: rgba(43,36,32,.14); --shadow: rgba(60,40,20,.16);
     --app-bg: #e9e0cc; --app-panel: #f6f0e2; --app-sunken: #ddd2bb;
-    --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --rmuted: #6b665c; --line: #e6e1d6;
-    --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32); --pshadow: rgba(0,0,0,.12); color-scheme: light; }
+    --bg: #EFF4FB; --surface: #ffffff; --fg: #0B1730; --rmuted: #475569; --line: #DBE4F0;
+    --sage: #2563EB; --sage-soft: #DBEAFE; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32); --pshadow: rgba(0,0,0,.12); color-scheme: light; }
 
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; background: var(--linen); color: var(--ink); font-family: var(--mono); overflow-x: clip; }
@@ -65,7 +65,7 @@
     border: 2px solid #fff; box-shadow: 0 8px 22px rgba(0,0,0,.22), 0 0 0 4px rgba(164, 83, 47, .22); }
   .tag::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px; background: inherit; border: 2px solid #fff; border-top: 0; border-left: 0; transform: translateX(-50%) rotate(45deg); border-radius: 0 0 3px 0; }
   .tag .ico { width: 18px; height: 18px; stroke-width: 2; }
-  .tag.me { background: #3f6b4c; box-shadow: 0 8px 22px rgba(0,0,0,.22), 0 0 0 4px rgba(63, 107, 76, .24); }
+  .tag.me { background: #1D4ED8; box-shadow: 0 8px 22px rgba(0,0,0,.22), 0 0 0 4px rgba(37, 99, 235, .24); }
 
   /* The path the verse takes from one phone to the other */
   .link { position: relative; height: 140px; align-self: center; }
@@ -209,16 +209,18 @@
 </style>
 
 <style id="real-app">
+  /* Same colour scheme as the page around it: otherwise the browser paints the frame's corners white in dark mode */
+  html:has(body[data-theme="dark"]) { color-scheme: dark; }
   /* ?real=1 (Demos page): show the app window in the real app's light colours (index.css), on any page theme */
   body.real, body.real[data-theme="dark"], body.real[data-theme="light"] {
-    --app-bg: #F1F4EF; --app-panel: #F9FBF7; --app-sunken: #E6ECE2; --app-text: #243028; --app-muted: #5F6E64;
-    --app-accent: #1F5F4A; --on-accent: #FFFFFF; --app-soft: #D3E7DB; --app-on-soft: #174A3A;
-    --bg: #faf8f3; --surface: #ffffff; --fg: #26241f; --rmuted: #6b665c; --line: #e6e1d6;
-    --sage: #5f7a63; --sage-soft: #e7eee6; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32);
+    --app-bg: #EFF4FB; --app-panel: #FFFFFF; --app-sunken: #E7EEF9; --app-text: #0B1730; --app-muted: #526177;
+    --app-accent: #2563EB; --on-accent: #FFFFFF; --app-soft: #DBEAFE; --app-on-soft: #1E40AF;
+    --bg: #EFF4FB; --surface: #ffffff; --fg: #0B1730; --rmuted: #475569; --line: #DBE4F0;
+    --sage: #2563EB; --sage-soft: #DBEAFE; --clay: #a8603f; --gold: #b08a2e; --hl: #f4e7b8; --scrim: rgba(38,36,31,.32);
   }
   /* Text and marks inside the window follow the light window, not the page theme */
-  body.real .win { --ink: #2b2420; --muted: #6d6155; --linen: #efe7d5; --accent: #7a1f2b; --edge: rgba(43,36,32,.14); color-scheme: light; }
-  body.real .win { border: 1px solid rgba(36,48,40,.12); box-shadow: 0 2px 4px rgba(20,30,25,.06), 0 32px 70px -18px rgba(20,30,25,.38); }
+  body.real .win { --ink: #0B1730; --muted: #526177; --linen: #E7EEF9; --accent: #2563EB; --edge: rgba(15,23,42,.14); color-scheme: light; }
+  body.real .win { border: 1px solid rgba(15,23,42,.12); box-shadow: 0 2px 4px rgba(15,23,42,.06), 0 32px 70px -18px rgba(15,23,42,.38); }
   body.real[data-theme="dark"] .win { border-color: rgba(255,255,255,.08); box-shadow: 0 34px 90px -16px rgba(0,0,0,.75); }
 </style>
 <script>if (new URLSearchParams(location.search).get("real") === "1") document.addEventListener("DOMContentLoaded", () => document.body.classList.add("real"));</script>

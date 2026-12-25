@@ -36,7 +36,7 @@
 /* Status bar */
 .st-top { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px; border-bottom: 1px solid var(--line); min-width: 0; }
 .studio:not(#x) h1 { margin: 0; font: 700 15px/1 var(--font-ui); }
-.st-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--sunken); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--sunken); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .st-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--ctrl); }
 .st-pill.red { background: var(--red-soft); border-color: var(--red); color: var(--red-text); }
 .st-pill.red i { background: var(--red); animation: st-pulse 1s infinite; }
@@ -78,8 +78,8 @@
 .studio:not(#x) .st-chip { flex: none; min-height: 44px !important; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .studio:not(#x) .st-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--on-soft); }
 .st-meter { flex: 1 1 40px; min-width: 32px; max-width: 160px; margin-left: auto; display: grid; gap: 4px; }
-.st-meter > div { height: 6px; border-radius: 999px; background: var(--line-strong); overflow: hidden; }
-.st-meter > div > div { height: 100%; width: 0; background: var(--ok); }
+.st-meter > div { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.st-meter > div > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-hover), var(--accent-text)); }
 
 /* ----- Control rail ----- */
 .st-rail { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); }
@@ -200,6 +200,18 @@
 /* Phone: the pages menu sits at the right, where the app's navbar keeps its menu button */
 @media (max-width: 899px) {
   .st-top > button.st-icon:first-child { order: 9; }
+  /* The bar holds only what fits side by side: the clock shows while recording, the slate switch while not
+     (it only sets how the next recording starts) */
+  .st-top { gap: 4px; }
+  .st-top > .st-icon, .st-top > .nb { flex: none; }
+  .st-top:not(.recording) .st-timer { display: none; }
+  .st-top:not(.recording) > .rc-top-slate { margin-right: auto; }
+  .st-top.recording > .rc-top-slate, .st-timer small { display: none; }
+}
+@media (max-width: 399px) {
+  .st-top { padding: 0 4px 0 8px; }
+  .st-top:has(.st-pill.red) h1, .st-top .st-pill:not(.red):not(.rc-top-slate) i { display: none; }
+  .st-pill, .studio:not(#x) .rc-top-slate { padding: 3px 7px; }
 }
 
 /* ----- Desktop ----- */
