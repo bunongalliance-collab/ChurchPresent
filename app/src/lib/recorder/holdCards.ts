@@ -4,6 +4,7 @@
 // the star turns and breathes, flakes drift in two depths, the title shimmers, a gold line sweeps under the divider,
 // the warm light breathes behind the centre, and a light band sweeps across the frame.
 import { wrapLines } from "./lowerText";
+import type { WelcomeLines } from "./welcomeText";
 
 export type HoldKind = "welcome" | "logo" | "burgundy"; // burgundy: the 2026 Welcome card, drawn by BurgundyWelcome
 export const CHURCH_NAME = "Montagnard Bunong Alliance Church";
@@ -22,6 +23,7 @@ export interface HoldOptions {
   now: number;          // ms on the shared clock: drives the slow loops (star, shimmer, flakes, sweep, glow)
   logo?: HTMLImageElement | null; // the Logo card's picture; without one the church name shows
   backdropAlpha?: number;         // 0-1: how solid the dark background is; below 1, what is behind the card shows through
+  text?: WelcomeLines;             // the Program's words for the Welcome card (Recorder); without them the fixed wording shows
 }
 
 // The operator's Welcome card over the camera: how solid its background is (1 = solid, as the projector shows it)
@@ -179,6 +181,7 @@ function backdrop(ctx: CanvasRenderingContext2D, W: number, H: number, u: number
 
 // Welcome card: the sample's stack, centred top to bottom
 function drawWelcome(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, s: number, o: HoldOptions, t: number) {
+  if (o.text) return drawWelcomeText(ctx, W, H, u, s, o, t, o.text);
   const cx = W / 2;
   const titlePx = 6.8 * u, titleLh = titlePx * 1.05;
   ctx.font = `700 ${titlePx}px ${SERIF}`;
@@ -208,7 +211,7 @@ function drawWelcome(ctx: CanvasRenderingContext2D, W: number, H: number, u: num
   };
 
   // Kicker, then the star (turns and breathes), then "Welcome to"
-  line("MERRY CHRISTMAS 2026", `700 ${1.9 * u}px ${SANS}`, 1.9 * u, GOLD, y, hKicker, 100, 0.28);
+  line("WELCOME", `700 ${1.9 * u}px ${SANS}`, 1.9 * u, GOLD, y, hKicker, 100, 0.28);
   y += hKicker + 2.2 * u;
   const k = wave01(t, 5);
   put(350, (dy) => {
@@ -252,6 +255,61 @@ function drawWelcome(ctx: CanvasRenderingContext2D, W: number, H: number, u: num
   line(PEACE_VI, `400 ${2.8 * u}px ${SERIF}`, 2.8 * u, SOFT, y, hLocal, 1500, 0.04);
   y += hLocal;
   line(PEACE_BU, `400 ${2.8 * u}px ${SERIF}`, 2.8 * u, SOFT, y, hLocal, 1500, 0.04);
+}
+
+// The Welcome card with the Program's words, as the approved sample: kicker, star, the title, the date, the church name
+function drawWelcomeText(ctx: CanvasRenderingContext2D, W: number, H: number, u: number, s: number, o: HoldOptions, t: number, w: WelcomeLines) {
+  const cx = W / 2;
+  let titlePx = 6.8 * u;
+  ctx.font = `700 ${titlePx}px ${SERIF}`;
+  let lines = wrapLines(ctx, w.heading, 80 * u);
+  while (lines.length > 2 && titlePx > 3.6 * u) {   // at most two lines: shrink the title to fit
+    titlePx -= 0.2 * u; ctx.font = `700 ${titlePx}px ${SERIF}`; lines = wrapLines(ctx, w.heading, 80 * u);
+  }
+  const titleLh = titlePx * 1.05;
+  const hKicker = 1.9 * u * 1.3, hStar = 2.4 * u, hTitle = lines.length * titleLh, hDate = 2.8 * u * 1.3, hChurch = 2.8 * u * 1.3, hDiv = Math.max(1, s);
+  const total = hKicker + 2.2 * u + hStar + 2.4 * u + hTitle + 2.4 * u + hDiv + 2.4 * u + hDate + 0.6 * u + hChurch;
+  let y = (H - total) / 2;
+  const put = (delayMs: number, draw: (dy: number) => void) => {
+    const r = riseOf(o.age, delayMs, u);
+    if (r.a <= 0) return;
+    ctx.save(); ctx.globalAlpha = r.a; draw(r.dy); ctx.restore();
+  };
+  const line = (str: string, font: string, px: number, color: string, top: number, lh: number, delayMs: number, spacingEm = 0) => {
+    put(delayMs, (dy) => {
+      ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "center";
+      setSpacing(ctx, spacingEm * px);
+      ctx.fillText(str, cx + (spacingEm * px) / 2, top + lh / 2 + px * 0.36 + dy);
+      setSpacing(ctx, 0);
+    });
+  };
+  line(w.kicker, `700 ${1.9 * u}px ${SANS}`, 1.9 * u, GOLD, y, hKicker, 100, 0.28);
+  y += hKicker + 2.2 * u;
+  const k = wave01(t, 5);
+  put(350, (dy) => {
+    ctx.fillStyle = GOLD; ctx.globalAlpha *= 0.55 + 0.45 * k;
+    star(ctx, cx, y + hStar / 2 + dy, 1.1 * u * (0.94 + 0.14 * k), (k * Math.PI) / 4);
+  });
+  y += hStar + 2.4 * u;
+  const shimmer = wave01(t, 7);
+  put(550, (dy) => {
+    ctx.font = `700 ${titlePx}px ${SERIF}`; ctx.fillStyle = CREAM; ctx.textAlign = "center";
+    ctx.shadowColor = `rgba(232, 201, 126, ${0.35 * shimmer})`; ctx.shadowBlur = 1.6 * u * shimmer;
+    lines.forEach((ln, i) => ctx.fillText(ln, cx, y + i * titleLh + titleLh / 2 + titlePx * 0.36 + dy));
+    ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+  });
+  y += hTitle + 2.4 * u;
+  put(1000, (dy) => {
+    const half = 7 * u, x0 = cx - half, sw = 14 * u;
+    ctx.globalAlpha *= 0.55;
+    const base = ctx.createLinearGradient(x0, 0, x0 + sw, 0);
+    base.addColorStop(0, "rgba(232, 201, 126, 0)"); base.addColorStop(0.5, GOLD); base.addColorStop(1, "rgba(232, 201, 126, 0)");
+    ctx.fillStyle = base; ctx.fillRect(x0, y + dy, sw, hDiv);
+  });
+  y += hDiv + 2.4 * u;
+  line(w.date, `italic 500 ${2.8 * u}px ${SERIF}`, 2.8 * u, GOLD, y, hDate, 1200);
+  y += hDate + 0.6 * u;
+  line(CHURCH_NAME, `400 ${2.8 * u}px ${SERIF}`, 2.8 * u, SOFT, y, hChurch, 1500, 0.04);
 }
 
 // Logo card: the church logo, or the church name when no logo image is loaded, with the name under the logo

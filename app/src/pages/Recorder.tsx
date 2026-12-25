@@ -13,6 +13,7 @@ import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRe
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
+import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
 import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
 import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
@@ -209,7 +210,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
   const [cardSolid, setCardSolid] = useState(false);
   const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
-  const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean }>({ kind: null, since: 0, solid: false });
+  const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean; text?: WelcomeLines }>({ kind: null, since: 0, solid: false });
   const logoImg = useRef<HTMLImageElement | null>(null);
   const burgundy = useRef(new BurgundyWelcome());
   useEffect(() => {
@@ -223,7 +224,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const next = on ? null : kind;
     setVideoCard(next);
     setCardSolid(solid);
-    cardRef.current = { kind: next, since: performance.now(), solid };
+    // The Welcome words are fixed when the card goes on air, so a Program that loads later does not change them
+    cardRef.current = { kind: next, since: performance.now(), solid, text: next === "welcome" ? welcomeLines(source ? { title: source.title, date: source.date } : null, "", new Date()) : undefined };
   }
   useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
@@ -510,7 +512,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         // The operator's card covers the camera. The Welcome card lets the camera show through its background.
         if (card.kind === "welcome" && !card.solid) drawCamera();
         drawHoldCard(ctx, W, H, card.kind, {
-          age: t - card.since, now: t, logo: logoImg.current,
+          age: t - card.since, now: t, logo: logoImg.current, text: card.text,
           backdropAlpha: card.kind === "welcome" && !card.solid ? WELCOME_CAMERA_BACKDROP : 1,
         });
         return;

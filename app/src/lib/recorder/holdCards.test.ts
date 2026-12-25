@@ -24,7 +24,7 @@ describe("welcome card (Christmas 2026)", () => {
   it("shows the Christmas line, the church name and the peace greetings", () => {
     const { ctx, texts } = fakeCtx();
     drawHoldCard(ctx, 1920, 1080, "welcome", { age: 60_000, now: 60_000 });
-    expect(texts).toContain("MERRY CHRISTMAS 2026");
+    expect(texts).toContain("WELCOME");
     expect(texts).toContain("Welcome to");
     expect(texts.join(" ")).toContain("Montagnard Bunong");
     expect(texts).toContain("Peace on Earth");
@@ -63,5 +63,23 @@ describe("logo card", () => {
     const img = { naturalWidth: 400, naturalHeight: 300 } as unknown as HTMLImageElement;
     drawHoldCard(ctx, 1920, 1080, "logo", { age: 5_000, now: 5_000, logo: img });
     expect(texts).toContain(CHURCH_NAME);
+  });
+});
+
+describe("welcome card with the Program's words", () => {
+  const text = { heading: "Christmas Service", date: "Sunday 27 December 2026", kicker: "WELCOME" };
+  it("shows the title as the big line, then the date and the church name", () => {
+    const { ctx, texts } = fakeCtx();
+    drawHoldCard(ctx, 1920, 1080, "welcome", { age: 10_000, now: 10_000, text });
+    expect(texts).toEqual(expect.arrayContaining(["WELCOME", "Christmas Service", "Sunday 27 December 2026", CHURCH_NAME]));
+    expect(texts).not.toContain("Welcome to");
+    expect(texts).not.toContain("Peace on Earth");
+  });
+
+  it("a very long title still draws every word", () => {
+    const long = "Worship Service With Communion Baptism and the Dedication of the New Children and Families";
+    const { ctx, texts } = fakeCtx();
+    drawHoldCard(ctx, 1920, 1080, "welcome", { age: 10_000, now: 10_000, text: { ...text, heading: long } });
+    expect(texts.join(" ")).toContain("Dedication");
   });
 });
