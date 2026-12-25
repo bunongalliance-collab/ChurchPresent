@@ -56,6 +56,7 @@ export function StepPill({ labels, step, onGo }: { labels: string[]; step: numbe
       if (b) setGlide({ left: b.offsetLeft, width: b.offsetWidth });
     };
     measure();
+    void document.fonts?.ready.then(measure);   // the names change width when the app's font arrives
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [active]);
