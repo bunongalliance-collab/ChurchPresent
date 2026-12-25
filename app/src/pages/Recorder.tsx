@@ -144,7 +144,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const recStartedRef = useRef<Date | null>(null);
   const slateRef = useRef({ intro, preview, passage, pastor, live: false, date: "", recStart: null as number | null, caption: null as { title: string; subtitle: string } | null });
   useEffect(() => { writeIntro(intro); }, [intro]);
-  // The program list, once. Today's program is picked when nothing is chosen yet.
+  // The program list, once. Today's program, or the next one coming up, is picked when nothing is chosen yet.
   useEffect(() => {
     let alive = true;
     void listProgramChoices().then((items) => {
@@ -152,8 +152,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       if (!items) { setPrograms({ status: "error", items: [] }); return; }
       setPrograms({ status: "ready", items });
       const today = new Date().toLocaleDateString("en-CA");
-      const todays = items.find((p) => p.date === today);
-      if (todays) setIntro((s) => (s.program ? s : { ...s, program: todays.id }));
+      // Today's program, or else the nearest one coming up
+      const pick = items.find((p) => p.date === today)
+        ?? items.filter((p) => p.date > today).sort((a, b) => a.date.localeCompare(b.date))[0];
+      if (pick) setIntro((s) => (s.program ? s : { ...s, program: pick.id }));
     });
     return () => { alive = false; };
   }, []);
@@ -773,6 +775,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </button>
         <h1>{page === "live" ? "Live" : "Recorder"}</h1>
         {!rec && liveState.kind !== "live" && <span className="st-pill"><i aria-hidden="true" />{liveState.kind === "connecting" ? "Connecting" : "Standby"}</span>}
+        <button type="button" role="switch" className="st-pill rc-top-slate" aria-checked={intro.on} aria-labelledby="rc-top-slate-label"
+          onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}><span id="rc-top-slate-label">Intro slate</span><span className="rc-mini" aria-hidden="true" /></button>
         {liveState.kind === "live" && <span className="st-pill red"><i aria-hidden="true" />LIVE <span role="timer" aria-label="Time live">{clock(liveNow - liveState.since)}</span></span>}
         {rec && <span className="st-pill red"><i aria-hidden="true" />REC</span>}
         <span className="st-src">{sourceName}</span>
