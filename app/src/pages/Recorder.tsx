@@ -306,13 +306,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The draw loop reads these refs, so it never restarts
   // A short internet drop keeps the last item on screen until updates come back
   // A typed caption (the Custom lower third) replaces the presentation's; it does not need slides or a presenter
-  // The typed text is kept when leaving the page; the on-screen switch is not (the operator turns it on again)
+  // The typed text and whether it is on screen are kept when leaving the page
   const [custom, setCustom] = useState(() => readSetup().custom);
-  const [customOn, setCustomOn] = useState(false);
+  const [customOn, setCustomOn] = useState(() => readSetup().customOn);
   // The Program Order item picked from the Lower third list (null = follow the presentation)
   const [ltPick, setLtPick] = useState<number | null>(null);
   // Keep the setup in this browser so it is still there after leaving the page
-  useEffect(() => { writeSetup({ custom, lowerStyle, hidden }); }, [custom, lowerStyle, hidden]);
+  useEffect(() => { writeSetup({ custom, lowerStyle, hidden, customOn }); }, [custom, lowerStyle, hidden, customOn]);
   const customCaption = useMemo<Caption | null>(
     () => (custom.title.trim() ? { title: custom.title.trim(), subtitle: custom.subtitle.trim() } : null),
     [custom],
@@ -950,7 +950,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
         <div className="st-row">
           <button type="button" className={`st-btn st-grow${customOn ? " st-on" : " st-accent"}`} disabled={!customOn && !customCaption} aria-pressed={customOn}
-            onClick={() => { setLtPick(null); setCustomOn((v) => !v); }}>{customOn ? "Take off screen" : "Show on screen"}</button>
+            onClick={() => { const on = !customOn; setLtPick(null); setCustomOn(on); if (on) setHidden(false); }}>{customOn ? "Take off screen" : "Show on screen"}</button>
           <button type="button" className="st-btn" onClick={() => { setCustom({ title: "", subtitle: "" }); setCustomOn(false); }}>Clear</button>
         </div>
         <p className="st-hint">

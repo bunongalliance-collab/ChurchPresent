@@ -15,9 +15,9 @@ describe("live setup storage", () => {
     expect(readSetup(memory())).toEqual(DEFAULT_SETUP);
   });
 
-  it("keeps the custom text, style and hidden state after a save", () => {
+  it("keeps the custom text, style, hidden and on-screen state after a save", () => {
     const store = memory();
-    const s = { custom: { title: "Peace", subtitle: "Mpăn" }, lowerStyle: "round-3" as const, hidden: true };
+    const s = { custom: { title: "Peace", subtitle: "Mpăn" }, lowerStyle: "round-3" as const, hidden: true, customOn: true };
     writeSetup(s, store);
     expect(readSetup(store)).toEqual(s);
   });

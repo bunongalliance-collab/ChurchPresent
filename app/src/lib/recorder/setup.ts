@@ -1,5 +1,5 @@
 // The Live page's own setup, kept in this browser so it is still there after leaving the page:
-// the custom lower third text, the lower third style, and whether the lower third is hidden.
+// the custom lower third text, the lower third style, whether the lower third is hidden, and whether the custom text is on screen.
 // Account work: listed in lib/accountData.ts (KEYS), so each signed-in account keeps its own.
 import { LOWER_STYLES, type LowerStyle } from "./lowerThird";
 
@@ -9,12 +9,14 @@ export interface LiveSetup {
   custom: { title: string; subtitle: string };
   lowerStyle: LowerStyle;
   hidden: boolean;
+  customOn: boolean;
 }
 
 export const DEFAULT_SETUP: LiveSetup = {
   custom: { title: "", subtitle: "" },
   lowerStyle: "noel-evergreen",
   hidden: false,
+  customOn: false,
 };
 
 const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 200) : "");
@@ -28,6 +30,7 @@ export function readSetup(storage: Pick<Storage, "getItem"> = localStorage): Liv
       custom: { title: text(raw.custom?.title), subtitle: text(raw.custom?.subtitle) },
       lowerStyle: styleOk ? raw.lowerStyle : DEFAULT_SETUP.lowerStyle,
       hidden: raw.hidden === true,
+      customOn: raw.customOn === true,
     };
   } catch {
     return DEFAULT_SETUP;
