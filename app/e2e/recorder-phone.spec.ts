@@ -13,11 +13,11 @@ const open = async (page: Page) => {
 test.describe("with a camera", () => {
   test("Lower 3rd in the bottom bar and the Lower third switch are the same setting", async ({ page }) => {
     await open(page);
-    const sw = page.getByRole("switch", { name: "Lower third" });
+    const sw = page.getByRole("button", { name: "Lower 3rd", exact: true });
     const quick = page.getByRole("button", { name: "Lower 3rd" });
-    await expect(sw).toHaveAttribute("aria-checked", "true");
+    await expect(sw).toHaveAttribute("aria-pressed", "true");
     await quick.click();
-    await expect(sw).toHaveAttribute("aria-checked", "false");
+    await expect(sw).toHaveAttribute("aria-pressed", "false");
     await sw.click();
     await expect(quick).toHaveAttribute("aria-pressed", "true");
   });

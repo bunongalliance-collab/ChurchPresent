@@ -72,7 +72,7 @@ test("Snap saves a picture, and Mute silences the sound the recording uses", asy
 test("Go live without an admin sign-in opens the FB Live tab and says why", async ({ page }) => {
   await page.goto("/#live");
   await page.getByRole("button", { name: "Go live" }).click();
-  await expect(page.getByRole("tab", { name: "FB Live" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
   await expect(page.getByText(/Sign in as an admin of your church/)).toBeVisible();
 });
 

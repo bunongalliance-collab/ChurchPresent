@@ -18,7 +18,6 @@ test("the slate and the recording name come from today's program", async ({ page
   await page.goto("/#live");
   await page.evaluate(() => localStorage.setItem("recorderIntro", JSON.stringify({ on: true, duck: false, type: "full", style: "broadcast", introSec: 10, fadeSec: 1 })));
   await page.reload();
-  await page.getByRole("tab", { name: "Overlays" }).click();
   await expect(page.locator(".rc-p-intro")).toContainText("Verse on the slate: John 3:16 · Pastor: Jordan Lee, Mary Tan");
 
   await page.getByRole("button", { name: "Preview Slate" }).first().click();

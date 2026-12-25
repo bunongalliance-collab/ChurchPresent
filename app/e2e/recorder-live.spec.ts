@@ -29,7 +29,7 @@ test("going live asks first, streams with the saved key, and stops", async ({ pa
     ws.send(JSON.stringify({ type: "live", page: "Test Page" }));
   });
   await page.goto("/#live");
-  await page.getByRole("tab", { name: "FB Live" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.locator("#rc-keypick")).toHaveValue("k1");
   await page.getByRole("button", { name: "Go live", exact: true }).click();
   await expect(page.getByText("Going live on Test Page.")).toBeVisible();

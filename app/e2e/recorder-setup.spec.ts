@@ -37,7 +37,7 @@ test("the lower third choices are under the switch and applies the choice", asyn
   await expect(page.getByRole("radio", { name: "Type my own" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#rc-custom-title")).toBeVisible();
   // Switching the lower third off keeps the choices in view but dims and locks them
-  await page.getByRole("switch", { name: "Lower third" }).click();
+  await page.getByRole("button", { name: "Lower 3rd", exact: true }).click();
   await expect(page.locator(".rc-p-lt.off")).toBeVisible();
   await expect(list).toBeVisible();
 });

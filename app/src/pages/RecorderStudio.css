@@ -236,3 +236,21 @@
   .st-view { flex: 1 1 0; height: auto; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .st-pill.red i { animation: none; } .studio:not(#x) .rc-switch > span { transition: none; } }
+
+/* Live page: the left column's groups (open and close) and the Settings sheet */
+.rc-left { overflow: hidden auto; overscroll-behavior: contain; }
+.rc-group { border-bottom: 1px solid var(--line); }
+.rc-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 12px; font-weight: 700; color: var(--text); }
+.rc-group > summary::-webkit-details-marker { display: none; }
+.rc-group > summary::before { content: "▸"; color: var(--muted); }
+.rc-group[open] > summary::before { content: "▾"; }
+.rc-group > summary .rc-sub { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-group-body { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.rc-now { min-width: 0; }
+.rc-sheet-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 40; }
+.rc-sheet { position: fixed; top: 56px; right: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); z-index: 41; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.rc-sheet[hidden], .rc-sheet-scrim[hidden] { display: none; }
+.rc-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rc-sheet-head h2 { margin: 0; font-size: 16px; }
+.rc-overlay-top { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--panel) 82%, transparent); }
+.rc-overlay-top .rc-now { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; }

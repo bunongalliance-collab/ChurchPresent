@@ -36,7 +36,6 @@ test("the picture stays on screen when the window is resized across the phone br
 test("the phone intro switch has a 44px touch area", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "phone layout only");
   await page.goto("/#live");
-  await page.getByRole("tab", { name: "Overlays" }).click();
   const sw = page.locator(".rc-p-intro").getByRole("switch", { name: "Intro slate" });
   await sw.scrollIntoViewIfNeeded();
   await expect(sw).toBeVisible();
