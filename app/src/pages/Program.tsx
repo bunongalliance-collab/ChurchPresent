@@ -47,6 +47,7 @@ export interface Draft {
   scriptureRef: string; scriptureText: string; scriptureCite: string;
   contactName: string; contactAddress: string; contactPhone: string; contactEmail: string; contactWeb: string;
   lang: "en" | "bn"; // the language of the item names in the order (builder setting)
+  slideBetween?: boolean; // slide in when the projector reaches another order item (on when missing)
   lines?: Lines; // the Order of Worship as typed lines (the editor). rows are kept for older saves.
 }
 
@@ -54,6 +55,7 @@ const KEY = PROGRAM_DRAFT_KEY;
 const uid = () => Math.random().toString(36).slice(2, 9);
 const DEFAULT: Draft = {
   lang: "en",
+  slideBetween: true,
   eyebrow: "A PLACE TO BELONG", welcomeTo: "Welcome to", church: "Montagnard Bunong Alliance Church",
   welcomeText: "We are glad you are here. Whether this is your first Sunday or you have been with us for years, you are part of today’s worshiping community.",
   // Blank slots: the welcome steps, weekly lines and website are filled in for each church, not left as sample text
@@ -126,6 +128,7 @@ export function normalizeDraft(data: unknown): Draft {
   const saved = (data && typeof data === "object" ? data : {}) as Partial<Draft>;
   const d: Draft = { ...DEFAULT, ...saved };
   d.lang = d.lang === "bn" ? "bn" : "en";
+  d.slideBetween = d.slideBetween !== false;
   // Drafts saved before the four sections: their rows carry the old stage numbers (no order of worship yet)
   const oldRows = !!saved.rows && !saved.lines;
   d.rows = d.rows.map((r) => ({ ...r, text: r.text ?? "", names: r.names ?? [], stage: oldRows && r.stage !== undefined ? STAGE_MIGRATE[r.stage] ?? 0 : r.stage ?? STAGE_OF[r.item] ?? 0 }));
@@ -486,6 +489,9 @@ export default function Program() {
               </label>
             ))}
           </div>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32 }}>
+            <input type="checkbox" checked={d.slideBetween !== false} onChange={(e) => set("slideBetween", e.target.checked)} />Slide between items
+          </label>
           <p>Songs, passages and readings come from your saved lists, and names from Saved people. The brochure below shows it as it prints.</p>
           <button type="button" className="pg-reset" onClick={() => { if (window.confirm("Replace this order of worship with the default sections? Names, songs and passages typed here will be removed.")) setOrderLines(defaultLines()); }}>Reset to default order</button>
         </div>

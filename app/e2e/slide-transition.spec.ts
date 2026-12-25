@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stubPrograms } from "./program-stub";
 
 // Slide-in between order-of-worship items: Next and Back across an item slide; inside a song and jumps do not.
 // Every animation that starts is recorded, so a "no animation" check cannot pass just because it has already ended.
@@ -90,4 +91,23 @@ test("the Service Slides preview slides on Next and not on an outline click", as
   await page.locator(".ss-item").first().click();
   await expect(count).toContainText("Slide 1 of");
   expect(await anims(page)).toEqual([]);
+});
+
+test("a program with Slide between items unticked does not slide", async ({ page }) => {
+  await stubPrograms(page);
+  await page.addInitScript(record);
+  await page.goto("/#program");
+  const box = page.getByRole("checkbox", { name: "Slide between items" });
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await page.reload();
+  await expect(box).not.toBeChecked();
+  await page.goto("/#service");
+  const count = page.locator(".ss-count");
+  await expect(count).toContainText("Slide 1 of");
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(count).toContainText("Slide 2 of");
+  expect(await anims(page)).toEqual([]);
+  await page.getByRole("button", { name: "Present" }).filter({ visible: true }).first().click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("lyricsDeck") ?? "{}").slideBetweenItems)).toBe(false);
 });

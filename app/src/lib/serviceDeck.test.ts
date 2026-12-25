@@ -36,4 +36,9 @@ describe("resultFor", () => {
   it("keeps English when lang is missing", () => {
     expect(headline()).toEqual({ slide: ["Reading"], lowerThird: "Reading" });
   });
+  it("carries the program's slide-in switch, on when missing", () => {
+    const flag = (slideBetween?: boolean) => toProjDeck(resultFor({ ...source, slideBetween }, res)).slideBetweenItems;
+    expect(flag()).toBe(true);
+    expect(flag(false)).toBe(false);
+  });
 });
