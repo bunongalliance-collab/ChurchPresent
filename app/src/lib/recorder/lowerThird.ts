@@ -190,19 +190,20 @@ export class LowerThird {
     const nameMax = (W - 2 * padX) * (hasRole ? NAME_SHARE : 1);
     const name = fitDots(ctx, cap.title, nameMax);
     const nameW = ctx.measureText(name).width;
-    const nameBase = hasRole ? centre + 4 * s : centre + cap1 / 2;
+    // One row: the name, the divider and the role share the strip's centre line, so the name never moves
+    const nameBase = centre + cap1 / 2;
     this.drawWords(ctx, name, tx, nameBase, `800 ${namePx}px ${SANS}`, NAME_COLOR, NAME_DELAY_MS, NAME_STEP_MS, now, 1, 0);
 
     if (hasRole) {
       const divX = tx + nameW + DIVIDER_GAP * s;
       const roleX = divX + DIVIDER_GAP * s;
       const roleMax = x + W - padX - roleX;
-      const roleBase = nameBase + 18 * s + cap2;
+      const roleBase = centre + cap2 / 2;
       const verse = cap.read && cap.read.text ? cap.read.text : "";
       // While a verse is read it sits in the role's place; then the reference line fades in
       const fade = cap.read ? soft((now - (this.shownAt + cap.read.ms)) / SUB_FADE_MS) : 1;
       ctx.fillStyle = DIVIDER;
-      ctx.fillRect(divX, centre - 15 * s, Math.max(1, 1.5 * s), 30 * s);
+      ctx.fillRect(divX, centre - cap1 / 2, Math.max(1, 1.5 * s), cap1);
       if (verse && fade < 1) {
         ctx.font = `400 ${rolePx}px ${SANS}`;
         const line = fitDots(ctx, verse, roleMax);
