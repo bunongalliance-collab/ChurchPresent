@@ -19,11 +19,12 @@ html body .ct-app > div.hm {
   overflow-x: hidden;
 }
 .ct-app .hm[data-hm-theme="dark"] {
-  --hm-linen: #1f1b18; --hm-thread: rgba(255, 240, 220, .04); --hm-ink: #eee6d8; --hm-muted: #a99c8c;
-  --hm-band: #151210; --hm-band-edge: rgba(255, 240, 220, .07);
+  --hm-linen: #091124; --hm-ink: #EEF2F8; --hm-muted: #A3B1C6;
+  --hm-band: #060912; --hm-band-edge: rgba(147, 197, 253, .14);
+  background-image: radial-gradient(circle at 20% 0, #14264A 0, #091124 900px, #060912 1800px);
   --hm-accent: #d77a86; --hm-roof: #9a3442; --hm-roof-dark: #6a1f2a; --hm-wall: #d9cfbe; --hm-gold: #d3a24c;
-  --hm-glyph: rgba(238, 230, 216, .75); --hm-card: #2a2521; --hm-shadow: rgba(0, 0, 0, .5);
-  --hm-ray: rgba(255, 215, 140, .35); --hm-glow: rgba(255, 200, 120, .3); --hm-core: rgba(255, 220, 150, .35); --hm-blend: soft-light;
+  --hm-glyph: rgba(219, 234, 254, .78); --hm-card: #121C33; --hm-shadow: rgba(0, 0, 0, .5);
+  --hm-ray: rgba(147, 197, 253, .3); --hm-glow: rgba(96, 165, 250, .3); --hm-core: rgba(191, 219, 254, .35); --hm-blend: soft-light;
   --hm-straw: #6e5430; --hm-s1: #c7a462; --hm-s2: #8e6d3a; --hm-s3: #3e2c16; --hm-bamboo: #85693e; --hm-bamboo-line: rgba(20, 12, 4, .5); --hm-post: #3a2816; --hm-post-lit: #7c5e3a; --hm-doorway: #0e0906; --hm-lit: rgba(255, 215, 150, .22); --hm-darkc: rgba(0, 0, 0, .55); --hm-dark-strong: rgba(0, 0, 0, .65); --hm-cast: rgba(0, 0, 0, .4); --hm-cast-strong: rgba(0, 0, 0, .55); --hm-rim: rgba(255, 210, 140, .55);
   --hm-page: #cfc3a8; --hm-page-lit: #e6dbc2; --hm-page-shade: #7d725c; --hm-page-dim: #a89c82; --hm-print: rgba(40, 30, 20, .5); --hm-leather: #3c1016; --hm-leather-lit: #6a222b; --hm-edge: #a3977d; --hm-ribbon: #b8384a;
 }

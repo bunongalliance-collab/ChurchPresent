@@ -123,7 +123,7 @@ NauBrah's team app is a desk of clearly labelled controls that a volunteer works
 
 It is a working tool, so familiar patterns win: tabs across the top, fields with labels, lists that open an editor, a preview that matches the projector exactly. Light is the default and dark is complete, because the same pages are used in an office and in a dim room.
 
-The other surfaces have their own worlds on purpose. Nau Mpro is a warm paper hymnal with pine green. The Bible reader is warm paper with sage. The Pastor page is a calm mist-teal column. Home is linen, thatch and hanging Bunong letters, and opens dark. The printed program is serif with burgundy headings. Do not carry the slate and Obsidian Blue into them, or their colours into the team app.
+Every app shares the obsidian blue surfaces: the team app, Nau Mpro, the Bible reader, the Pastor page (with gold for its actions) and Home in dark mode (thatch and hanging Bunong letters over the obsidian gradient). Home in light mode is linen. The printed program is serif with burgundy headings and takes no blue. The app icons are one family: a mark in white, pale blue or gold on the obsidian gradient (#2A5BC4, #14306E, #0A1734, #060912).
 
 **Key Characteristics:**
 - Cool slate canvas, white panels, thin outlines
@@ -259,4 +259,4 @@ A 16:9 stage that uses the same layout code as the projector and the PowerPoint 
 - **Don't** turn rows, cards or menu items into full pills.
 - **Don't** shrink, split or clip words on a slide.
 - **Don't** use the private orange (#C2410C) for anything except "Only me".
-- **Don't** bring the slate and Obsidian Blue of the team app into Nau Mpro, the Bible reader, Home or the printed program.
+- **Don't** bring the slate and Obsidian Blue into the printed program or Home's light mode.
