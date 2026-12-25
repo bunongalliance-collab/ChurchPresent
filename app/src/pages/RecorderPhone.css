@@ -1,17 +1,8 @@
-/* Live and Recorder on a phone: a warm, dark control screen, in light and dark mode alike.
+/* Live and Recorder on a phone: the same theme colours as the desktop studio (app tokens in index.css),
+   in light and dark mode alike. This file only sets the phone's sizes, spacing and layout.
    :not(#rc-x) lifts these rules over the app-wide button and field rules in index.css.
    .rc-phone is only on the page in the phone layout (Recorder.tsx), so nothing here reaches the desktop studio. */
-:root[data-theme]:has(.rc-phone), :root:has(.rc-phone) {
-  --bg: #1C1917; --panel: #272322; --sunken: #1C1917; --sunken-hover: #322D2A;
-  --text: #FAFAF9; --text-2: #D6D3D1; --muted: #A8A29E;
-  --line: #3B3633; --line-strong: #4A4441; --ctrl: #57534E; --text-rgb: 250 250 249; --scrim: rgb(0 0 0 / 0.6);
-  /* --accent carries small white text (4.5:1). The brighter --rc-cta is for large bold text only (3:1). */
-  --accent: #B85C08; --accent-hover: #A34F05; --accent-rgb: 184 92 8; --on-accent: #FFFFFF; --accent-soft: #422B12; --on-soft: #FDE68A;
-  --accent-text: #FBBF24; --focus: #FBBF24; --hint: #FBBF24; --info: #FBBF24;
-  --danger: #F19A8B; --danger-rgb: 241 154 139; --ok: #F59E0B;
-  --rc-cta: #D97706; --rc-stop: #C62F25; --rc-dock-h: 81px;
-  color-scheme: dark;
-}
+:root:has(.rc-phone) { --rc-dock-h: 81px; }
 
 html body .ct-app .rc:has(.rc-phone) { padding-bottom: calc(var(--rc-dock-h) + env(safe-area-inset-bottom) + 16px) !important; }
 .rc-phone { gap: 16px; }
@@ -31,7 +22,7 @@ html body .ct-app .rc .rc-phone:not(#rc-x) button.secondary { min-height: 44px !
 html body .ct-app .rc .rc-phone:not(#rc-x) button.primary { min-height: 44px !important; border: 1px solid transparent; border-radius: 12px; font-weight: 600; }
 html body .ct-app .rc .rc-phone:not(#rc-x) #rc-title { font: 400 16px/1.3 var(--font-ui); letter-spacing: normal; text-transform: none; }
 .rc-phone a { color: var(--accent-text); }
-.rc-phone input[type="radio"] { accent-color: #F59E0B; }
+.rc-phone input[type="radio"] { accent-color: var(--accent); }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-switch-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
 html body .ct-app .rc .rc-phone:not(#rc-x) button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -39,7 +30,7 @@ html body .ct-app .rc .rc-phone:not(#rc-x) button:focus-visible { outline: 2px s
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-stage { border-radius: 16px; }
 .rc-camoff { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px 20px; background: var(--bg); text-align: center; }
 .rc-camoff p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-2); }
-html body .ct-app .rc .rc-phone:not(#rc-x) .rc-camoff button.primary { min-height: 48px !important; padding: 0 24px !important; border-radius: 14px; background: var(--rc-cta); font-size: 19px !important; font-weight: 700; }
+html body .ct-app .rc .rc-phone:not(#rc-x) .rc-camoff button.primary { min-height: 48px !important; padding: 0 24px !important; border-radius: 14px; font-size: 19px !important; font-weight: 700; }
 
 /* Quick presets: what the lower third shows */
 .rc-presets { min-width: 0; }
@@ -51,8 +42,8 @@ html body .ct-app .rc .rc-phone:not(#rc-x) button.rc-preset { flex: 1 1 auto; mi
 
 /* Lower third card */
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-p-lt { gap: 16px; }
-html body .ct-app .rc .rc-phone:not(#rc-x) button.rc-switch[aria-checked="true"] { background: var(--rc-cta); }
-html body .ct-app .rc .rc-phone:not(#rc-x) .rc-switch-knob { background: #FAFAF9; }
+html body .ct-app .rc .rc-phone:not(#rc-x) button.rc-switch[aria-checked="true"] { background: var(--accent-hover); }
+html body .ct-app .rc .rc-phone:not(#rc-x) .rc-switch-knob { background: #FFFFFF; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-stack { gap: 6px; margin: 0; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-stack label { margin: 8px 0 0; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-stack button { margin-top: 10px; }
@@ -69,7 +60,7 @@ html body .ct-app .rc .rc-phone:not(#rc-x) .rc-families button[aria-pressed="tru
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-families button:focus-visible { outline-offset: -3px; }
 .rc-style-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 html body .ct-app .rc .rc-phone:not(#rc-x) button.rc-style-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 56px !important; margin: 0; padding: 8px 6px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--sunken); color: var(--text-2); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
-/* The Bubble looks' own colours (lib/recorder/lowerBubble.ts) */
+/* The Bubble looks' own colours (lib/recorder/lowerBubble.ts): these show what each look looks like */
 .rc-swatch { width: 28px; height: 28px; border-radius: 50%; }
 .rc-swatch.bubble-gold { background: #D9B25F; }
 .rc-swatch.bubble-emerald { background: #1C9166; }
@@ -81,7 +72,7 @@ html body .ct-app .rc .rc-phone:not(#rc-x) button.rc-style-opt { display: flex; 
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-output button { flex: 0 0 auto; width: auto; margin: 0; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-file-name { color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-live-row button { flex: 1 1 140px; margin: 0; }
-html body .ct-app .rc .rc-phone:not(#rc-x) .rc-live-row button.rc-live-stop { background: var(--rc-stop); border-color: var(--rc-stop); color: #fff; }
+html body .ct-app .rc .rc-phone:not(#rc-x) .rc-live-row button.rc-live-stop { background: var(--danger); border-color: var(--danger); color: #fff; }
 
 .rc-phone .rc-chips-row + .rc-note { margin-top: 10px; }
 
@@ -90,10 +81,11 @@ html body .ct-app .rc .rc-phone:not(#rc-x) .rc-live-row button.rc-live-stop { ba
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock button { min-height: 56px !important; margin: 0; border-radius: 16px; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-dock-lt { flex: 0 0 76px; padding: 0; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text-2); font-size: 14px; font-weight: 700; text-transform: uppercase; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock :is(.rc-rec, .rc-stop) { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 19px !important; font-weight: 700; }
-html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-rec { background: var(--rc-cta) !important; border-color: transparent !important; color: #fff !important; }
+/* Record and Stop use the same colours as the desktop studio */
+html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-rec { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-rec:disabled { background: var(--panel) !important; border-color: var(--line) !important; color: var(--muted) !important; }
-html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-stop { background: var(--rc-stop); }
+html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-stop { background: var(--danger); border-color: var(--danger); color: #fff; }
 html body .ct-app .rc .rc-phone:not(#rc-x) .rc-dock .rc-rec-dot { width: 16px; height: 16px; background: currentColor; box-shadow: none; }
 
-/* A choice in use: amber outline on a dark amber tint. Last, so it wins over each button's own rule. */
-html body .ct-app .rc .rc-phone:not(#rc-x) :is(.rc-preset, .rc-style-opt, .rc-lt-opt, .rc-dock .rc-dock-lt):is([aria-checked="true"], [aria-pressed="true"]) { border-color: #F59E0B; background: var(--accent-soft); color: var(--on-soft); }
+/* A choice in use: the app's accent outline on its soft tint. Last, so it wins over each button's own rule. */
+html body .ct-app .rc .rc-phone:not(#rc-x) :is(.rc-preset, .rc-style-opt, .rc-lt-opt, .rc-dock .rc-dock-lt):is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--accent); background: var(--accent-soft); color: var(--on-soft); }

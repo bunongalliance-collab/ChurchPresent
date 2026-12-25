@@ -26,7 +26,8 @@ export function writeForSlides(list: SlidePass[]): boolean {
     ok = localStorage.getItem(FOR_SLIDES_KEY) === (list.length ? JSON.stringify(list) : null);
   } catch { ok = false; }
   // The storage event only reaches other tabs; tell this page too (e.g. the navbar count)
-  window.dispatchEvent(new Event(CHANGED));
+  // Deferred: a page may call this while rendering (Scripture does), and listeners set state
+  window.setTimeout(() => window.dispatchEvent(new Event(CHANGED)), 0);
   return ok;
 }
 

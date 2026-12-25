@@ -4796,7 +4796,7 @@ html body .ct-app .sc-format-dock.cmp .lv2-inline-label, html body .ct-app .sc.r
   html body .ct-app .lv2.lf.ref .lv2-top,
   html body .ct-app .sc.rl .sc-top { gap: 0 !important; row-gap: 0 !important; column-gap: 0 !important; }
   html body .ct-app .lv2.lf.ref .lv2-show.lv2-show-inline,
-  html body .ct-app .sc.rl .lv2-show.lv2-show-inline { height: 38px !important; box-sizing: border-box; }
+  html body .ct-app .sc.rl .lv2-show.lv2-show-inline { min-height: 38px !important; height: auto !important; box-sizing: border-box; }
 }
 
 /* ---------- Facebook: sign in and post a verse to a Page (components/FacebookPost.tsx) ---------- */
@@ -5586,7 +5586,7 @@ html body .sc .fr-row button.fr-break:hover { background: var(--accent-hover); }
 html body .sc .fr-row .fr-group + .fr-group { border-color: var(--line); }
 /* Slide cards: radial obsidian surface, tabular counters (as the sample) */
 html body .sc .sc-card, html body .sc .sc-big { background: linear-gradient(180deg, #ffffff 0%, #e5eefb 100%); border-color: var(--line-strong); font-variant-numeric: tabular-nums; }
-html[data-theme="dark"] body .sc .sc-card, html[data-theme="dark"] body .sc .sc-big { background: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%); }
+html[data-theme="dark"] body .sc .sc-card, html[data-theme="dark"] body .sc .sc-big { background: radial-gradient(circle at 20% 18%, var(--spot-a) 0%, var(--spot-b) 68%, var(--spot-c) 100%); }
 html body .sc .sc-counter, html body .sc .sc-nav { font-variant-numeric: tabular-nums; }
 
 /* ===== Scripture: layout matched to the approved sample (gemini-code-1798160541405.html). Scoped to .sc. No controls removed. ===== */
@@ -5597,7 +5597,7 @@ html body .sc .sc-counter, html body .sc .sc-nav { font-variant-numeric: tabular
   html body .sc .sc-body > .lf-s3 { grid-column: 3; grid-row: 1; }
   html body .sc .sc-body > .lf-stop { min-width: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0; }
   /* The sample's own breakpoint: narrower screens use 230 / 1fr / 340 */
-  @media (max-width: 1180px) { html body .sc .sc-body.lv2-grid { grid-template-columns: 230px minmax(0, 1fr) 340px; } }
+  @media (max-width: 1180px) { html body .sc .sc-body.lv2-grid { grid-template-columns: 250px minmax(0, 1fr) 340px; } }
   html body .sc .sc-col { border: 0; border-radius: 0; padding: 0; background: var(--panel); border-right: 1px solid var(--line); min-height: 560px; }
   html body .sc .sc-preview { border-right: 0; background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.12), transparent 60%), var(--sunken); }
   html body .sc .sc-edit { background: var(--bg); }
@@ -5613,7 +5613,7 @@ html body .sc .sc-start .sc-add { grid-template-columns: repeat(3, 1fr); gap: 6p
 html body .sc .sc-start .sc-add button { font-size: 12px; height: 30px; }
 html body .sc .sc-list { padding: 10px; gap: 8px; margin: 0; }
 html body .sc .sc-item { border: 1px solid var(--accent-line); border-radius: 10px; padding: 10px; background: linear-gradient(180deg, #ffffff 0%, #e5eefb 100%); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12); }
-html body .sc[data-theme-dark] .sc-item, html[data-theme="dark"] body .sc .sc-item { background: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42); }
+html body .sc[data-theme-dark] .sc-item, html[data-theme="dark"] body .sc .sc-item { background: radial-gradient(circle at 20% 18%, var(--spot-a) 0%, var(--spot-b) 68%, var(--spot-c) 100%); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42); }
 html body .sc .sc-item.selected { box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--accent) inset; }
 html body .sc .sc-num { width: 22px; height: 22px; border-radius: 5px; background: var(--accent-hover); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 html body .sc .sc-pick-text strong { font-weight: 600; font-size: 12px; }
@@ -5624,7 +5624,7 @@ html body .sc .sc-pick-text small, html body .sc .sc-next { font-size: 12px; col
 /* Pane 2: passage bar and editor */
 html body .sc .sc-edit .passage-pick { padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
 html body .sc .sc-field { padding: 0 14px; }
-html body .sc #sc-text, html body .sc .sc-edit .sc-text { background: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; font-size: 14.5px; line-height: 1.7; }
+html body .sc #sc-text, html body .sc .sc-edit .sc-text { background: radial-gradient(circle at 20% 18%, var(--spot-a) 0%, var(--spot-b) 68%, var(--spot-c) 100%); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; font-size: 14.5px; line-height: 1.7; }
 html[data-theme="light"] body .sc #sc-text, :root:not([data-theme="dark"]) body .sc #sc-text { background: linear-gradient(180deg, #ffffff 0%, #e5eefb 100%); }
 html body .sc .sc-label { font-size: 12px; color: var(--muted); }
 /* Pane 3: preview cards on the obsidian surface, tabular counters */
@@ -5644,15 +5644,18 @@ html body .lv2-stage, html body .lv2-thumb, html body .sc-big, html body .sc-thu
    an off-centre spotlight on editors, stages and previews, and a stronger outline on the active item.
    Panels and editors use !important because the page styles set their own background with more specificity.
    Stages and previews do not: slides set their photo inline, which must stay on top. */
+/* Spotlight colours: pale in light mode so the dark text stays readable; navy in dark mode. */
+:root, :root[data-theme="light"] { --spot-a: #FFFFFF; --spot-b: #EFF4FB; --spot-c: #E2EAF6; }
+:root[data-theme="dark"] { --spot-a: #14264a; --spot-b: #091124; --spot-c: #050811; }
 @media screen {
   html body :is(.card, .panel, .pane, .sheet, .drawer, .modal, dialog, .lf-stop, .lf-s1, .lf-s2, .lf-s3, .fr-row, .py-top, .ss-outline, [class*="-panel"], [class*="-card"], [class*="-sheet"], [class*="-drawer"], [class*="-modal"]) {
     background-image: radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.14), transparent 58%) !important;
   }
   html body :is([class*="-editor"], .lv2-lyrics) {
-    background-image: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%) !important;
+    background-image: radial-gradient(circle at 20% 18%, var(--spot-a) 0%, var(--spot-b) 68%, var(--spot-c) 100%) !important;
   }
   html body :is([class*="-stage"], [class*="-preview"]) {
-    background-image: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%);
+    background-image: radial-gradient(circle at 20% 18%, var(--spot-a) 0%, var(--spot-b) 68%, var(--spot-c) 100%);
   }
   html[data-theme="dark"] body .ss-outline { border-color: rgba(147, 197, 253, 0.24); }
   html[data-theme="dark"] body :is(.current, .selected, [aria-current="true"], [aria-selected="true"]) {
@@ -5664,7 +5667,7 @@ html body .lv2-stage, html body .lv2-thumb, html body .sc-big, html body .sc-thu
    WCAG 2.5.8 minimum of 24px, and buttons and tabs are 44px high (Apple and Android guidance). */
 @media (max-width: 900px) {
   html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, [contenteditable="true"]),
-  html body .ct-app .sc.rl .sc-col .sc-group :is(select, input), html body .ct-app .sc-size-row input, html body .ct-app .sc.rl .sc-size-row input {
+  html body .ct-app .sc.rl .sc-col .sc-group :is(select, input), html body .ct-app .sc-size-row input, html body .ct-app .sc.rl .sc-size-row input, html body .ct-app .sc .sc-col .sc-size-row input, html body .ct-app .sc .sc-size-row label + input, html body .ct-app .sc #sc-size {
     font-size: 16px !important;
   }
 }
@@ -5680,4 +5683,38 @@ html body .lv2-stage, html body .lv2-thumb, html body .sc-big, html body .sc-thu
   html body .ct-app .th-scrub { min-height: 24px; }
   html body .ss-link, html body .ss-warnlink { display: inline-flex; align-items: center; height: auto; min-height: 44px; }
 }
+
+/* Layout: the "Words ›" hint is phone-only (Scripture.tsx); on wider screens it squeezed the queue title to ~40px. */
+@media (min-width: 768px) {
+  html body .sc .sc-next { display: none; }
+}
+
+/* Program: the Order of Worship labels sit on the white brochure sheet; no spotlight behind them (it made them dark on dark). */
+html body .pg .pv-sheet .pv-stage { background-image: none; background-color: transparent; }
+
+/* Program: the Order of Worship groups (PROGRAM, MESSAGE, ...) have no background of their own, so the list is not dark. */
+html body .pg .ot-stage { background: transparent !important; background-image: none !important; }
+html body .pg .ot-stage-name { background: transparent !important; background-image: none !important; }
+/* Program: the Order of Worship list has no background of its own (its rows sit on the page). */
+html body .pg .ot { background: transparent !important; }
+
+/* Format row (components/FormatRow.tsx, option C): core controls in view, then Text / Colour / Style tabs over one panel */
+html body .fr-core, html body .fr-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+html body .fr-core { flex: 1 1 100%; }
+html body .fr-tabs { display: flex; flex: 1 1 100%; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+html body .fr-row.fr-row button.fr-tab { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+html body .fr-row.fr-row button.fr-tab:hover { background: var(--sunken); color: var(--text); }
+html body .fr-row.fr-row button.fr-tab[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text); font-weight: 600; }
+html body .fr-row.fr-row button.fr-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+html body .fr-panel { flex: 1 1 100%; min-height: 36px; padding-top: 6px; }
+html body .fr-panel .fr-hint { font-size: 12px; color: var(--muted); }
+
+/* Scripture styles every button in its .sc.rl column; the tabs keep the option C look there */
+html body .ct-app .sc.rl .fr-row.fr-row button.fr-tab { height: 30px; min-height: 0; padding: 0 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 400; box-shadow: none; }
+html body .ct-app .sc.rl .fr-row.fr-row button.fr-tab[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text); font-weight: 600; }
+
+/* Format row, option C + colour strip: text and highlight swatches always visible above the tabs */
+html body .fr-row .fr-colours { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-top: 6px; border-top: 1px solid var(--line); min-height: 0; }
+html body .fr-row .fr-tabs { border-top: 0; padding-top: 0; }
+html body .fr-row .fr-colours .fr-group + .fr-group { padding-left: 8px; border-left: 1px solid var(--line); }
 
