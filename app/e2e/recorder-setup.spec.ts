@@ -21,10 +21,10 @@ test("custom lower third text is still there after leaving and coming back", asy
   expect(errors).toEqual([]);
 });
 
-test("blank Noel lower third button clears the custom text", async ({ page }) => {
+test("blank lower third button clears the custom text", async ({ page }) => {
   await page.goto("/#live");
   await page.locator("#rc-custom-title").fill("Old text");
-  await page.getByRole("button", { name: "Blank Noel lower third" }).first().click();
+  await page.getByRole("button", { name: "Blank lower third" }).first().click();
   await expect(page.locator("#rc-custom-title")).toHaveValue("");
 });
 

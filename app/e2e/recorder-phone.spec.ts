@@ -22,24 +22,6 @@ test.describe("with a camera", () => {
     await expect(quick).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("every look can be reached, and changing family does not change the look in use", async ({ page }) => {
-    await open(page);
-    const inUse = page.locator(".rc-inuse");
-    const before = await inUse.textContent();
-    let count = 0;
-    for (const f of ["Noel", "Rounded", "Bubble", "2026"]) {
-      await page.getByRole("button", { name: f, exact: true }).click();
-      count += await page.locator(".rc-style-opt").count();
-    }
-    expect(count).toBe(22);
-    await expect(inUse).toHaveText(before!);
-    await page.getByRole("button", { name: "Rounded", exact: true }).click();
-    await page.getByRole("button", { name: /Crown Badge/ }).click();
-    await expect(inUse).toContainText("Crown Badge");
-    await page.getByRole("button", { name: /Style and color/ }).click();
-    await expect(page.locator(".rc-style-opt")).toHaveCount(0);
-  });
-
   test("recording starts and stops from the bottom bar", async ({ page }) => {
     // No save dialog, so the recording is downloaded
     await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });

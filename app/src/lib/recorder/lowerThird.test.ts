@@ -1,76 +1,119 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_LOOK, LowerThird, LOWER_STYLES, type Caption } from "./lowerThird";
+import { LowerThird, type Caption } from "./lowerThird";
 
-// A canvas stand-in that records what is drawn
+// A canvas stand-in that records each letter drawn, with its opacity and height
 function fakeCtx() {
-  const calls: string[] = [];
-  const noop = () => {};
-  const grad = { addColorStop: noop };
-  const ctx = new Proxy({} as Record<string, unknown>, {
-    get(target, key: string) {
-      if (key in target) return target[key];
-      if (key === "measureText") return (t: string) => ({ width: t.length * 20 });
-      if (key === "createLinearGradient" || key === "createRadialGradient") return () => grad;
-      if (key === "fillText") return (t: string) => calls.push(`text:${t}`);
-      if (key === "roundRect") return () => calls.push("roundRect");
-      return (...args: unknown[]) => { if (key === "fillRect") calls.push("rect"); void args; };
-    },
-    set(target, key: string, value) { target[key] = value; return true; },
-  });
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+  const draws: { text: string; x: number; y: number; alpha: number }[] = [];
+  const rects: number[][] = [];
+  const ctx = {
+    globalAlpha: 1, font: "", fillStyle: "", textBaseline: "", letterSpacing: "0px",
+    canvas: { height: 1080 },
+    save() {}, restore() {}, beginPath() {}, roundRect() {}, fill() {}, stroke() {},
+    createLinearGradient() { return { addColorStop() {} }; },
+    measureText(t: string) { const px = parseFloat(this.font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? "16"); return { width: t.length * px * 0.5 }; },
+    fillText(t: string, x: number, y: number) { draws.push({ text: t, x, y, alpha: this.globalAlpha }); },
+    fillRect(x: number, y: number, w: number, h: number) { rects.push([x, y, w, h]); },
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, draws, rects };
 }
 
-const cap: Caption = { title: "Opening Prayer", subtitle: "Pastor Nguyen" };
+// The letters drawn at one height, joined back into words
+const wordAt = (draws: { text: string; y: number; alpha: number }[], y: number) =>
+  draws.filter((d) => Math.abs(d.y - y) < 0.01 && d.alpha > 0).map((d) => d.text.replace(/\u00a0/g, " ")).join("");
 
-describe("lower third styles", () => {
-  it("offers the six Noel designs, the ten rounded designs, the five Bubble designs and the 2026 Final design", () => {
-    expect(LOWER_STYLES.map((s) => s.id)).toEqual([
-      "noel-evergreen", "noel-aurora", "noel-snowfall", "noel-candle", "noel-sanctuary", "noel-dawn",
-      "round-1", "round-2", "round-3", "round-4", "round-5", "round-6", "round-7", "round-8", "round-9", "round-10",
-      "bubble-gold", "bubble-emerald", "bubble-crimson", "bubble-teal", "bubble-snow",
-      "final-2026",
-    ]);
-  });
+const W = 1920, H = 1080;
+const cap: Caption = { title: "Jordan Vance", subtitle: "Director of Operations" };
 
-  for (const { id } of LOWER_STYLES) {
-    it(`draws the ${id} style with the title and subtitle`, () => {
-      const lt = new LowerThird();
-      lt.set(cap, 0);
-      const { ctx, calls } = fakeCtx();
-      lt.draw(ctx, 1920, 1080, 10_000, { panel: "", accent: "", title: "", subtitle: "", font: "Arial", style: id });
-      // The Bubble cards set their name in capitals, as the file's bubbles do
-      if (id.startsWith("bubble-")) expect(calls).toContain("text:OPENING PRAYER");
-      else expect(calls).toContain("text:Opening Prayer");
-      // The file's rounded cards set their small lines in capitals (text-transform: uppercase)
-      const capitals = ["caps", "christmas", "round-1", "round-2", "round-3", "round-4", "round-7", "round-8", "final-2026"];
-      // Round 5's subtitle wraps inside its 170 px column, so its words are drawn line by line
-      if (id === "round-5") expect(calls).toContain("text:Pastor Nguyen");
-      else expect(calls).toContain(capitals.includes(id) ? "text:PASTOR NGUYEN" : "text:Pastor Nguyen");
-    });
-  }
-
-  it("uses rounded corners only for frosted glass", () => {
+describe("the lower third look", () => {
+  it("draws the name as typed and the role in capitals, on a strip", () => {
     const lt = new LowerThird();
     lt.set(cap, 0);
-    const glass = fakeCtx();
-    lt.draw(glass.ctx, 1920, 1080, 10_000, { panel: "", accent: "", title: "", subtitle: "", font: "Arial", style: "glass" });
-    const classic = fakeCtx();
-    lt.draw(classic.ctx, 1920, 1080, 10_000, { panel: "", accent: "", title: "", subtitle: "", font: "Arial", style: "classic" });
-    expect(glass.calls).toContain("roundRect");
-    expect(classic.calls).not.toContain("roundRect");
+    const { ctx, draws, rects } = fakeCtx();
+    lt.draw(ctx, W, H, 10_000);
+    const nameY = draws[0].y;
+    expect(wordAt(draws, nameY)).toBe("Jordan Vance");
+    expect(wordAt(draws, draws.find((d) => d.text === "D")!.y)).toBe("DIRECTOR OF OPERATIONS");
+    expect(rects.length).toBeGreaterThan(0);
+  });
+
+  it("cuts a long name with three dots and keeps it inside the strip", () => {
+    const lt = new LowerThird();
+    lt.set({ title: "A very long name that will not fit on one line of the strip at all", subtitle: "" }, 0);
+    const { ctx, draws } = fakeCtx();
+    lt.draw(ctx, W, H, 10_000);
+    const line = wordAt(draws, draws[0].y);
+    expect(line.endsWith("...")).toBe(true);
+    expect(draws.every((d) => d.x < W)).toBe(true);
+  });
+
+  it("hides the divider and role when there is no role", () => {
+    const lt = new LowerThird();
+    lt.set({ title: "Silent Night", subtitle: "" }, 0);
+    const { ctx, draws } = fakeCtx();
+    lt.draw(ctx, W, H, 10_000);
+    expect(wordAt(draws, draws[0].y)).toBe("Silent Night");
+    expect(draws.every((d) => d.text !== "H" || d.y === draws[0].y)).toBe(true);
+    expect(draws.length).toBe("Silent Night".length);
+  });
+
+  it("shows a verse in the role's place, in sentence case", () => {
+    const lt = new LowerThird();
+    lt.set({ title: "Pastor Nguyen", subtitle: "", read: { text: "The Lord is my shepherd", ms: 4000 } }, 0);
+    const { ctx, draws } = fakeCtx();
+    lt.draw(ctx, W, H, 1500);   // while the verse is read (4 s), before the reference line
+    const roleY = draws.find((d) => d.text === "T")!.y;
+    expect(wordAt(draws, roleY)).toBe("The Lord is my shepherd");
   });
 });
 
-describe("Bubble rain", () => {
-  it("runs with no caption while the look is on, and stops when it is off", () => {
+describe("words change, the strip stays", () => {
+  it("keeps the strip while only the verse changes under the same name", () => {
     const lt = new LowerThird();
-    const { ctx, calls } = fakeCtx();
-    const look = { ...DEFAULT_LOOK, style: "bubble-gold" as const, showRain: true };
-    lt.draw(ctx, 1920, 1080, 0, look);
-    lt.draw(ctx, 1920, 1080, 3000, look);
-    expect(calls.length).toBeGreaterThan(0);
-    calls.length = 0;
-    lt.draw(ctx, 1920, 1080, 3000, { ...look, showRain: false });
-    expect(calls.length).toBe(0);
+    lt.set({ title: "Pastor Nguyen", subtitle: "Psalm 23" }, 0);
+    lt.draw(fakeCtx().ctx, W, H, 10_000);
+    lt.set({ title: "Pastor Nguyen", subtitle: "Psalm 24" }, 10_000);
+    const { ctx, draws } = fakeCtx();
+    lt.draw(ctx, W, H, 10_050);
+    expect(wordAt(draws, draws[0].y)).toBe("Pastor Nguyen");
+    expect(draws.every((d) => d.alpha > 0.99)).toBe(true);
+  });
+
+  it("lifts the old name out without a stagger, then rises the new one in letter by letter", () => {
+    const lt = new LowerThird();
+    lt.set({ title: "Jordan Vance", subtitle: "" }, 0);
+    lt.draw(fakeCtx().ctx, W, H, 10_000);
+    lt.set({ title: "Mai Tran", subtitle: "" }, 10_000);
+
+    const out = fakeCtx();
+    lt.draw(out.ctx, W, H, 10_100);
+    expect(out.rects.length).toBeGreaterThan(0);               // the strip is still drawn
+    expect(out.draws.every((d) => d.alpha < 1)).toBe(true);     // every letter leaves at once, fading
+
+    const start = fakeCtx();
+    lt.draw(start.ctx, W, H, 10_230);                          // the old words are gone; the new ones wait
+    expect(start.draws.length).toBe(0);
+
+    const mid = fakeCtx();
+    lt.draw(mid.ctx, W, H, 10_230 + 300);                      // the first letter is partway in
+    const first = mid.draws.find((d) => d.text === "M");
+    expect(first).toBeDefined();
+    expect(first!.alpha).toBeGreaterThan(0);
+
+    const done = fakeCtx();
+    lt.draw(done.ctx, W, H, 10_230 + 2000);
+    expect(wordAt(done.draws, done.draws[0].y)).toBe("Mai Tran");
+  });
+});
+
+describe("the bar", () => {
+  it("slides and fades out when the caption is cleared", () => {
+    const lt = new LowerThird();
+    lt.set({ title: "Silent Night", subtitle: "" }, 0);
+    lt.draw(fakeCtx().ctx, W, H, 10_000);
+    lt.set(null, 10_000);
+    const gone = fakeCtx();
+    lt.draw(gone.ctx, W, H, 10_800);
+    expect(gone.draws.length).toBe(0);
+    expect(gone.rects.length).toBe(0);
   });
 });

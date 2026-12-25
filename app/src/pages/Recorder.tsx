@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import NavBar from "../components/NavBar";
 import NotificationBell from "../components/NotificationBell";
-import { currentTheme, setTheme, type Theme } from "../lib/theme";
 import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../lib/recorder/follow";
 import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
@@ -11,7 +10,7 @@ import { useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
 import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
-import { captionAt, LowerThird, LOWER_STYLES, DEFAULT_LOOK, type Caption, type LowerStyle, type LowerThirdLook } from "../lib/recorder/lowerThird";
+import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
 import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
@@ -21,12 +20,8 @@ import SlateChoices from "../components/SlateChoices";
 import { overlayState } from "../lib/recorder/overlayState";
 import { makeDuck, type Duck } from "../lib/recorder/audioDuck";
 import { captionMarker, manualMarker, markersJson, saveFile, saveText, type Marker } from "../lib/recorder/markers";
-import { FINAL_LABEL, FINAL_STYLE } from "../lib/recorder/lowerFinal";
-import { NOEL_STYLES } from "../lib/recorder/lowerNoel";
-import { ROUNDED_STYLES } from "../lib/recorder/lowerRounded";
 import { BurgundyWelcome } from "../lib/recorder/holdBurgundy";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
-import { BUBBLE_STYLES, isBubbleStyle } from "../lib/recorder/lowerBubble";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
 import "./RecorderStudio.css";
@@ -50,15 +45,6 @@ const SCREENS: { kind: HoldKind; solid: boolean; label: string }[] = [
   { kind: "burgundy", solid: false, label: "Welcome" },
 ];
 
-// The looks are shown one family at a time, with the family's name left off each button
-const LOOK_FAMILIES: { name: string; looks: { id: LowerStyle; label: string }[] }[] = [
-  { name: "Noel", looks: NOEL_STYLES },
-  { name: "Rounded", looks: ROUNDED_STYLES },
-  { name: "Bubble", looks: BUBBLE_STYLES },
-  { name: "2026", looks: [{ id: FINAL_STYLE, label: FINAL_LABEL }] },
-];
-const familyOf = (id: LowerStyle) => Math.max(0, LOOK_FAMILIES.findIndex((f) => f.looks.some((o) => o.id === id)));
-const shortLook = (label: string) => label.split(" · ").pop() ?? label;
 
 interface Prefs { video: string; audio: string; quality: string; fps: number; follow: FollowMode; code: string }
 const DEFAULT_PREFS: Prefs = { video: "", audio: "", quality: "highest", fps: 30, follow: "local", code: "" };
@@ -182,7 +168,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false); // the "How it works" walkthrough
-  // The studio shell: the open tab, the page menu, the theme, the safe-grid guide (a view only) and the microphone switch
+  // The studio shell: the open tab, the page menu, the safe-grid guide (a view only) and the microphone switch
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches);
@@ -192,16 +178,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const [theme, setThemeState] = useState<Theme>(() => currentTheme());
   const [guides, setGuides] = useState(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
-  // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
-  const [lowerStyle, setLowerStyle] = useState<LowerStyle>(() => readSetup().lowerStyle);
-  const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
-  // The family of looks in view (choosing one changes nothing on the video), and whether the looks are open
-  const [lookFamily, setLookFamily] = useState(() => familyOf(lowerStyle));
-  const [looksOpen, setLooksOpen] = useState(true);
   // The operator's own full-screen cards for the video (Logo or Welcome). Separate from the presenter's screens.
   // The draw loop reads cardRef; the buttons set both.
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
@@ -232,7 +211,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (!on && (rec || liveState.kind === "live" || liveState.kind === "connecting")) { setAskCard({ kind, solid }); return; }
     showCard(kind, solid);
   }
-  useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
   // While streaming, moving to another page asks first (LeaveWarning), and closing the tab asks too
   useEffect(() => {
@@ -312,7 +290,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The Program Order item picked from the Lower third list (null = follow the presentation)
   const [ltPick, setLtPick] = useState<number | null>(null);
   // Keep the setup in this browser so it is still there after leaving the page
-  useEffect(() => { writeSetup({ custom, lowerStyle, hidden, customOn }); }, [custom, lowerStyle, hidden, customOn]);
+  useEffect(() => { writeSetup({ custom, hidden, customOn }); }, [custom, hidden, customOn]);
   const customCaption = useMemo<Caption | null>(
     () => (custom.title.trim() ? { title: custom.title.trim(), subtitle: custom.subtitle.trim() } : null),
     [custom],
@@ -327,12 +305,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   live.current = caption;
   slateRef.current = { intro, preview, passage, pastor, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
     caption: caption ? { title: caption.title, subtitle: caption.subtitle ?? "" } : null };
-  // The Bubble rain runs while the lower third is on the output (not hidden, no full-screen card, not black)
-  const lowerOn = !hidden && !videoCard && !screen.blackout;
-  const lowerOnRef = useRef(lowerOn);
-  lowerOnRef.current = lowerOn;
-  // Picking a Bubble look shows it straight away, with or without a caption
-  const pickLook = (id: LowerStyle) => { setLowerStyle(id); if (isBubbleStyle(id)) setHidden(false); };
+
 
   const refreshInputs = useCallback(async () => {
     try { setInputs(await listInputs()); } catch { /* no media devices API */ }
@@ -528,7 +501,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       const ltH = Math.min(W, H);
       ctx.save();
       ctx.translate(0, H - ltH);
-      lt.draw(ctx, W, ltH, t, { ...lookRef.current, showRain: lowerOnRef.current });
+      lt.draw(ctx, W, ltH, t);
       ctx.restore();
     });
     return () => { stopTicker(); window.clearInterval(count); };
@@ -687,18 +660,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setLiveConfirm(true);
   }
 
-  function toggleTheme() {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    setThemeState(next);
-  }
-
-  // General preset: a blank lower third in the Noel style, ready to type into
-  function blankNoel() {
+  function blankLowerThird() {
     setCustom({ title: "", subtitle: "" });
     setCustomOn(false);
-    setLowerStyle("noel-evergreen");
-    setLookFamily(familyOf("noel-evergreen"));
     setHidden(false);
   }
 
@@ -782,11 +746,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <span className="st-src">{sourceName}</span>
         <span className="st-timer" aria-label="Recording time">{rec ? clock(now - rec.start) : "0:00:00"}{rec && <small> · {size(bytes)}</small>}</span>
         {session && <NotificationBell />}
-        <button type="button" className="st-icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
-          {theme === "dark"
-            ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-            : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>}
-        </button>
       </header>
       {navOpen && (
         <div className="st-nav">
@@ -957,7 +916,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           {customOn ? (customCaption ? "On: shows whatever is on the presentation screen." : "Type a title and it shows on the video.")
             : `Off. Type a title, then show it.${memberNames.length ? " Member names are suggested as you type." : ""}`}
         </p>
-        <button type="button" className="st-btn" onClick={blankNoel}>Blank Noel lower third</button>
+        <button type="button" className="st-btn" onClick={blankLowerThird}>Blank lower third</button>
       </section>
           </div>
         </details>
@@ -966,29 +925,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       <div className="rc-sheet-scrim" hidden={!settingsOpen} onClick={() => setSettingsOpen(false)} />
       <div className="rc-sheet" role="dialog" aria-modal="true" aria-label="Settings" hidden={!settingsOpen}>
         <div className="rc-sheet-head"><h2>Settings</h2><button type="button" className="st-btn" onClick={() => setSettingsOpen(false)}>Close</button></div>
-      <section className="st-card rc-style" aria-label="Style and color">
-        <button type="button" className="rc-style-head" aria-expanded={looksOpen} aria-controls="rc-style-body" onClick={() => setLooksOpen((v) => !v)}>
-          <span className="st-label">Style and color</span><span className="st-hint">{looksOpen ? "Hide" : "Show"}</span>
-        </button>
-        <p className="st-hint rc-inuse">In use: <strong>{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></p>
-        {looksOpen && (
-          <div id="rc-style-body" className="rc-style-body">
-            <div className="st-seg rc-families" role="group" aria-label="Kind of look">
-              {LOOK_FAMILIES.map((f, i) => (
-                <button key={f.name} type="button" aria-pressed={lookFamily === i} onClick={() => setLookFamily(i)}>{f.name}</button>
-              ))}
-            </div>
-            <div className="rc-style-grid" role="group" aria-label="Look">
-              {LOOK_FAMILIES[lookFamily].looks.map((o) => (
-                <button key={o.id} type="button" className="rc-style-opt" aria-label={o.label} aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>
-                  {isBubbleStyle(o.id) && <span className={`rc-swatch ${o.id}`} aria-hidden="true" />}
-                  {shortLook(o.label)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
       <section className="st-card rc-p-intro" aria-label="Intro slate">
         <div className="st-switch-row">
           <div>
