@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { subKind, type Lines } from "./orderLines";
+import { itemLabel, subKind, type Lines } from "./orderLines";
 import { parseItems } from "./servicePresentation";
 
 // "Today's service" for the Nau Mpro App: the Program's order of worship, published by the team
@@ -38,11 +38,11 @@ export async function loadChurchList(): Promise<ReaderChurch[] | null> {
 // The reader is public, so people's names are left out, and so are free-text lines (prelude, prayers, message and the
 // rest), where names are often typed. The database drops them too (supabase/privacy-fixes.sql).
 // bodyFor gives the text of a passage or reading, so the app can open it like a song.
-export function toPublishedItems(lines: Lines, bodyFor: (kind: PubSub["kind"], text: string) => string | undefined = () => undefined): PubItem[] {
+export function toPublishedItems(lines: Lines, bodyFor: (kind: PubSub["kind"], text: string) => string | undefined = () => undefined, lang: "en" | "bn" = "en"): PubItem[] {
   return parseItems(lines).map((it) => {
     const kind = subKind(it.name);
     return {
-      name: it.name,
+      name: itemLabel(it.name, lang),
       subs: (kind === "text" ? [] : it.subs).map((s) => {
         const body = kind === "scripture" || kind === "reading" ? bodyFor(kind, s.text)?.trim() : undefined;
         return { text: s.text, kind, ...(s.line.songId ? { songId: s.line.songId } : {}), ...(body ? { body } : {}) };
@@ -86,13 +86,13 @@ export function pickService<T extends { serviceDate: string }>(rows: T[], today 
 
 // Publish (or update) the service for its date. Needs a signed-in team member.
 // passages: scripture text by reference, from the saved studies
-export async function publishService(p: { ownerId: string; churchId: string | null; serviceDate: string; title: string; dateLabel: string; lines: Lines; passages: Record<string, string> }): Promise<string | null> {
+export async function publishService(p: { ownerId: string; churchId: string | null; serviceDate: string; title: string; dateLabel: string; lines: Lines; passages: Record<string, string>; lang?: "en" | "bn" }): Promise<string | null> {
   if (!supabase) return "No database settings.";
   if (!p.churchId) return "Publishing is for a church. Join or start one on the Team page, then publish again.";
   const readings = await readingBodies(p.lines);
   const { error } = await supabase.from("published_services").upsert({
     owner_id: p.ownerId, church_id: p.churchId, service_date: p.serviceDate, title: p.title, date_label: p.dateLabel,
-    items: toPublishedItems(p.lines, (kind, text) => (kind === "scripture" ? p.passages[text] : readings[text])), updated_at: new Date().toISOString(),
+    items: toPublishedItems(p.lines, (kind, text) => (kind === "scripture" ? p.passages[text] : readings[text]), p.lang), updated_at: new Date().toISOString(),
   }, { onConflict: "church_id,service_date" });
   if (!error) return null;
   if (/published_services/.test(error.message) && /exist|schema cache/i.test(error.message)) return "The published services table is not set up yet. Run supabase/published-services.sql in the Supabase SQL editor.";

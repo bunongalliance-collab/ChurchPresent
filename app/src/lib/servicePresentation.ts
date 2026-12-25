@@ -3,11 +3,11 @@
 // Pure functions (no storage or network), so they are easy to test. The page loads the data and passes it in.
 import { buildDeck, CHAR_W, LYRIC_BOX_H, LYRIC_BOX_W, LYRIC_PAD_CSS, SLIDE_PAD, plainText, visLen, type Measure } from "./slides";
 import { STAGES } from "./programPdf";
-import { subKind, type Line, type Lines } from "./orderLines";
+import { itemLabel, subKind, type Line, type Lines } from "./orderLines";
 import type { ProjSlide } from "../pages/Projector";
 
 export interface SongData { id: string; title: string; number: string; lyrics: string; look?: { bg?: string; fg?: string; font?: string; customSize?: number } }
-export interface ProgramInput { church: string; service: string; date: string; leader: string; announcements: string[]; lines: Lines }
+export interface ProgramInput { church: string; service: string; date: string; leader: string; announcements: string[]; lines: Lines; lang?: "en" | "bn" }
 export interface Resources {
   songs: Record<string, SongData>;                       // saved songs by id
   songIdForLabel: (label: string) => string | undefined; // a song typed by hand, matched to a saved song by "number. title"
@@ -15,7 +15,8 @@ export interface Resources {
   studies: Record<string, ProjSlide[]>;                  // the slides of a saved scripture study, by its id
 }
 export interface BuildOptions { font: string; bg: string; fg: string; measureFor?: (font: string) => Measure | undefined }
-export interface OutlineEntry { stage: number; item: string; detail: string; first: number; count: number; warnings: string[] }
+// label: the item name in the program's language, only when it differs from the English name
+export interface OutlineEntry { stage: number; item: string; label?: string; detail: string; first: number; count: number; warnings: string[] }
 export interface ServiceDeck { slides: ProjSlide[]; outline: OutlineEntry[]; warnings: string[] }
 
 // ---------- Reading the Program's lines ----------
@@ -129,12 +130,12 @@ function lyricSlides(song: SongData, o: BuildOptions): ProjSlide[] {
   }));
 }
 
-function songItemSlides(it: ProgItem, r: Resources, o: BuildOptions, warn: string[]): ProjSlide[] {
+function songItemSlides(it: ProgItem, r: Resources, o: BuildOptions, warn: string[], name: string): ProjSlide[] {
   if (!it.subs.length) {
     warn.push("No song chosen yet.");
-    return textSlides([{ text: it.name, kind: "title" }, ...it.persons.map((n): Row => ({ text: n, kind: "name" }))], o);
+    return textSlides([{ text: name, kind: "title" }, ...it.persons.map((n): Row => ({ text: n, kind: "name" }))], o);
   }
-  const choir = /choir/i.test(it.name) ? it.name : "";
+  const choir = /choir/i.test(it.name) ? name : "";
   const out: ProjSlide[] = [];
   for (const sub of it.subs) {
     const id = sub.line.songId ?? r.songIdForLabel(sub.text);
@@ -154,16 +155,16 @@ function songItemSlides(it: ProgItem, r: Resources, o: BuildOptions, warn: strin
 }
 
 // ---------- Scriptures and readings ----------
-function passageItemSlides(it: ProgItem, store: Record<string, ProjSlide[]>, idOf: (l: Line) => string | undefined, what: string, o: BuildOptions, warn: string[]): ProjSlide[] {
+function passageItemSlides(it: ProgItem, store: Record<string, ProjSlide[]>, idOf: (l: Line) => string | undefined, what: string, o: BuildOptions, warn: string[], name: string): ProjSlide[] {
   if (!it.subs.length) {
     warn.push(`No ${what} chosen yet.`);
-    return textSlides([{ text: it.name, kind: "title" }, ...it.persons.map((n): Row => ({ text: n, kind: "name" }))], o);
+    return textSlides([{ text: name, kind: "title" }, ...it.persons.map((n): Row => ({ text: n, kind: "name" }))], o);
   }
   const out: ProjSlide[] = [];
   for (const sub of it.subs) {
     const readers = sub.persons.length ? sub.persons : it.persons;
     out.push(...textSlides([
-      { text: it.name, kind: "title" }, { text: sub.text, kind: "detail" },
+      { text: name, kind: "title" }, { text: sub.text, kind: "detail" },
       ...readers.map((n): Row => ({ text: `Read by ${n}`, kind: "name" })),
     ], o));
     const id = idOf(sub.line);
@@ -181,7 +182,8 @@ export function buildServiceDeck(p: ProgramInput, r: Resources, o: BuildOptions)
   const outline: OutlineEntry[] = [];
   const warnings: string[] = [];
   const add = (stage: number, item: string, detail: string, made: ProjSlide[], warn: string[]) => {
-    outline.push({ stage, item, detail, first: slides.length, count: made.length, warnings: warn });
+    const label = itemLabel(item, p.lang ?? "en");
+    outline.push({ stage, item, ...(label !== item ? { label } : {}), detail, first: slides.length, count: made.length, warnings: warn });
     slides.push(...made);
     for (const w of warn) warnings.push(`${item}: ${w}`);
   };
@@ -200,12 +202,13 @@ export function buildServiceDeck(p: ProgramInput, r: Resources, o: BuildOptions)
   for (const it of parseItems(p.lines)) {
     const warn: string[] = [];
     const kind = subKind(it.name);
+    const name = itemLabel(it.name, p.lang ?? "en");
     let made: ProjSlide[];
-    if (kind === "song") made = songItemSlides(it, r, o, warn);
-    else if (kind === "scripture") made = passageItemSlides(it, r.studies, (l) => l.studyId, "scripture", o, warn);
-    else if (kind === "reading") made = passageItemSlides(it, r.readings, (l) => l.readingId, "reading", o, warn);
+    if (kind === "song") made = songItemSlides(it, r, o, warn, name);
+    else if (kind === "scripture") made = passageItemSlides(it, r.studies, (l) => l.studyId, "scripture", o, warn, name);
+    else if (kind === "reading") made = passageItemSlides(it, r.readings, (l) => l.readingId, "reading", o, warn, name);
     else {
-      const rows: Row[] = [{ text: it.name, kind: "title" }];
+      const rows: Row[] = [{ text: name, kind: "title" }];
       for (const sub of it.subs) {
         rows.push({ text: sub.text, kind: "detail" });
         for (const n of sub.persons) rows.push({ text: n, kind: "name" });
@@ -214,7 +217,7 @@ export function buildServiceDeck(p: ProgramInput, r: Resources, o: BuildOptions)
       made = textSlides(rows, o);
       // The Program's announcements follow the Announcements item
       const notes = p.announcements.map((a) => a.trim()).filter(Boolean);
-      if (/announcement/i.test(it.name) && notes.length) made.push(...textSlides([{ text: "Announcements", kind: "title" }, ...notes.map((n): Row => ({ text: n, kind: "detail" }))], o));
+      if (/announcement/i.test(it.name) && notes.length) made.push(...textSlides([{ text: itemLabel("Announcements", p.lang ?? "en"), kind: "title" }, ...notes.map((n): Row => ({ text: n, kind: "detail" }))], o));
     }
     const detail = it.subs.map((s) => s.text).join(" · ");
     add(it.stage, it.name, detail, made, warn);

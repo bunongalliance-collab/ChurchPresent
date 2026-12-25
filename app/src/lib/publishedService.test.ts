@@ -52,3 +52,16 @@ describe("followAlong", () => {
     expect(items[1].subs[0].body).toBe("1 The Lord is my shepherd.");
   });
 });
+
+describe("item names in the published service", () => {
+  const lines = [[{ id: "a", text: "Reading", level: 0 }, { id: "b", text: "Psalm 23", level: 1 }, { id: "c", text: "Special Music", level: 0 }]] as unknown as Lines;
+  it("saves the Bunong item name when lang is bn, keeping what each item holds", () => {
+    expect(toPublishedItems(lines, undefined, "bn")).toEqual([
+      { name: "Trong Răk", subs: [{ text: "Psalm 23", kind: "reading" }] },
+      { name: "Special Music", subs: [] },
+    ]);
+  });
+  it("keeps English when lang is missing", () => {
+    expect(toPublishedItems(lines).map((it) => it.name)).toEqual(["Reading", "Special Music"]);
+  });
+});

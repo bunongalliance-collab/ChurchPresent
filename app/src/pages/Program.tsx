@@ -6,7 +6,7 @@ import NavBar from "../components/NavBar";
 import logo from "../assets/church-logo.png?url";
 import { STAGES, buildProgramPdf, todayScripture } from "../lib/programPdf";
 import OrderTable from "../components/OrderTable";
-import { PROGRAM_DRAFT_KEY, STAGE_MIGRATE, defaultLines, isUntouchedOldDefault, linkOf, normalizeLines, rowsToLines, toRows, type Lines } from "../lib/orderLines";
+import { PROGRAM_DRAFT_KEY, STAGE_MIGRATE, defaultLines, isUntouchedOldDefault, itemLabel, linkOf, normalizeLines, rowsToLines, toRows, type Lines } from "../lib/orderLines";
 import { loadReadingOptions, recentStudyIds, useSongOptions, type ReadingOption } from "../lib/recentSongs";
 import type { SetStateAction } from "react";
 import { publishService } from "../lib/publishedService";
@@ -423,7 +423,7 @@ export default function Program() {
     setPublishing(true);
     const title = d.coverKind.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
     const dateLabel = new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    const err = await publishService({ ownerId: userId, churchId: saveChurchId(), serviceDate: d.date, title, dateLabel, lines: orderLines, passages: passageText });
+    const err = await publishService({ ownerId: userId, churchId: saveChurchId(), serviceDate: d.date, title, dateLabel, lines: orderLines, passages: passageText, lang: d.lang });
     setPublishing(false);
     if (err) { setStatus(`Could not publish: ${err}`); toast(`Could not publish: ${err}`, true); return; }
     setStatus(`Published. The Nau Mpro App now shows this order for ${dateLabel}. Publish again after changes.`);
@@ -530,7 +530,7 @@ export default function Program() {
                   <p className="pv-stage">{stage}</p>
                   {items.map((r) => (
                     <div key={r.id} className="pv-row">
-                      <p>{r.item}{(r.lines ?? [])[0] ? ` — ${printCase((r.lines ?? [])[0].text)}` : ""}</p>
+                      <p>{itemLabel(r.item, d.lang)}{(r.lines ?? [])[0] ? ` — ${printCase((r.lines ?? [])[0].text)}` : ""}</p>
                       {(r.lines ?? []).slice(1).map((ln, k) => <p key={k} className="pv-sub-line">{printCase(ln.text)}</p>)}
                     </div>
                   ))}
@@ -631,7 +631,7 @@ export default function Program() {
                   <p className="pg-po-stagename"><span aria-hidden="true">• • •</span> {stage}</p>
                   {items.map((r) => (
                     <div key={r.id} className="pg-po-row">
-                      <p className="pg-po-item">{r.item}</p>
+                      <p className="pg-po-item">{itemLabel(r.item, d.lang)}</p>
                       {(r.lines ?? []).map((ln, k) => <p key={k} className="pg-po-line" style={{ paddingLeft: `${0.45 + (Math.max(1, ln.level) - 1) * 0.22}in` }}>{printCase(ln.text)}</p>)}
                     </div>
                   ))}

@@ -109,3 +109,24 @@ describe("service presentation", () => {
     expect(shown).toHaveLength(30);
   });
 });
+
+describe("item names in the program's language", () => {
+  const lines = { 0: [L("g", 0, "Reading"), L("g1", 1, "Call to Worship"), L("s", 0, "Special Music")], 1: [L("c", 0, "Children Choir"), L("c1", 1, "My song"), L("c2", 2, "Anna"), L("n", 0, "Announcements")] } as unknown as Lines;
+
+  it("uses the Bunong item name when lang is bn", () => {
+    const deck = buildServiceDeck(program(lines, { lang: "bn", announcements: ["Picnic"] }), none, O);
+    const all = deck.slides.map(text);
+    expect(all).toContain("Trong Răk | Call to Worship");
+    expect(all).toContain("Special Music");
+    expect(all).toContain("My song | Phung Kon Se Mprơ: Anna");
+    expect(all).toContain("Nau Mbơh | Picnic");
+    // The builder list stays English; the label is what the video's lower third shows
+    expect(deck.outline.find((e) => e.item === "Reading")?.label).toBe("Trong Răk");
+  });
+
+  it("keeps English when lang is missing", () => {
+    const deck = buildServiceDeck(program(lines), none, O);
+    expect(deck.slides.map(text)).toContain("Reading | Call to Worship");
+    expect(deck.outline.some((e) => e.label)).toBe(false);
+  });
+});

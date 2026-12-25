@@ -1,6 +1,7 @@
 import { PDFDocument, PDFFont, PDFPage, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import type { Draft } from "../pages/Program";
+import { itemLabel } from "./orderLines";
 
 // The completed church program as a two-page US Letter landscape PDF, laid out like the Word sample.
 // Only the brochure is drawn: no webpage, buttons or editor controls.
@@ -244,10 +245,11 @@ export async function buildProgramPdf(d: Draft, logoUrl: string, coverDate: stri
         const ix = xl2 + ITEM_IND;
         const itemW = INNER - ITEM_IND;
         // Service item: 10.5 pt regular sans, charcoal gray
-        y = line(page, r.item, { x: ix, y, width: itemW - 110, font: fonts.sansBold, size: 10 * K, color: CHAR });
+        const itemName = itemLabel(r.item, d.lang);
+        y = line(page, itemName, { x: ix, y, width: itemW - 110, font: fonts.sansBold, size: 10 * K, color: CHAR });
         if (nameTxt) {
           const w = fonts.serif.widthOfTextAtSize(nameTxt, 10 * K);
-          const itemEnd = ix + fonts.sansBold.widthOfTextAtSize(r.item, 10 * K);
+          const itemEnd = ix + fonts.sansBold.widthOfTextAtSize(itemName, 10 * K);
           leader(page, itemEnd, xl2 + INNER - w, rowTop, 10 * K, fonts.serif);
           page.drawText(nameTxt, { x: xl2 + INNER - w, y: H - rowTop - 10 * K, size: 10 * K, font: fonts.serif, color: CHAR });
         }

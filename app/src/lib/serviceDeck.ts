@@ -20,7 +20,7 @@ const FONT = SERVICE_FONT;
 const SETTINGS: Settings = { font: FONT, perSlide: 4, bg: BG, fg: FG, showLabels: true, removeRepeats: false };
 
 // The parts of a Program that the slides are built from
-export interface ProgramSource { church: string; coverKind: string; date: string; leader: string; announcements: string[]; lines?: Lines; rows: Row[] }
+export interface ProgramSource { church: string; coverKind: string; date: string; leader: string; announcements: string[]; lines?: Lines; rows: Row[]; lang?: "en" | "bn" }
 
 export function linesOf(p: ProgramSource): Lines {
   return p.lines ?? rowsToLines(p.rows);
@@ -100,7 +100,7 @@ export async function loadServiceResources(lines: Lines): Promise<Resources> {
 // The whole service's slides and outline for the Program, with the resources already loaded
 export function resultFor(p: ProgramSource, res: Resources): ServiceDeck {
   return buildServiceDeck(
-    { church: p.church, service: p.coverKind, date: p.date, leader: p.leader, announcements: p.announcements, lines: linesOf(p) },
+    { church: p.church, service: p.coverKind, date: p.date, leader: p.leader, announcements: p.announcements, lines: linesOf(p), lang: p.lang },
     res, { font: FONT, bg: BG, fg: FG, measureFor: browserMeasure },
   );
 }
@@ -108,7 +108,7 @@ export function resultFor(p: ProgramSource, res: Resources): ServiceDeck {
 // The deck the Presenter view, the screen window, the Recorder and Print use
 export function toProjDeck(result: ServiceDeck): ProjDeck {
   return { font: FONT, size: 60, bg: BG, fg: FG, showLabels: true, slides: result.slides,
-    outline: result.outline.filter((o) => o.count > 0).map((o) => ({ title: o.detail ? `${o.item}: ${o.detail}` : o.item, first: o.first, count: o.count, item: o.item, detail: o.detail })) };
+    outline: result.outline.filter((o) => o.count > 0).map((o) => ({ title: o.detail ? `${o.item}: ${o.detail}` : o.item, first: o.first, count: o.count, item: o.item, detail: o.detail, ...(o.label ? { label: o.label } : {}) })) };
 }
 
 // Builds the deck from a Program: loads its songs, readings and studies, then lays out the slides.

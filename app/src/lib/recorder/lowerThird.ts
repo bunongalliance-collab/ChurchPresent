@@ -38,7 +38,7 @@ export function captionAt(outline: DeckItem[] | undefined, index: number, cues?:
   const cue = cues?.[index];
   const own = cue?.ref?.trim() || cue?.label?.trim() || "";
   const base = it.item !== undefined
-    ? { title: it.item, subtitle: it.detail ?? "" }
+    ? { title: it.label ?? it.item, subtitle: it.detail ?? "" }
     : (() => {
       const cut = it.title.indexOf(": ");
       return cut > 0 ? { title: it.title.slice(0, cut), subtitle: it.title.slice(cut + 2) } : { title: it.title, subtitle: "" };
