@@ -3,22 +3,22 @@
    Below 900px: status bar, preview, tabs that scroll inside themselves, and a thumb bar.
    :not(#x) lifts these rules over the app-wide button and field rules in index.css. Red is only for REC and LIVE. */
 .studio {
-  --bg: #F4F1EA; --panel: #FFFFFF; --sunken: #EBE6DC; --sunken-hover: #E0D9CB;
-  --text: #1F1D18; --text-2: #4A453A; --muted: #655E50;
-  --line: #D8D1C4; --line-strong: #C4BBAA; --ctrl: #A89E8B;
-  --accent: #A85218; --accent-hover: #934613; --accent-rgb: 168 82 24; --on-accent: #FFFFFF;
-  --accent-soft: #F6E8DC; --on-soft: #8A3F0D; --accent-text: #96460F; --focus: #96460F;
-  --hint: #7A4E00; --ok: #2E8A56; --stage: #E5DFD3;
+  --bg: #EFF4FB; --panel: #FFFFFF; --sunken: #F3F7FD; --sunken-hover: #E2E8F5;
+  --text: #0B1730; --text-2: #475569; --muted: #5B6B80;
+  --line: #E2E8F0; --line-strong: #CBD5E1; --ctrl: #CBD5E1;
+  --accent: #3B82F6; --accent-hover: #2563EB; --accent-rgb: 59 130 246; --on-accent: #FFFFFF;
+  --accent-soft: rgba(59, 130, 246, 0.12); --on-soft: #1E40AF; --accent-text: #2563EB; --focus: #2563EB;
+  --hint: #7A4E00; --ok: #15803D; --stage: #E2E8F0;
   --red: #C43838; --red-soft: #F9E3E1; --red-text: #A32A2A;
   color-scheme: light;
 }
 :root[data-theme="dark"] .studio {
-  --bg: #121210; --panel: #1B1A17; --sunken: #25231F; --sunken-hover: #302D28;
-  --text: #F3F0E8; --text-2: #D0C9BA; --muted: #A8A192;
-  --line: #322F29; --line-strong: #4A453C; --ctrl: #5E584C;
-  --accent: #D97736; --accent-hover: #E58A4D; --accent-rgb: 217 119 54; --on-accent: #1A0F07;
-  --accent-soft: #38261A; --on-soft: #F0A873; --accent-text: #EB9A63; --focus: #EB9A63;
-  --hint: #E8BF5A; --ok: #3EA86B; --stage: #0A0A09;
+  --bg: #060912; --panel: #0B1120; --sunken: #121C33; --sunken-hover: #182747;
+  --text: #F1F5F9; --text-2: #94A3B8; --muted: #8B98AD;
+  --line: rgba(147, 197, 253, 0.24); --line-strong: rgba(96, 165, 250, 0.48); --ctrl: rgba(96, 165, 250, 0.48);
+  --accent: #3B82F6; --accent-hover: #2563EB; --accent-rgb: 59 130 246; --on-accent: #FFFFFF;
+  --accent-soft: rgba(59, 130, 246, 0.16); --on-soft: #BFDBFE; --accent-text: #60A5FA; --focus: #60A5FA;
+  --hint: #E8BF5A; --ok: #2FA35A; --stage: #060912;
   --red: #C43838; --red-soft: #3A1D1B; --red-text: #F49A90;
   color-scheme: dark;
 }
@@ -196,8 +196,17 @@
 .rc-help li { margin-bottom: 6px; }
 .rc-help-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
 
+/* Phone: the pages menu sits at the right, where the app's navbar keeps its menu button */
+@media (max-width: 899px) {
+  .st-top > button.st-icon:first-child { order: 9; }
+}
+
 /* ----- Desktop ----- */
 @media (min-width: 900px) {
+  .live-desk { height: 100dvh; display: flex; flex-direction: column; }
+  .live-desk > .studio { flex: 1 1 0; min-height: 0; height: auto; }
+  .studio:not(#x) .st-top > button.st-icon:first-child { display: none; }
+  .st-desk-nav { flex: none; }
   .studio { display: grid; grid-template: "top top" calc(48px + env(safe-area-inset-top)) "msgs msgs" auto "rail stage" minmax(0, 1fr) "bar bar" 64px / 370px minmax(0, 1fr); padding-top: 0; }
   .st-top { grid-area: top; height: auto; padding: env(safe-area-inset-top) 12px 0; gap: 10px; }
   .st-msgs { grid-area: msgs; }

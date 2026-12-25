@@ -187,6 +187,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The studio shell: the open tab, the page menu, the theme, the safe-grid guide (a view only) and the microphone switch
   const [tab, setTab] = useState<TabId>("lower");
   const [navOpen, setNavOpen] = useState(false);
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const onChange = () => setWide(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const [theme, setThemeState] = useState<Theme>(() => currentTheme());
   const [guides, setGuides] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -1055,7 +1062,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     <span><i className={`st-pf${ok ? " ok" : ""}`} aria-hidden="true" />{name}<span className="sr-only">{ok ? " ready" : " not ready"}</span></span>
   );
 
-  return (
+  const shell = (
     <main className="studio">
       <header className="st-top rc-bar">
         <button type="button" className="st-icon" aria-label={navOpen ? "Close pages menu" : "Open pages menu"} aria-expanded={navOpen} onClick={() => setNavOpen((v) => !v)}>
@@ -1154,5 +1161,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
       </footer>
     </main>
+  );
+  // Desktop: the app's own navbar (pages as tabs) sits above the studio, as on the other pages. Phones keep the menu overlay.
+  if (!wide) return shell;
+  return (
+    <div className="live-desk">
+      <div className="st-desk-nav"><NavBar /></div>
+      {shell}
+    </div>
   );
 }
