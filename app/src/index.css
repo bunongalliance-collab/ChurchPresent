@@ -98,6 +98,20 @@ body:has(.stage), body:has(.projector-blackout), body:has(.projector-message) { 
 .projector-message { color: #ddd; font: 18px var(--font-ui); padding: 24px; text-align: center; }
 .projector-blackout { position: fixed; inset: 0; background: #000; }
 
+/* Slide-in between order-of-worship items: the new slide comes from the right (Back: from the left) */
+.slide-leaving, .slide-current { display: contents; }
+.stage.slide-in { animation: slide-in-right 0.4s ease-out; }
+.stage.slide-out { animation: slide-out-left 0.4s ease-out forwards; }
+.stage.slide-in-back { animation: slide-in-left 0.4s ease-out; }
+.stage.slide-out-back { animation: slide-out-right 0.4s ease-out forwards; }
+.ss-stagewrap .slide-leaving > .stage.in-pres { position: absolute; inset: 0; }
+.ss-stagewrap { overflow: clip; }   /* clip, not hidden: hidden lets the flex column squash the preview to nothing */
+@keyframes slide-in-right { from { transform: translateX(100%); opacity: 0; } }
+@keyframes slide-out-left { to { transform: translateX(-100%); opacity: 0; } }
+@keyframes slide-in-left { from { transform: translateX(-100%); opacity: 0; } }
+@keyframes slide-out-right { to { transform: translateX(100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stage.slide-in, .stage.slide-out, .stage.slide-in-back, .stage.slide-out-back { animation: none; } }
+
 /* Preview size control (the grid columns are set on the slides list itself) */
 .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .size-pick { display: flex; align-items: center; gap: 6px; margin: 0; }

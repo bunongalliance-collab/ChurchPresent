@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildServiceDeck, parseItems, type ProgramInput, type Resources } from "./servicePresentation";
+import { buildServiceDeck, isItemBoundary, parseItems, type ProgramInput, type Resources } from "./servicePresentation";
 import { normalizeLines, type Lines } from "./orderLines";
 
 const O = { font: "Arial", bg: "#213648", fg: "#f5f2ea" };
@@ -128,5 +128,26 @@ describe("item names in the program's language", () => {
     const deck = buildServiceDeck(program(lines), none, O);
     expect(deck.slides.map(text)).toContain("Reading | Call to Worship");
     expect(deck.outline.some((e) => e.label)).toBe(false);
+  });
+});
+
+describe("isItemBoundary", () => {
+  const outline = [
+    { first: 0, count: 1 },   // Opening Prayer
+    { first: 1, count: 3 },   // Opening Song: slides 1-3
+    { first: 4, count: 1 },
+  ];
+  it("is null inside one item", () => {
+    expect(isItemBoundary(outline, 1, 2)).toBeNull();
+  });
+  it("is forward when the next slide starts a new item", () => {
+    expect(isItemBoundary(outline, 0, 1)).toBe("forward");
+    expect(isItemBoundary(outline, 3, 4)).toBe("forward");
+  });
+  it("is back when going back across an item", () => {
+    expect(isItemBoundary(outline, 1, 0)).toBe("back");
+  });
+  it("is null for a single-item deck", () => {
+    expect(isItemBoundary([{ first: 0, count: 3 }], 0, 2)).toBeNull();
   });
 });

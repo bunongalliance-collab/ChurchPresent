@@ -1,7 +1,8 @@
 import { LYRIC_LABEL_INSET, LYRIC_LABEL_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD } from "../lib/slides";
 import { groupParagraphs, paragraphEnds, VERSE_SPLIT } from "../lib/richtext";
 import { slideBackground } from "../lib/background";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isItemBoundary } from "../lib/servicePresentation";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -53,6 +54,7 @@ export interface ProjDeck {
   reserve?: boolean;
   tagPt?: number;
   tagOpacity?: number;
+  slideBetweenItems?: boolean; // slide in when Next or Back reaches another item (on when missing)
   slides: ProjSlide[];
   outline?: DeckItem[]; // the order of worship items, for the presenter's side list (each item's first slide and slide count)
 }
@@ -214,6 +216,39 @@ export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", o
   );
 }
 
+// The slide-in between order-of-worship items. Only a one-step move (Next or Back) across an item plays it:
+// call jumpTo(target) before a jump (outline, thumbnail, first, last). draw() puts the leaving slide under the new one.
+export function useItemSlide(deck: ProjDeck | null, index: number) {
+  const prev = useRef(index);
+  const jump = useRef<number | null>(null);
+  const [move, setMove] = useState<{ from: number; to: number; dir: "forward" | "back" } | null>(null);
+  useLayoutEffect(() => {
+    const from = prev.current;
+    const jumped = jump.current === index;
+    prev.current = index;
+    jump.current = null;
+    if (from === index) return;
+    const on = deck && deck.slideBetweenItems !== false && !jumped && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dir = on ? isItemBoundary(deck.outline ?? [], from, index) : null;
+    setMove(dir ? { from, to: index, dir } : null);
+  }, [index, deck]);
+  const jumpTo = useCallback((target: number) => { jump.current = target; }, []);
+  const draw = (slide: ProjSlide, extraClass = "", onClick?: () => void) => {
+    if (!deck) return null;
+    const m = move && move.to === index && deck.slides[move.from] ? move : null;
+    const back = m?.dir === "back" ? "-back" : "";
+    return (
+      <>
+        {m && <div key="out" className="slide-leaving" aria-hidden="true">{renderStage(deck.slides[m.from], deck, `${extraClass} slide-out${back}`)}</div>}
+        <div key={index} className="slide-current" onAnimationEnd={() => setMove(null)}>
+          {renderStage(slide, deck, `${extraClass}${m ? ` slide-in${back}` : ""}`, onClick)}
+        </div>
+      </>
+    );
+  };
+  return { jumpTo, draw };
+}
+
 // Leave the presentation: close the window the app opened. A window the app did not open cannot close itself,
 // so after a moment it goes back to the Builder instead.
 function exitPresentation() {
@@ -279,6 +314,7 @@ export default function Projector() {
   // remote and the Recorder all follow the same slide.
   const [replaced, setReplaced] = useState(false);
   const announced = useRef(false);
+  const { jumpTo, draw } = useItemSlide(deck, index);
   // The command handler, shared with the phone remote
   const actRef = useRef<(cmd: string, arg?: number) => void>(() => {});
   // Phone remote: the pairing code (changed from the presenter's "New code"), and when a phone was last heard
@@ -298,11 +334,11 @@ export default function Projector() {
     const show = () => { setBlackout(false); setLogo(false); setClear(false); };
     const act = (cmd: string, arg?: number) => {
       switch (cmd) {
-        case "goto": setIndex(Math.max(0, Math.min(total - 1, arg ?? 0))); show(); break;
+        case "goto": { const to = Math.max(0, Math.min(total - 1, arg ?? 0)); jumpTo(to); setIndex(to); show(); break; }
         case "next": setIndex((i) => Math.min(total - 1, i + 1)); show(); break;
         case "prev": setIndex((i) => Math.max(0, i - 1)); show(); break;
-        case "first": setIndex(0); show(); break;
-        case "last": setIndex(total - 1); show(); break;
+        case "first": jumpTo(0); setIndex(0); show(); break;
+        case "last": jumpTo(total - 1); setIndex(total - 1); show(); break;
         case "blackout": setBlackout((b) => !b); break;
         case "waiting": setWaiting((w) => !w); break;
         case "logo": setLogo((v) => !v); break;
@@ -393,7 +429,7 @@ export default function Projector() {
       ch?.close();
       chRef.current = null;
     };
-  }, [deck, presenter, replaced]);
+  }, [deck, presenter, replaced, jumpTo]);
 
   // The audience window tells the presenter window (and a paired phone) where it is
   useEffect(() => {
@@ -544,7 +580,7 @@ export default function Projector() {
   const slide = clear ? { ...deck.slides[index], rows: [], segs: [], ref: undefined, label: undefined } : deck.slides[index];
   return (
     <>
-      {renderStage(slide, deck, "", () => setIndex((i) => Math.min(total - 1, i + 1)))}
+      {draw(slide, "", () => setIndex((i) => Math.min(total - 1, i + 1)))}
       <div className="counter">{index + 1} / {total}</div>
       <ExitButton show={showExit} />
     </>

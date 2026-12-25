@@ -224,3 +224,10 @@ export function buildServiceDeck(p: ProgramInput, r: Resources, o: BuildOptions)
   }
   return { slides, outline, warnings };
 }
+
+// Whether moving from one slide to another crosses into a different order-of-worship item, and which way.
+// null inside one item (the change stays instant).
+export function isItemBoundary(outline: { first: number; count: number }[], from: number, to: number): "forward" | "back" | null {
+  const at = (i: number) => outline.findIndex((e) => i >= e.first && i < e.first + e.count);
+  return at(from) === at(to) ? null : to > from ? "forward" : "back";
+}

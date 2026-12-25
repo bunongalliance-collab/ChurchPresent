@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import NavBar from "../components/NavBar";
 import { StepPill, useCarousel } from "../components/StepPill";
-import { PROJECTOR_KEY, renderStage, type ProjDeck } from "./Projector";
+import { PROJECTOR_KEY, renderStage, useItemSlide, type ProjDeck } from "./Projector";
 import { loadDraft, normalizeDraft } from "./Program";
 import { loadProgramData, useProgramList, type ProgramChoice } from "../lib/programList";
 import { toast } from "../lib/toast";
@@ -48,7 +48,7 @@ export default function ServicePresentation() {
     setRes(null); setProgram(normalizeDraft(data));
   }, []);
   const choose = (id: string) => {
-    setPicked(id); pickedRef.current = id; setIndex(0);
+    setPicked(id); pickedRef.current = id; jumpTo(0); setIndex(0);
     try { sessionStorage.setItem(PICK_KEY, id); } catch { /* storage blocked */ }
     void show(id);
   };
@@ -95,6 +95,8 @@ export default function ServicePresentation() {
   const deck: ProjDeck | null = useMemo(() => (result ? toProjDeck(result) : null), [result]);
   const total = deck?.slides.length ?? 0;
   const at = Math.min(index, Math.max(0, total - 1));
+  const { jumpTo, draw } = useItemSlide(deck, at);
+  const jump = (i: number) => { jumpTo(i); setIndex(i); };   // outline and thumbnail clicks do not slide
   // The program item each slide belongs to (for the label over the preview and under each thumbnail)
   const slideItem = useMemo(() => {
     const names: string[] = [];
@@ -190,7 +192,7 @@ export default function ServicePresentation() {
                 return (
                   <div key={`${e.item}-${i}`}>
                     {showStage && <p className="ss-stage">{stageName(e.stage)}</p>}
-                    <button type="button" className={`ss-item${onItem(e) ? " on" : ""}`} onClick={() => setIndex(e.first)}>
+                    <button type="button" className={`ss-item${onItem(e) ? " on" : ""}`} onClick={() => jump(e.first)}>
                       <span className="ss-item-head"><span className="ss-item-name">{e.item}</span>{onItem(e) && <span className="ss-live">Live</span>}</span>
                       {e.detail && <span className="ss-item-detail">{e.detail}</span>}
                       <span className="ss-item-meta">{e.count} slide{e.count === 1 ? "" : "s"}{e.warnings.length > 0 && <span className="ss-warnmark" title={e.warnings.join(" ")}> ⚠ check</span>}{(e.item.length > LOWER_TITLE_MAX || (e.detail ?? "").length > LOWER_DETAIL_MAX) && <span className="ss-warnmark" title="The lower third may cut this text off. Shorten the name or the detail line."> ⚠ long for the lower third</span>}</span>
@@ -205,7 +207,7 @@ export default function ServicePresentation() {
               {deck && total > 0 ? (
                 <>
                   <div className="ss-stagewrap">
-                    {renderStage(deck.slides[at], deck, " in-pres")}
+                    {draw(deck.slides[at], " in-pres")}
                     {slideItem[at] && <span className="ss-chip">{slideItem[at]}</span>}
                   </div>
                   <div className="ss-nav">
@@ -216,7 +218,7 @@ export default function ServicePresentation() {
                   <div className="ss-thumbs" role="list" aria-label="All slides">
                     {deck.slides.map((sl, i) => (
                       <div key={i} role="listitem" className={`ss-thumb${i === at ? " on" : ""}`} aria-current={i === at ? "true" : undefined}>
-                        {renderStage(sl, deck, " in-pres", () => setIndex(i))}
+                        {renderStage(sl, deck, " in-pres", () => jump(i))}
                         <span className="ss-thumb-cap"><span className="ss-thumb-n">Slide {i + 1}</span><span className="ss-thumb-t">{slideItem[i] ?? ""}</span></span>
                       </div>
                     ))}
