@@ -30,7 +30,7 @@ const STAGE_OF: Record<string, number> = {
   "Prelude": 0, "Opening Prayer": 0,
   "Welcome & Call to Worship": 1, "Opening Song": 1, "Songs of Praise": 1, "Children Choir": 1, "Youth Choir": 1,
   "Reading": 1, "Prayer for the Offering": 1, "Sok Nh'hor": 1,
-  "Today's Verse": 2, "Scripture Reading": 2, "Response & Prayer": 2, "Closing Song": 2, "Closing Prayer": 2,
+  "Today's Verse": 2, "Pray based on Today's Lesson": 2, "Scripture Reading": 2, "Response & Prayer": 2, "Closing Song": 2, "Closing Prayer": 2,
   "Offering & Announcements": 3,
 };
 interface Step { title: string; text: string }
@@ -46,12 +46,14 @@ export interface Draft {
   prayerGroups: PrayerGroup[];
   scriptureRef: string; scriptureText: string; scriptureCite: string;
   contactName: string; contactAddress: string; contactPhone: string; contactEmail: string; contactWeb: string;
+  lang: "en" | "bn"; // the language of the item names in the order (builder setting)
   lines?: Lines; // the Order of Worship as typed lines (the editor). rows are kept for older saves.
 }
 
 const KEY = PROGRAM_DRAFT_KEY;
 const uid = () => Math.random().toString(36).slice(2, 9);
 const DEFAULT: Draft = {
+  lang: "en",
   eyebrow: "A PLACE TO BELONG", welcomeTo: "Welcome to", church: "Montagnard Bunong Alliance Church",
   welcomeText: "We are glad you are here. Whether this is your first Sunday or you have been with us for years, you are part of today’s worshiping community.",
   // Blank slots: the welcome steps, weekly lines and website are filled in for each church, not left as sample text
@@ -123,6 +125,7 @@ export function loadDraft(): Draft {
 export function normalizeDraft(data: unknown): Draft {
   const saved = (data && typeof data === "object" ? data : {}) as Partial<Draft>;
   const d: Draft = { ...DEFAULT, ...saved };
+  d.lang = d.lang === "bn" ? "bn" : "en";
   // Drafts saved before the four sections: their rows carry the old stage numbers (no order of worship yet)
   const oldRows = !!saved.rows && !saved.lines;
   d.rows = d.rows.map((r) => ({ ...r, text: r.text ?? "", names: r.names ?? [], stage: oldRows && r.stage !== undefined ? STAGE_MIGRATE[r.stage] ?? 0 : r.stage ?? STAGE_OF[r.item] ?? 0 }));
@@ -476,10 +479,18 @@ export default function Program() {
       <section className="pg-ordersec" aria-labelledby="pg-order-h">
         <div className="pg-ordersec-head">
           <h2 id="pg-order-h">Order of worship</h2>
+          <div role="radiogroup" aria-label="Language of the item names" style={{ display: "flex", gap: 16 }}>
+            {([["en", "English"], ["bn", "Bunong"]] as const).map(([k, label]) => (
+              <label key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32 }}>
+                <input type="radio" name="program-lang" checked={d.lang === k} onChange={() => set("lang", k)} />{label}
+              </label>
+            ))}
+          </div>
           <p>Songs, passages and readings come from your saved lists, and names from Saved people. The brochure below shows it as it prints.</p>
           <button type="button" className="pg-reset" onClick={() => { if (window.confirm("Replace this order of worship with the default sections? Names, songs and passages typed here will be removed.")) setOrderLines(defaultLines()); }}>Reset to default order</button>
         </div>
         <OrderTable
+          lang={d.lang}
           lines={orderLines}
           setLines={setOrderLines}
           songOptions={songOptions}
@@ -588,7 +599,7 @@ export default function Program() {
           <input className="pg-in pg-service" value={d.coverKind} onChange={(e) => set("coverKind", e.target.value)} aria-label="Service name" />
           <input className="pg-in pg-muted pg-center" value={d.tagline} onChange={(e) => set("tagline", e.target.value)} aria-label="Tagline" />
           <div className="pg-scripture pg-cover-verse">
-            <p className="pg-eyebrow">TODAY’S SCRIPTURE</p>
+            <p className="pg-eyebrow">TODAY’S VERSE</p>
             <p className="pg-h3 pg-follow">{today.ref || d.verseRef}</p>
             <p className="pg-body pg-follow-text">{today.text || d.verse}</p>
             {today.cite && <p className="pg-eyebrow">{today.cite}</p>}
@@ -630,7 +641,7 @@ export default function Program() {
           </div>
           <textarea className="pg-in pg-muted pg-note" value={d.orderNote} onChange={(e) => set("orderNote", e.target.value)} aria-label="Note under the order" />
           <div className="pg-scripture">
-            <p className="pg-eyebrow">TODAY’S SCRIPTURE</p>
+            <p className="pg-eyebrow">TODAY’S VERSE</p>
             <p className="pg-h3 pg-follow">{today.ref || "No scripture yet"}</p>
             <p className="pg-body pg-follow-text">{today.text}</p>
             <p className="pg-eyebrow">{today.cite}</p>

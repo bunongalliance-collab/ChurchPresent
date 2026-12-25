@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { STAGES } from "../lib/programPdf";
-import { ITEMS, ITEM_BUNONG, STAGE_BUNONG, groupEnd, subKind, type Line, type Lines } from "../lib/orderLines";
+import { ITEMS, ITEM_BUNONG, STAGE_BUNONG, groupEnd, hasBunong, itemLabel, subKind, type Line, type Lines } from "../lib/orderLines";
 // A suggestion: date sorts newest first; id is the saved song, reading or study; recent puts it under "Recent"
 export type Option = { value: string; label?: string; date?: string; id?: string; recent?: boolean };
 
@@ -94,8 +94,8 @@ function StageEnd({ s, children }: { s: number; children: ReactNode }) {
   return <div ref={drop.setNodeRef} className={`ot-add${drop.isOver ? " over" : ""}`} role="row"><div role="cell" aria-colspan={5}>{children}</div></div>;
 }
 
-export default function OrderTable({ lines, setLines, songOptions = [], passageOptions = [], readingOptions = [], personOptions = [] }: {
-  lines: Lines; setLines: React.Dispatch<React.SetStateAction<Lines>>;
+export default function OrderTable({ lang = "en", lines, setLines, songOptions = [], passageOptions = [], readingOptions = [], personOptions = [] }: {
+  lang?: "en" | "bn"; lines: Lines; setLines: React.Dispatch<React.SetStateAction<Lines>>;
   songOptions?: Option[]; passageOptions?: Option[]; readingOptions?: Option[]; personOptions?: Option[];
 }) {
   const [menu, setMenu] = useState<string | null>(null);        // the open ⋯ menu (row key)
@@ -245,10 +245,12 @@ export default function OrderTable({ lines, setLines, songOptions = [], passageO
                   <ItemRow key={key} id={item.id + (r.first ? "" : key)} data={{ s, i: r.item }} className={`ot-row${r.first ? " first" : " more-row"}`}>
                     <span role="cell" className="ot-gripcell">{r.first && <Grip id={item.id} data={{ s, i: r.item }} label={`Drag ${item.text || "item"} to move it`} />}</span>
                     <span role="cell" data-line={item.id}>
-                      {r.first
-                        ? <input className="ot-cell ot-item" value={item.text} placeholder="Item name" aria-label={`Item in ${stageName}`} onChange={(e) => edit(s, r.item, { text: e.target.value })} />
-                        : <span className="ot-cont" aria-hidden="true">↳</span>}
-                      {r.first && ITEM_BUNONG[item.text] && <span className="ot-gloss ot-gloss-block">{ITEM_BUNONG[item.text]}</span>}
+                      {/* In Bunong a named item is shown, not typed: item.text stays English, which the app reads */}
+                      {!r.first ? <span className="ot-cont" aria-hidden="true">↳</span>
+                        : lang === "bn" && hasBunong(item.text) ? <span style={{ display: "block", padding: "7px 11px", fontSize: "0.95rem", fontWeight: 600, lineHeight: 1.3 }}>{itemLabel(item.text, lang)}</span>
+                        : <input className="ot-cell ot-item" value={item.text} placeholder="Item name" aria-label={`Item in ${stageName}`} onChange={(e) => edit(s, r.item, { text: e.target.value })} />}
+                      {r.first && hasBunong(item.text) && <span className="ot-gloss ot-gloss-block">{lang === "bn" ? item.text : ITEM_BUNONG[item.text]}</span>}
+                      {r.first && lang === "bn" && item.text.trim() && !hasBunong(item.text) && <span className="ot-gloss ot-gloss-block">No Bunong name yet, English shown.</span>}
                     </span>
                     <span role="cell" data-line={sub?.id}>
                       <Cell needs value={sub?.text ?? ""} placeholder={subPh} label={`${item.text || "Item"}: song, passage or reading`} options={opts} groups={groups}
