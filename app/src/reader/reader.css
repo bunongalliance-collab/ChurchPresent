@@ -347,3 +347,10 @@ body { margin: 0; overflow: hidden; }
 /* The app-wide control rules reset these: the search box looks like a box, and the arrows are full size */
 html body .nm input.nm-search:not(#nm-x) { background: var(--nm-paper); border: 1px solid var(--nm-rule); }
 .nm button.nm-back, .nm button.nm-step { font-size: 1.5rem; }
+
+/* Obsidian sense (screen only): a top-down sheen on the song list and the lyric and score panels */
+@media screen {
+  .nm-side, .nm-lyrics, .nm-score {
+    background-image: radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.14), transparent 58%);
+  }
+}

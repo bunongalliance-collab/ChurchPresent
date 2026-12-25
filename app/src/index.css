@@ -32,7 +32,7 @@
   /* Slate & Indigo (dark): canvas, surfaces, hairlines, text and the one accent */
   --bg: #060912; --panel: #0B1120; --sunken: #121C33; --sunken-hover: #182747;
   --text: #F1F5F9; --text-2: #94A3B8; --muted: #8B98AD;
-  --line: rgba(96, 165, 250, 0.16); --line-strong: rgba(96, 165, 250, 0.32); --ctrl: rgba(96, 165, 250, 0.32); --text-rgb: 241 245 249; --scrim: rgb(0 0 0 / 0.6);
+  --line: rgba(147, 197, 253, 0.24); --line-strong: rgba(96, 165, 250, 0.48); --ctrl: rgba(96, 165, 250, 0.48); --text-rgb: 241 245 249; --scrim: rgb(0 0 0 / 0.6);
   --accent: #3B82F6; --accent-hover: #2563EB; --accent-rgb: 59 130 246; --on-accent: #FFFFFF; --accent-soft: rgba(59, 130, 246, 0.16); --on-soft: #BFDBFE;
   --accent-text: #60A5FA;
   --info: #8FB3D1; --danger: #E8836F; --danger-rgb: 232 131 111; --hint: #E8BF5A; --focus: #60A5FA;
@@ -5641,3 +5641,23 @@ html body .sc .fr-row button.fr-break { height: 32px; padding: 0 12px; border-ra
 
 /* Obsidian slides: a 1px hairline a shade lighter than the canvas, so a dark slide keeps its edge on the page */
 html body .lv2-stage, html body .lv2-thumb, html body .sc-big, html body .sc-thumb, html body .pv-big, html body .pv-thumb, html body .proj-slide, html body .fr-theme-dot, html body .fc-theme-dot, html body .fc-dot { box-shadow: inset 0 0 0 1px rgb(147 197 253 / 0.18), inset 0 8px 24px rgb(0 0 0 / 0.12); }
+
+/* Obsidian sense (screen only; print is untouched): a top-down sheen on panels and shells,
+   an off-centre spotlight on editors, stages and previews, and a stronger outline on the active item.
+   Panels and editors use !important because the page styles set their own background with more specificity.
+   Stages and previews do not: slides set their photo inline, which must stay on top. */
+@media screen {
+  html body :is(.card, .panel, .pane, .sheet, .drawer, .modal, dialog, .lf-stop, .lf-s1, .lf-s2, .lf-s3, .fr-row, .py-top, .ss-outline, [class*="-panel"], [class*="-card"], [class*="-sheet"], [class*="-drawer"], [class*="-modal"]) {
+    background-image: radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.14), transparent 58%) !important;
+  }
+  html body :is([class*="-editor"], .lv2-lyrics) {
+    background-image: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%) !important;
+  }
+  html body :is([class*="-stage"], [class*="-preview"]) {
+    background-image: radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%);
+  }
+  html[data-theme="dark"] body .ss-outline { border-color: rgba(147, 197, 253, 0.24); }
+  html[data-theme="dark"] body :is(.current, .selected, [aria-current="true"], [aria-selected="true"]) {
+    border-color: rgba(96, 165, 250, 0.48);
+  }
+}
