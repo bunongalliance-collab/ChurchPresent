@@ -16,7 +16,7 @@ export type Lines = Record<number, Line[]>;
 export const ITEMS = [
   "Prayer Requests", "Opening Prayer", "Program Leader", "Welcome", "Opening Song", "Songs of Praise", "Today's Verse",
   "Children Choir", "Youth Choir", "Offering", "Sok Nh'hor", "Prayer for the Offering", "Reading",
-  "Closing Song", "Closing Prayer", "Response & Prayer", "Announcements",
+  "Pray based on Today's Lesson", "Closing Song", "Closing Prayer", "Response & Prayer", "Announcements",
 ];
 // Saved orders from the five-stage version: Mid-service becomes Program; Sharing the Word and Closing join Message;
 // Fellowship becomes Announcements. Used when a saved order is opened.
@@ -42,10 +42,15 @@ export const ITEM_BUNONG: Record<string, string> = {
   "Offering": "Sŏk Nh'hơr",
   "Announcements": "Nau Mbơh",
   "Today's Verse": "N'kô Trong",
+  "Reading": "Trong Răk",
+  "Pray based on Today's Lesson": "Mbơh Sơm Ting Trong Tơm",
   "Prayer Message": "Mbơh Sơm Tỉng Nau Nti",
   "Closing Song": "Mprơ Lôch Rbun",
   "Closing Prayer": "Mbơh Sơm Lôch Rbun",
 };
+// A custom item, or one with no Bunong name yet, stays in English
+export const hasBunong = (item: string): boolean => typeof ITEM_BUNONG[item] === "string" && ITEM_BUNONG[item] !== "";
+export const itemLabel = (item: string, lang: "en" | "bn"): string => (lang === "bn" && hasBunong(item) ? ITEM_BUNONG[item] : item);
 export const STAGE_BUNONG = [
   " ",
   " ",
@@ -58,7 +63,7 @@ export const emptyLines = (): Lines => Object.fromEntries(STAGES.map((_, s) => [
 export const DEFAULT_ORDER: [number, string[]][] = [
   [0, ["Prayer Requests", "Opening Prayer"]],
   [1, ["Program Leader", "Welcome", "Opening Song", "Reading", "Children Choir", "Youth Choir", "Offering", "Prayer for the Offering"]],
-  [2, ["Today's Verse", "Closing Song", "Closing Prayer"]],
+  [2, ["Today's Verse", "Pray based on Today's Lesson", "Closing Song", "Closing Prayer"]],
   [3, ["Announcements"]],
 ];
 // The items of the earlier default order. A saved order that still has only these, with nothing typed under them,
