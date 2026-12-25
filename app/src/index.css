@@ -1,10 +1,8 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap");
 /* ===== Colour tokens: light and dark. The page sets data-theme on <html> (see index.html and lib/theme.ts) ===== */
 :root, :root[data-theme="light"] {
   /* Slate & Indigo (light): canvas, surfaces, hairlines, text and the one accent */
   --bg: #EFF4FB; --panel: #FFFFFF; --sunken: #F3F7FD; --sunken-hover: #E2E8F5;
-  --text: #0B1730; --text-2: #475569; --muted: #64748B;
+  --text: #0B1730; --text-2: #475569; --muted: #5B6B80;
   --line: #E2E8F0; --line-strong: #CBD5E1; --ctrl: #CBD5E1; --text-rgb: 15 23 42; --scrim: rgb(15 23 42 / 0.45);
   --accent: #3B82F6; --accent-hover: #2563EB; --accent-rgb: 59 130 246; --on-accent: #FFFFFF; --accent-soft: rgba(59, 130, 246, 0.12); --on-soft: #1E40AF;
   --accent-text: #2563EB; /* the accent when it is text or an icon: lighter in dark mode so it reads */
@@ -96,8 +94,8 @@ body:has(.stage), body:has(.projector-blackout), body:has(.projector-message) { 
 .stage .tag { position: absolute; bottom: 4%; right: 4.5%; font-weight: 700; font-size: calc(28 / 960 * 100cqw); white-space: pre-line; text-align: right; line-height: 1.2; }
 .stage.reserve .tag { bottom: 8%; right: 1.9%; }
 .stage .vnum { font-size: 0.5em; font-weight: 700; line-height: 0; vertical-align: 0.7em; }
-.counter { position: fixed; right: 12px; bottom: 8px; color: #9a9a9a; font: 13px Arial, sans-serif; }
-.projector-message { color: #ddd; font: 18px Arial, sans-serif; padding: 24px; text-align: center; }
+.counter { position: fixed; right: 12px; bottom: 8px; color: #9a9a9a; font: 13px var(--font-ui); }
+.projector-message { color: #ddd; font: 18px var(--font-ui); padding: 24px; text-align: center; }
 .projector-blackout { position: fixed; inset: 0; background: #000; }
 
 /* Preview size control (the grid columns are set on the slides list itself) */
@@ -394,7 +392,7 @@ button.small { padding: 2px 6px; font-size: 12px; }
 /* Outline: a point is a heading; the slides below it are indented under it */
 .sc-item.sc-point { background: var(--sc-line); }
 .sc-item.sc-point .sc-pick-text strong { font-weight: 700; }
-.sc-item.sc-under { margin-left: 18px; border-left: 2px solid var(--sc-line); }
+.sc-item.sc-under { margin-left: 18px; border: 1px solid var(--sc-line); border-radius: 8px; }
 .sc-pick { flex: 1; display: flex; gap: 8px; align-items: center; border: 0 !important; background: transparent !important; text-align: left; padding: 6px !important; }
 .sc-num { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--sc-line); font-size: 12px; font-weight: 600; }
 .sc-item.selected .sc-num { background: var(--sc-accent); color: #fff; }
@@ -593,7 +591,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 760px) { .pres-row { grid-template-columns: 1fr; } }
 
 /* Projector waiting screen (W key). The welcome text can be set in this browser with localStorage key projectorWelcome. */
-.projector-waiting { position: fixed; inset: 0; background: #000; color: var(--text); display: flex; align-items: center; justify-content: center; text-align: center; padding: 6vw; font-family: Arial, sans-serif; font-weight: 700; font-size: 6vw; }
+.projector-waiting { position: fixed; inset: 0; background: #000; color: var(--text); display: flex; align-items: center; justify-content: center; text-align: center; padding: 6vw; font-family: var(--font-ui); font-weight: 700; font-size: 6vw; }
 
 /* Projector reliability: long words and long lines wrap inside the slide and never run off it */
 .stage .text { overflow-wrap: anywhere; word-break: normal; min-width: 0; }
@@ -1355,7 +1353,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pg-page { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; margin-bottom: 8px; }
 .pg-sheet { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; min-height: 640px; background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .pg-panel { padding: 22px 26px; min-width: 0; min-height: 0; overflow: hidden; display: grid; align-content: start; gap: 4px; background: #fff; }
-.pg-panel + .pg-panel { border-left: 1px dashed #e4e4e4; }
+.pg-panel + .pg-panel { border-left: 1px dashed var(--line); }
 
 .pg-cover { justify-items: center; text-align: center; align-content: center; }
 .pg-in { border: 0; border-bottom: 1px dashed transparent; background: transparent; padding: 1px 2px; font: inherit; color: #272727; width: 100%; min-width: 0; border-radius: 0; box-shadow: none; }
@@ -1401,12 +1399,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pg-note { font-size: 8.5pt; margin-top: 6px; min-height: 26px; }
 /* Worship, scripture, contact */
 .pg-visit { display: grid; gap: 1px; }
-.pg-scripture { margin-top: 8px; display: grid; gap: 1px; border-top: 1px solid #e4e4e4; padding-top: 8px; }
-.pg-contact { margin-top: 8px; display: grid; gap: 1px; border-top: 1px solid #e4e4e4; padding-top: 8px; font-size: 8.5pt; }
+.pg-scripture { margin-top: 8px; display: grid; gap: 1px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pg-contact { margin-top: 8px; display: grid; gap: 1px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 8.5pt; }
 .pg-contact .pg-in { font-size: 8.5pt; }
 .pg-note-line { font: 12.5px var(--font-ui); color: var(--muted); margin: 6px 2px 0; }
 .pg-info .pg-add, .pg-order .pg-add { font-family: var(--font-ui); }
-@media (max-width: 760px) { .pg-sheet { grid-template-columns: 1fr; grid-template-rows: auto; aspect-ratio: auto; } .pg-panel + .pg-panel { border-left: 0; border-top: 1px dashed #e4e4e4; } }
+@media (max-width: 760px) { .pg-sheet { grid-template-columns: 1fr; grid-template-rows: auto; aspect-ratio: auto; } .pg-panel + .pg-panel { border-left: 0; border-top: 1px dashed var(--line); } }
 @media print {
   @page { size: letter landscape; margin: 0.35in; }
   body { background: #fff; }
@@ -2330,9 +2328,9 @@ html:has(.ss), html:has(.ss) body { height: auto; overflow: auto; background: va
 /* Follows the app's light and dark theme (the same colour tokens as every other page); the slide stages keep their own colours */
 .ss {
   --btn: var(--sunken);
-  padding: 14px 28px 40px; color: var(--text); font-family: Inter, sans-serif; background: var(--bg);
+  padding: 14px 28px 40px; color: var(--text); font-family: var(--font-ui); background: var(--bg);
 }
-.ss h1, .ss-top h1 { font-family: Inter, sans-serif; color: var(--text); }
+.ss h1, .ss-top h1 { font-family: var(--font-ui); color: var(--text); }
 /* Toolbar: title (the standard page title size) and actions on one line */
 .ss-top { display: flex; justify-content: space-between; align-items: center; gap: 12px 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .ss-status { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
@@ -2344,7 +2342,7 @@ html:has(.ss), html:has(.ss) body { height: auto; overflow: auto; background: va
 .ss-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ss-link { color: var(--accent-text); text-decoration: none; padding: 0 6px; }
 .ss-link:hover { text-decoration: underline; }
-.ss button { font-family: Inter, sans-serif; border: 0; border-radius: 8px; padding: 8px 16px; font-size: 0.875rem; font-weight: 500; cursor: pointer; background: var(--accent-hover); color: var(--on-accent); box-shadow: 0 6px 16px rgb(99 102 241 / 0.2); }
+.ss button { font-family: var(--font-ui); border: 0; border-radius: 8px; padding: 8px 16px; font-size: 0.875rem; font-weight: 500; cursor: pointer; background: var(--accent-hover); color: var(--on-accent); box-shadow: 0 6px 16px rgb(99 102 241 / 0.2); }
 .ss button:hover:not(:disabled) { background: var(--accent-hover); }
 .ss button.secondary { background: var(--btn); color: var(--text); box-shadow: none; }
 .ss button.secondary:hover:not(:disabled) { background: var(--sunken-hover); }
@@ -2380,7 +2378,7 @@ html:has(.ss), html:has(.ss) body { height: auto; overflow: auto; background: va
 .ss-thumb.on { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-soft); }
 .ss-thumb .stage.in-pres { border-radius: 8px; pointer-events: auto; }
 .ss-thumb-cap { display: grid; gap: 1px; padding: 6px 2px 0; min-width: 0; }
-.ss-thumb-n { font: 500 12px/1.2 Inter, sans-serif; color: var(--muted); letter-spacing: 0.04em; }
+.ss-thumb-n { font: 500 12px/1.2 var(--font-ui); color: var(--muted); letter-spacing: 0.04em; }
 .ss-thumb.on .ss-thumb-n { color: var(--accent-text); }
 .ss-thumb-t { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-print { display: none; }
@@ -4264,7 +4262,7 @@ html body .ot-cell.needs::placeholder { color: var(--accent-text); font-style: i
 .pg .pv-switch button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pg .pv-sheet { background: #fff; color: #272727; border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; margin-bottom: 10px; font-family: "DejaVu Serif", Georgia, serif; font-size: 12px; line-height: 1.4; }
 .pg .pv-sheet p { margin: 0; }
-.pg .pv-label { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #86151b; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #e4e4e4; }
+.pg .pv-label { font-family: system-ui, -apple-system, Segoe UI, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #86151b; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
 .pg .pv-kicker { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #86151b; margin-top: 10px; }
 .pg .pv-title { font-size: 16px; font-weight: 700; margin-top: 2px; }
 .pg .pv-sub { font-size: 13px; margin-top: 2px; }
@@ -5036,8 +5034,8 @@ html body .ct-app .fr-row.fr-row.fr-row button.fr-btn { padding: 0 9px; height: 
 :root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row button.fr-dot:not([aria-pressed="true"]) { border-color: #E5E7EB; }
 :root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row .fr-group + .fr-group { border-color: #E5E7EB; }
 :root[data-theme="light"] body .ct-app .fr-row.fr-row.fr-row .fr-colours { border-top-color: #E5E7EB; }
-html body .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; cursor: pointer; }
-html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid #E5E7EB; }
+html body .fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line); cursor: pointer; }
+html body .ct-app .fr-row.fr-row.fr-row button.fr-swatch { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line); }
 html body .fr-row button.fr-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent); }
 html body .fr-themes { gap: 4px; }
 /* Font size: A− and A+ sit close together; the Reset button is visible on the row */
@@ -5661,3 +5659,25 @@ html body .lv2-stage, html body .lv2-thumb, html body .sc-big, html body .sc-thu
     border-color: rgba(96, 165, 250, 0.48);
   }
 }
+
+/* Audit fixes (phones): fields are 16px so iPhones don't zoom on focus; controls keep the
+   WCAG 2.5.8 minimum of 24px, and buttons and tabs are 44px high (Apple and Android guidance). */
+@media (max-width: 900px) {
+  html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea, [contenteditable="true"]),
+  html body .ct-app .sc.rl .sc-col .sc-group :is(select, input), html body .ct-app .sc-size-row input, html body .ct-app .sc.rl .sc-size-row input {
+    font-size: 16px !important;
+  }
+}
+@media (max-width: 860px) {
+  html body button:not(.fr-theme-dot):not(.fc-dot):not(.fc-theme-dot):not(.lv2-thumb),
+  html body [role="tab"], html body .tn-tabs a, html body .tn-brand, html body .tn-icon {
+    min-height: 44px;
+  }
+  html body .tn-tabs a, html body .tn-icon, html body .tn-theme, html body .tn-menu-btn { min-width: 44px; }
+  html body .fr-theme-dot, html body .fc-dot, html body .fc-theme-dot, html body .sc .fr-theme-dot { min-width: 24px; min-height: 24px; }
+  html body input[type="color"] { min-width: 24px; min-height: 24px; }
+  html body .ct-app input[type="checkbox"] { width: 24px; height: 24px; }
+  html body .ct-app .th-scrub { min-height: 24px; }
+  html body .ss-link, html body .ss-warnlink { display: inline-flex; align-items: center; height: auto; min-height: 44px; }
+}
+
