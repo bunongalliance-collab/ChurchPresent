@@ -53,8 +53,8 @@ type TabId = (typeof TABS)[number]["id"];
 const SCREENS: { kind: HoldKind; solid: boolean; label: string }[] = [
   { kind: "logo", solid: false, label: "Logo screen" },
   { kind: "welcome", solid: false, label: "Welcome screen" },
-  { kind: "welcome", solid: true, label: "Welcome, solid" },
-  { kind: "burgundy", solid: false, label: "Welcome 2026" },
+  { kind: "welcome", solid: true, label: "Welcome (full screen)" },
+  { kind: "burgundy", solid: false, label: "Welcome" },
 ];
 
 // The looks are shown one family at a time, with the family's name left off each button
@@ -133,9 +133,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The saved programs (for the Program dropdown) and the verse and pastor of the chosen one
   const [programs, setPrograms] = useState<{ status: "loading" | "ready" | "error"; items: ProgramChoice[] }>({ status: "loading", items: [] });
   const [sourceState, setSourceState] = useState<{ id: string; data: SlateSource | null } | null>(null);
+  // The Welcome text typed by the operator (empty = the Program's title)
+  const [welcomeCustom, setWelcomeCustom] = useState("");
   const source = intro.program && sourceState?.id === intro.program ? sourceState.data : undefined;   // undefined = still loading
   const passage: SlatePassage | null = source ? { reference: source.reference, text: source.text } : null;
   const pastor = source?.pastor ?? "";
+  // The Program the Video screens use (its title and date show before its verse has loaded)
+  const selectedProgram = programs.status === "ready" ? programs.items.find((p) => p.id === intro.program) ?? null : null;
+  const welcomePreview = welcomeLines(source ? { title: source.title, date: source.date } : selectedProgram, welcomeCustom, new Date());
   const recStartRef = useRef<number | null>(null);   // performance.now() when the recording started
   const previewStartRef = useRef(0);
   const duckRef = useRef<Duck | null>(null);   // the microphone gain for this recording (null = microphone unchanged)
@@ -209,6 +214,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The draw loop reads cardRef; the buttons set both.
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
   const [cardSolid, setCardSolid] = useState(false);
+  // A screen waiting for a yes/no while live or recording
+  const [askCard, setAskCard] = useState<{ kind: HoldKind; solid: boolean } | null>(null);
   const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
   const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean; text?: WelcomeLines }>({ kind: null, since: 0, solid: false });
   const logoImg = useRef<HTMLImageElement | null>(null);
@@ -225,7 +232,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setVideoCard(next);
     setCardSolid(solid);
     // The Welcome words are fixed when the card goes on air, so a Program that loads later does not change them
-    cardRef.current = { kind: next, since: performance.now(), solid, text: next === "welcome" ? welcomeLines(source ? { title: source.title, date: source.date } : null, "", new Date()) : undefined };
+    cardRef.current = { kind: next, since: performance.now(), solid, text: next === "welcome" ? welcomeLines(source ? { title: source.title, date: source.date } : null, welcomeCustom, new Date()) : undefined };
+  }
+  // A screen goes on air at once, except while recording or streaming: then the person is asked first. Take off never asks.
+  function requestCard(kind: HoldKind, solid: boolean) {
+    const on = videoCard === kind && (kind !== "welcome" || cardSolid === solid);
+    if (!on && (rec || liveState.kind === "live" || liveState.kind === "connecting")) { setAskCard({ kind, solid }); return; }
+    showCard(kind, solid);
   }
   useEffect(() => { lookRef.current = { ...DEFAULT_LOOK, style: lowerStyle }; }, [lowerStyle]);
   useEffect(() => () => liveRef.current?.stop(), []);
@@ -882,13 +895,44 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     <>
       <section className="st-card" aria-label="Video screens">
         <h2 className="st-label">Video screens</h2>
+        <div className="st-row-between">
+          <div>
+            <span className="st-hint">Showing</span>
+            <strong> {selectedProgram ? `${slateDate(new Date(selectedProgram.date + "T12:00"))}${selectedProgram.title ? ` · ${selectedProgram.title}` : ""}` : "No Program chosen"}</strong>
+          </div>
+          <button type="button" className="st-btn" onClick={() => document.getElementById("rc-program")?.scrollIntoView({ block: "center" })}>Change</button>
+        </div>
         <div className="st-grid2">
           {SCREENS.map((c) => {
             const on = videoCard === c.kind && cardSolid === c.solid;
-            return <button key={c.label} type="button" className={`st-btn${on ? " st-on" : ""}`} aria-pressed={on} onClick={() => showCard(c.kind, c.solid)}>{c.label}</button>;
+            return <button key={c.label} type="button" className={`st-btn${on ? " st-on" : ""}`} aria-pressed={on} onClick={() => requestCard(c.kind, c.solid)}>{c.label}</button>;
           })}
         </div>
-        <p className="st-hint">Tap again to take it off. For the recording and the live stream only: the presenter's own Logo and Welcome screens are on the projector.</p>
+        <label htmlFor="rc-welcome-text">Welcome text</label>
+        <input id="rc-welcome-text" value={welcomeCustom} placeholder="Uses the Program title" maxLength={120}
+          onChange={(e) => setWelcomeCustom(e.target.value)} />
+        <div className="st-row-between">
+          <span className="st-hint">Leave empty to use the Program's title and date.</span>
+          <button type="button" className="st-btn" disabled={!welcomeCustom} onClick={() => setWelcomeCustom("")}>Use the Program text</button>
+        </div>
+        <p className="st-hint" aria-live="polite">Welcome card shows: <strong>{welcomePreview.heading}</strong> · {welcomePreview.date}</p>
+        <p className="st-hint">On screen now: <strong>{videoCard ? cardName : "Nothing"}</strong></p>
+        <p className="st-hint">Full screen cards for the recording and the live stream. The lower third is hidden while a card is on air.</p>
+        {askCard && (
+          <div className="leave-scrim">
+            <div className="leave-warn" role="alertdialog" aria-modal="true" aria-labelledby="rc-ask-title">
+              <div className="leave-warn-head">
+                <span className="leave-warn-icon" aria-hidden="true">!</span>
+                <h2 id="rc-ask-title">Put {SCREENS.find((c) => c.kind === askCard.kind && c.solid === askCard.solid)?.label} on air now?</h2>
+              </div>
+              <p>{liveState.kind === "live" || liveState.kind === "connecting" ? "The live stream is running. Viewers will see this screen." : "The recording is running. The recording will show this screen."}</p>
+              <div className="leave-warn-actions">
+                <button type="button" className="leave-warn-btn" autoFocus onClick={() => setAskCard(null)}>Cancel</button>
+                <button type="button" className="leave-warn-btn leave-warn-danger" onClick={() => { showCard(askCard.kind, askCard.solid); setAskCard(null); }}>Put on air</button>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="st-card rc-p-intro" aria-label="Intro slate">

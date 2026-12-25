@@ -110,6 +110,7 @@
 .studio:not(#x) input.rc-code { text-transform: uppercase; letter-spacing: 0.08em; }
 .st-row { display: flex; gap: 8px; min-width: 0; }
 .st-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.st-row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .studio:not(#x) .st-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px !important; margin: 0; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.2; }
 .studio:not(#x) .st-btn.st-grow { flex: 1; }
 .studio:not(#x) .st-btn.st-on { background: var(--accent-soft); border-color: var(--accent); color: var(--on-soft); }
