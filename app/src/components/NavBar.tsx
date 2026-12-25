@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import { displayNameOf } from "../lib/displayName";
@@ -37,10 +37,11 @@ const APPS = [
 // The sign-in form opens at the end of the phone menu, below the fold: bring it into view
 const bringIntoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "end" });
 
-export default function NavBar({ center }: { center?: ReactNode } = {}) {
+// startOpen: the phone menu is already open (the Live page shows the navbar only when its menu is asked for)
+export default function NavBar({ center, startOpen = false }: { center?: ReactNode; startOpen?: boolean } = {}) {
   const hash = (window.location.hash || "#").split(":")[0];
   const [session, setSession] = useState<Session | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false); // phone menu (hamburger)
+  const [menuOpen, setMenuOpen] = useState(startOpen); // phone menu (hamburger)
   const [theme, setThemeState] = useState<Theme>(() => currentTheme());
   // Passages sent from the Bible reader and not yet added: a small count on the Scripture link
   const [waiting, setWaiting] = useState(() => readForSlides().length);
@@ -83,7 +84,12 @@ export default function NavBar({ center }: { center?: ReactNode } = {}) {
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, [pop]);
   // The phone menu closes when the page changes
-  useEffect(() => { setMenuOpen(false); setPop(""); }, [hash]);
+  const menuPage = useRef(hash);
+  useEffect(() => {
+    if (menuPage.current === hash) return;
+    menuPage.current = hash;
+    setMenuOpen(false); setPop("");
+  }, [hash]);
   function toggleTheme() {
     const next: Theme = theme === "dark" ? "light" : "dark";
     setTheme(next);

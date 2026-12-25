@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import NavBar from "../components/NavBar";
+import NotificationBell from "../components/NotificationBell";
+import { currentTheme, setTheme, type Theme } from "../lib/theme";
 import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../lib/recorder/follow";
 import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
@@ -26,7 +28,7 @@ import { setLiveGuard } from "../lib/recorder/liveGuard";
 import { BUBBLE_STYLES, isBubbleStyle } from "../lib/recorder/lowerBubble";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
-import "./RecorderPhone.css";
+import "./RecorderStudio.css";
 import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, openAudio, openSink, openVideo, pickFormat, QUALITIES, qualityOf, startTicker, stopStream, type CameraMode, type Inputs, type Sink } from "../lib/recorder/media";
 
 // Recorder: the camera (a camcorder through a capture card, or a webcam) with the current Program Order item as a
@@ -37,7 +39,24 @@ import { AUDIO_BPS, cameraMode, canSaveDirect, fileName, gbPerHour, listInputs, 
 const NO_AUDIO = "none";
 const PREFS_KEY = "recorderInputs";
 
-// Phone: the looks are shown one family at a time, with the family's name left off each button
+// The control rail's tabs
+const TABS = [
+  { id: "lower", label: "Lower third" },
+  { id: "overlays", label: "Overlays" },
+  { id: "stream", label: "FB Live" },
+  { id: "setup", label: "Setup" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+// The full-screen cards for the video
+const SCREENS: { kind: HoldKind; solid: boolean; label: string }[] = [
+  { kind: "logo", solid: false, label: "Logo screen" },
+  { kind: "welcome", solid: false, label: "Welcome screen" },
+  { kind: "welcome", solid: true, label: "Welcome, solid" },
+  { kind: "burgundy", solid: false, label: "Welcome 2026" },
+];
+
+// The looks are shown one family at a time, with the family's name left off each button
 const LOOK_FAMILIES: { name: string; looks: { id: LowerStyle; label: string }[] }[] = [
   { name: "Noel", looks: NOEL_STYLES },
   { name: "Rounded", looks: ROUNDED_STYLES },
@@ -76,15 +95,17 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const barL = useRef<HTMLDivElement>(null);
   const barR = useRef<HTMLDivElement>(null);
   const [camError, setCamError] = useState("");
-  const [camTry, setCamTry] = useState(0); // the phone's Enable camera button asks for the camera again
+  const [camTry, setCamTry] = useState(0); // Enable camera asks for the camera again
   const [micError, setMicError] = useState("");
 
   // Quality: the recording's frame size, bitrate and frame rate, and what the camera really sends
   const [qualityId, setQualityId] = useState(() => readPrefs().quality);
   const [fps, setFps] = useState(() => (readPrefs().fps === 60 ? 60 : 30));
   const q = qualityOf(qualityId);
-  const W = q.width;
-  const H = q.height;
+  // The picture: 16:9, or 9:16 for a vertical video. The camera is always asked for the 16:9 size.
+  const [vertical, setVertical] = useState(false);
+  const W = vertical ? q.height : q.width;
+  const H = vertical ? q.width : q.height;
   const [mode, setMode] = useState<CameraMode | null>(null);
   const [camFps, setCamFps] = useState(0);  // camera frames arriving per second, measured
   const [drawFps, setDrawFps] = useState(0); // frames drawn per second, measured
@@ -163,28 +184,23 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [liveState, setLiveState] = useState<LiveState>({ kind: "idle" });
   const [liveConfirm, setLiveConfirm] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false); // the "How it works" walkthrough
-  // Desktop studio layout: the safe-grid guide over the picture (a view only)
+  // The studio shell: the open tab, the page menu, the theme, the safe-grid guide (a view only) and the microphone switch
+  const [tab, setTab] = useState<TabId>("lower");
+  const [navOpen, setNavOpen] = useState(false);
+  const [theme, setThemeState] = useState<Theme>(() => currentTheme());
   const [guides, setGuides] = useState(false);
-  // On a phone the page has three plain screens in a bottom bar: Record, Lower third, Setup
-  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 860px)");
-    const on = () => setPhone(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
   // The lower third's style. The drawing loop reads it through a ref, so it never restarts.
   const [lowerStyle, setLowerStyle] = useState<LowerStyle>(() => readSetup().lowerStyle);
   const lookRef = useRef<LowerThirdLook>(DEFAULT_LOOK);
-  // Phone: the family of looks in view (choosing one changes nothing on the video), and whether the looks are open
+  // The family of looks in view (choosing one changes nothing on the video), and whether the looks are open
   const [lookFamily, setLookFamily] = useState(() => familyOf(lowerStyle));
   const [looksOpen, setLooksOpen] = useState(true);
   // The operator's own full-screen cards for the video (Logo or Welcome). Separate from the presenter's screens.
   // The draw loop reads cardRef; the buttons set both.
   const [videoCard, setVideoCard] = useState<HoldKind | null>(null);
   const [cardSolid, setCardSolid] = useState(false);
-  // Phone: the file name stays hidden until Rename is tapped. The default name is the date and time.
-  const [renaming, setRenaming] = useState(false);
   const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
   const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean }>({ kind: null, since: 0, solid: false });
   const logoImg = useRef<HTMLImageElement | null>(null);
@@ -279,7 +295,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // The typed text is kept when leaving the page; the on-screen switch is not (the operator turns it on again)
   const [custom, setCustom] = useState(() => readSetup().custom);
   const [customOn, setCustomOn] = useState(false);
-  // The Program Order item picked from the Lower third list on a phone (null = follow the presentation)
+  // The Program Order item picked from the Lower third list (null = follow the presentation)
   const [ltPick, setLtPick] = useState<number | null>(null);
   // Keep the setup in this browser so it is still there after leaving the page
   useEffect(() => { writeSetup({ custom, lowerStyle, hidden }); }, [custom, lowerStyle, hidden]);
@@ -316,10 +332,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (videoRef.current) videoRef.current.srcObject = null;
     setMode(null);
     // A saved camera that is no longer there falls back to the default camera, and the choice is cleared
-    const open = () => openVideo(videoId, W, H, fps).catch((e: DOMException) => {
+    const open = () => openVideo(videoId, q.width, q.height, fps).catch((e: DOMException) => {
       if (!videoId || (e?.name !== "OverconstrainedError" && e?.name !== "NotFoundError")) throw e;
       setVideoId("");
-      return openVideo("", W, H, fps);
+      return openVideo("", q.width, q.height, fps);
     });
     open().then((s) => {
       if (cancelled) { stopStream(s); return; }
@@ -336,15 +352,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         : e?.name === "OverconstrainedError" ? "That camera is no longer connected. Choose another camera." : `The camera could not be opened (${e?.name || "unknown error"}).`);
     });
     return () => { cancelled = true; };
-  }, [videoId, W, H, fps, camTry, refreshInputs]);
-
-  // The phone and desktop layouts each have their own video element. When the window crosses the breakpoint the
-  // old element goes and the new one is empty, so give the live camera stream to the new element.
-  useEffect(() => {
-    const v = videoRef.current;
-    const s = videoStream.current;
-    if (v && s && v.srcObject !== s) { v.srcObject = s; void v.play().catch(() => {}); }
-  }, [phone]);
+  }, [videoId, q.width, q.height, fps, camTry, refreshInputs]);
 
   // Count the camera's frames as they arrive (a card can promise 30 fps and send fewer)
   useEffect(() => {
@@ -367,6 +375,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (audioId === NO_AUDIO) { setMicError(""); return; }
     openAudio(audioId).then((s) => {
       if (cancelled) { stopStream(s); return; }
+      s.getAudioTracks().forEach((t) => { t.enabled = !mutedRef.current; });
       audioStream.current = s;
       setMeterStream(s);
       setMicError("");
@@ -374,11 +383,18 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     return () => { cancelled = true; };
   }, [audioId]);
 
+  // Mute silences the same sound tracks the recording and the live stream use
+  function toggleMute() {
+    mutedRef.current = !mutedRef.current;
+    setMuted(mutedRef.current);
+    audioStream.current?.getAudioTracks().forEach((t) => { t.enabled = !mutedRef.current; });
+  }
+
   // The level meter: left and right channel levels in dB, read about 60 times a second (no re-render)
   useEffect(() => {
     const setBars = (l: number, r: number) => {
-      if (barL.current) barL.current.style.height = `${l}%`;
-      if (barR.current) barR.current.style.height = `${r}%`;
+      if (barL.current) barL.current.style.width = `${l}%`;
+      if (barR.current) barR.current.style.width = `${r}%`;
     };
     if (!meterStream || typeof AudioContext === "undefined") { setBars(0, 0); return; }
     const ctx = new AudioContext();
@@ -418,12 +434,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // Leaving the page releases the camera and microphone
   useEffect(() => () => { stopStream(videoStream.current); stopStream(audioStream.current); }, []);
 
-  // H shows or hides the lower third (not while typing)
+  // H or L shows or hides the lower third (not while typing). Escape closes the pages menu.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setNavOpen(false); return; }
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
-      if (e.key === "h" || e.key === "H") setHidden((v) => !v);
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[hl]$/i.test(e.key)) setHidden((v) => !v);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -492,11 +510,15 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       }
       drawCamera();
       lt.set(live.current, t);
-      lt.draw(ctx, W, H, t, { ...lookRef.current, showRain: lowerOnRef.current });
+      // The lower thirds are sized from the height for a 16:9 picture. In 9:16 they get a square at the bottom, so the words fit.
+      const ltH = Math.min(W, H);
+      ctx.save();
+      ctx.translate(0, H - ltH);
+      lt.draw(ctx, W, ltH, t, { ...lookRef.current, showRain: lowerOnRef.current });
+      ctx.restore();
     });
     return () => { stopTicker(); window.clearInterval(count); };
-  // phone: the phone and desktop layouts mount different canvases, so the loop must draw to the one on screen
-  }, [W, H, fps, phone]);
+  }, [W, H, fps]);
 
   // The timer and file size while recording
   useEffect(() => {
@@ -603,7 +625,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   const label = (d: MediaDeviceInfo, i: number, what: string) => d.label || `${what} ${i + 1}`;
   // Warnings about the picture: the camera sending a smaller size or fewer frames than the recording, or the computer falling behind
-  const lowRes = mode && mode.height < H;
+  const lowRes = mode && mode.height < q.height;
   const lowFps = mode && mode.fps > 0 && mode.fps < fps - 1;
   const slowCam = camFps > 0 && camFps < fps * 0.8 && !lowFps;
   const slowDraw = !!rec && drawFps > 0 && drawFps < fps * 0.85;
@@ -616,204 +638,46 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : screen.blackout ? "Screen is black: lower third hidden."
     : hidden ? "Lower third hidden (press H to show)." : "Following the presentation.";
 
-  // The custom text bar: in the Lower third screen on a phone, beside the preview on a desktop
-  const customBar = (
-    <div className="rc-custombar" id="rc-custombar">
-      <span className="rc-custombar-k">Custom text</span>
-      <label htmlFor="rc-custom-title" className="sr-only">Title</label>
-      <input id="rc-custom-title" type="text" list="rc-member-names" className="rc-name" maxLength={80} placeholder="Title, for example Pastor Nguyen"
-        value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-      <label htmlFor="rc-custom-sub" className="sr-only">Subtitle (optional)</label>
-      <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Subtitle (optional)"
-        value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
-      <button type="button" className={customOn ? "secondary" : "primary"} disabled={!customOn && !customCaption} aria-pressed={customOn}
-        onClick={() => setCustomOn((v) => !v)}>{phone ? (customOn ? "Take off" : "Show custom text") : (customOn ? "Take off screen" : "Show on screen")}</button>
-      <p className={`rc-note rc-custombar-note${customOn ? " rc-on" : ""}`}>
-        {phone
-          ? (customOn ? "On screen now. It stays until you tap Take off." : "Type it here and tap Show. It stays on until you tap Take off.")
-          : (customOn ? "On: shows in the recording whatever is on the presentation screen." : `Off. Type a title, then show it.${memberNames.length ? " Member names are suggested as you type." : ""}`)}
-      </p>
-    </div>
-  );
-
   const sourceName = follow === "local" ? "This computer" : follow === "code" ? "Another computer" : "Church's live service";
-  const serviceLine = follow !== "church" || problem ? "Live page"
-    : connected ? <><span className="rc-follow-dot" aria-hidden="true" />Following <strong>{liveRow?.title || "the service"}</strong>{liveRow?.serviceDate && serviceDateLabel(liveRow.serviceDate) && <> · {serviceDateLabel(liveRow.serviceDate)}</>}</>
+  const serviceLine = follow !== "church" || problem ? null
+    : connected ? <>Following <strong>{liveRow?.title || "the service"}</strong>{liveRow?.serviceDate && serviceDateLabel(liveRow.serviceDate) && <> · {serviceDateLabel(liveRow.serviceDate)}</>}</>
     : liveRow?.active ? <>Service <strong>{liveRow.title}</strong> · waiting for its screen</>
-    : "No service running. Start one on the Program page.";
+    : null;
+  const busy = !!rec || liveState.kind === "live" || liveState.kind === "connecting"; // the picture's shape must not change now
+  const streaming = liveState.kind === "live" || liveState.kind === "connecting";
+  const cardName = SCREENS.find((c) => c.kind === videoCard && c.solid === cardSolid)?.label ?? "";
 
-  // The live and record buttons: together in the desktop bar; on a phone, Record sits in the bottom bar
-  const liveButtons = (
-    <>
-      {liveState.kind === "live" || liveState.kind === "connecting" ? (
-        <button type="button" className="secondary rc-live-stop" onClick={endLive}>
-          {liveState.kind === "live" ? "Stop live" : "Connecting…"}
-        </button>
-      ) : liveConfirm ? (
-        <>
-          <button type="button" className="primary" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
-          <button type="button" className="secondary" onClick={() => setLiveConfirm(false)}>Cancel</button>
-        </>
-      ) : isAdmin ? (
-        <button type="button" className="secondary" onClick={() => setLiveConfirm(true)} disabled={!!camError}>Go live</button>
-      ) : null}
-      <button type="button" className="secondary" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
-    </>
-  );
-  const recordButton = rec ? (
-    <>
-      <button type="button" className="secondary rc-marker" onClick={addMarker}>Add marker{markerCount ? ` (${markerCount})` : ""}</button>
-      <button type="button" className="primary rc-stop" onClick={stop}>Stop recording</button>
-    </>
-  ) : (
-    <button type="button" className="primary rc-rec" onClick={start} disabled={!!camError}><span className="rc-rec-dot" aria-hidden="true" />Start recording</button>
-  );
+  // The next camera in the list (front and back on a phone, or a second capture card)
+  function flipCamera() {
+    const using = videoStream.current?.getVideoTracks()[0]?.getSettings().deviceId ?? videoId;
+    const i = inputs.video.findIndex((d) => d.deviceId === using);
+    const next = inputs.video[(i + 1) % inputs.video.length];
+    if (next) setVideoId(next.deviceId);
+  }
 
-  // Picture readouts and warnings (shared by the desktop details and the phone Setup screen)
-  const picture = (
-    <>
-      <dl className="rc-readout">
-        <dt>Camera sends</dt>
-        <dd className={lowRes || lowFps ? "warn" : ""}>{mode ? `${mode.width}×${mode.height} · ${mode.fps || "?"} fps` : "—"}</dd>
-        <dt>Recording</dt>
-        <dd>{W}×{H} · {fps} fps · {q.videoBps / 1e6} Mbps</dd>
-        <dt>Frames now</dt>
-        <dd className={slowCam || slowDraw ? "warn" : ""}>camera {camFps || "—"} · drawn {drawFps || "—"} per second</dd>
-      </dl>
-      {lowRes && <p className="rc-note rc-warn">The camera sends a smaller picture than the recording, so it will look soft. Set the camcorder's HDMI output to 1080p, use a USB 3 port, or choose 720p.</p>}
-      {lowFps && <p className="rc-note rc-warn">The camera sends only {mode?.fps} fps. Try a USB 3 port, or choose 30 fps.</p>}
-      {slowCam && <p className="rc-note rc-warn">Fewer camera frames are arriving than expected. Check the USB cable and port.</p>}
-      {slowDraw && <p className="rc-note rc-warn" role="alert">This computer is falling behind and the recording will stutter. Close other apps, or choose 720p or 30 fps.</p>}
-    </>
-  );
+  // A still of the picture as it is now
+  function snap() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const base = fileName("x").replace(/\.x$/, "").replace(/^Service/, "Snapshot");
+    saveFile(`${base}-${String(new Date().getSeconds()).padStart(2, "0")}.png`, canvas.toDataURL("image/png"));
+  }
 
-  const videoOptions = (
-    <>
-      <option value="">Default camera</option>
-      {inputs.video.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Camera")}</option>)}
-    </>
-  );
-  const audioOptions = (
-    <>
-      <option value="">Default microphone</option>
-      {inputs.audio.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Microphone")}</option>)}
-      <option value={NO_AUDIO}>No sound</option>
-    </>
-  );
-  const qualityOptions = QUALITIES.map((x) => <option key={x.id} value={x.id}>{x.label} · about {gbPerHour(x).toFixed(1)} GB per hour</option>);
-  const frameOptions = (
-    <>
-      <option value={30}>30 fps</option>
-      <option value={60}>60 fps (smoother, needs a 60 fps camera and a fast computer)</option>
-    </>
-  );
+  // Go live asks first. Without an admin sign-in or a saved key, it opens the tab that says what is missing.
+  function askLive() {
+    if (!isAdmin || (relay && !relay.keys.length)) {
+      setTab("stream");
+      if (isAdmin) window.setTimeout(() => document.getElementById("rc-fbkey")?.focus(), 0);
+      return;
+    }
+    setLiveConfirm(true);
+  }
 
-  // Phone Setup screen cards
-  const qualityCard = (
-    <div className="rc-card">
-      <h2>Quality</h2>
-      <label htmlFor="rc-q">Recording</label>
-      <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={!!rec}>{qualityOptions}</select>
-      <label htmlFor="rc-fps">Frame rate</label>
-      <select id="rc-fps" value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={!!rec}>{frameOptions}</select>
-      {picture}
-    </div>
-  );
-  const streamCards = (
-    <>
-      <div className="rc-card">
-        <h2>Live stream setup</h2>
-        <p className="rc-note"><a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
-      </div>
-
-      {isAdmin && (
-        <div className="rc-card">
-          <h2>Facebook live</h2>
-          <p className="rc-note"><a href="https://www.facebook.com/live/producer/v2/1556160436331940/stream_setup" target="_blank" rel="noopener noreferrer">Open Live Producer</a></p>
-          {relay && relay.keys.length > 0 ? (
-            <>
-              <label htmlFor="rc-keypick">Key in use for going live</label>
-              <select id="rc-keypick" className="rc-name" value={keyInUse?.id ?? ""} disabled={savingRelay}
-                onChange={(e) => void changeKey({ select: e.target.value })}>
-                {relay.keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-              </select>
-              <button type="button" className="secondary" onClick={() => void changeKey({ remove: keyInUse?.id })}
-                disabled={savingRelay || !keyInUse}>Remove this key</button>
-            </>
-          ) : (
-            <p className="rc-note">No stream key is saved yet.</p>
-          )}
-          <label htmlFor="rc-keyname">Name for the new key</label>
-          <input id="rc-keyname" type="text" maxLength={60} value={nameDraft} placeholder="e.g. Sunday main"
-            onChange={(e) => setNameDraft(e.target.value)} className="rc-name" />
-          <label htmlFor="rc-fbkey">Add a stream key</label>
-          <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
-            onChange={(e) => setKeyDraft(e.target.value)} className="rc-code"
-            placeholder="Paste the persistent stream key" />
-          <label htmlFor="rc-fbpage">Facebook Page name</label>
-          <input id="rc-fbpage" type="text" value={pageDraft} maxLength={100}
-            onChange={(e) => setPageDraft(e.target.value)} className="rc-code" />
-          <button type="button" className="secondary" onClick={() => void saveRelay()}
-            disabled={savingRelay || (!keyDraft && pageDraft === (relay?.page ?? ""))}>
-            {savingRelay ? "Saving…" : "Save"}
-          </button>
-          {relayErr && <p className="rc-note rc-warn" role="alert">{relayErr}</p>}
-          <p className="rc-note">The key is kept only on this computer, in the relay. It is never shown again.</p>
-        </div>
-      )}
-
-      <div className="rc-card">
-        <h2>Using OBS instead</h2>
-        <p className="rc-note">Add a Browser Source in OBS with this address, size 1920 × 1080, above the camera. It shows only the lower third, on a transparent background, and follows the presenter{follow === "code" ? "" : " (through this computer's pairing code, so it needs internet)"}.</p>
-        <input type="text" readOnly value={overlayCode.length === 8 ? overlayUrl : "Enter the pairing code first"} className="rc-url" aria-label="Lower-third address for OBS" onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="secondary" disabled={overlayCode.length !== 8} onClick={() => void navigator.clipboard?.writeText(overlayUrl)}>Copy address</button>
-      </div>
-    </>
-  );
-
-  const helpDialog = helpOpen && (
-    <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
-      <div className="rc-help-scrim" onClick={() => setHelpOpen(false)} />
-      <div className="rc-help" role="dialog" aria-modal="true" aria-labelledby="rc-help-h">
-        <h2 id="rc-help-h">How it works</h2>
-        <h3>Presenter (computer A)</h3>
-        <ol className="rc-help-steps">
-          <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
-          <li>On the <b>Program</b> page, click <b>Start service</b>. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
-          <li>Next and Back work once the screen window is open. Its status shows at the top of the Presenter view.</li>
-        </ol>
-        <h3>Live page (computer B)</h3>
-        <ol className="rc-help-steps">
-          <li>Open the <b>Live</b> page. Sign in to the church, and choose <b>Church's live service</b> under Lower third. No code is needed.</li>
-          <li>The lower third follows the service, including the reference, label, and read flag.</li>
-          <li>Add a file name for the recording, and click <b>Start recording</b>. The recording is saved on computer B only.</li>
-        </ol>
-        <h3>Another computer, with no sign-in</h3>
-        <ol className="rc-help-steps">
-          <li>On computer A, open the <b>Presenter view</b> and note the 8-letter <b>pairing code</b> under Phone remote.</li>
-          <li>On computer B, choose <b>Another computer</b> under Lower third and type the code.</li>
-        </ol>
-        <h3>Things to check on the day</h3>
-        <ul className="rc-help-steps">
-          <li>Following needs the app's database settings. Without them, the page says it can't follow the service.</li>
-          <li>The screen window must keep advancing. If it closes, the lower third stops moving.</li>
-          <li>The read flag comes from the deck saved by Start service, so start the service again after ticking a verse.</li>
-        </ul>
-        <div className="rc-help-actions"><button type="button" className="primary" autoFocus onClick={() => setHelpOpen(false)}>Close</button></div>
-      </div>
-    </div>
-  );
-
-  const messages = (
-    <>
-      {recError && <p className="rc-msg rc-error" role="alert">{recError}</p>}
-      {liveState.kind === "error" && <p className="rc-msg rc-error" role="alert">{liveState.message}</p>}
-      {liveState.kind === "live" && <p className="rc-msg" role="status">{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</p>}
-      {liveConfirm && <p className="rc-msg" role="status">Going live{relay?.page ? ` on ${relay.page}` : " on Facebook"}. Check the picture below, then confirm.</p>}
-      {saved && <p className="rc-msg" role="status">{saved}</p>}
-      {mismatch && <p className="rc-msg rc-warn" role="status">Presenter is showing <span className="rc-cut" title={svcLabel(mismatch.presenter)}>{svcLabel(mismatch.presenter)}</span>; your open program is <span className="rc-cut" title={svcLabel(mismatch.openProgram)}>{svcLabel(mismatch.openProgram)}</span> (lower third still follows presenter).</p>}
-    </>
-  );
+  function toggleTheme() {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    setThemeState(next);
+  }
 
   // General preset: a blank lower third in the Noel style, ready to type into
   function blankNoel() {
@@ -824,421 +688,471 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setHidden(false);
   }
 
-  const sermonInput = (
-    <>
-      <label htmlFor="rc-title" className={phone ? undefined : "rc-sermon-k"}>{phone ? "Recording file name" : "File name"}</label>
-      <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} className="rc-code"
-        placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} aria-label="Recording file name" />
-    </>
-  );
+  // Left and right arrows move between the tabs
+  function onTabKey(e: ReactKeyboardEvent) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = TABS[(TABS.findIndex((t) => t.id === tab) + step + TABS.length) % TABS.length].id;
+    setTab(next);
+    document.getElementById(`st-tab-${next}`)?.focus();
+  }
+  const panel = (id: TabId) => ({ id: `st-panel-${id}`, role: "tabpanel", "aria-labelledby": `st-tab-${id}`, hidden: tab !== id, className: "st-panel" });
 
-  // The Program dropdown: the program whose verse and pastor go on the slate. Desktop: in the top bar. Phone: in the card.
-  const programPicker = (
-    <div className="rc-program-pick">
-      <label htmlFor="rc-program">Program</label>
-      <select id="rc-program" value={intro.program} disabled={programs.status === "loading" || !!rec}
-        onChange={(e) => setIntro((s) => ({ ...s, program: e.target.value }))}>
-        {programs.status === "loading" && <option value="">Loading programs…</option>}
-        {programs.status === "error" && <option value="">Programs could not be loaded</option>}
-        {programs.status === "ready" && <option value="">None</option>}
-        {programs.status === "ready" && programs.items.map((p) => (
-          <option key={p.id} value={p.id}>{`${slateDate(new Date(p.date + "T12:00"))}${p.title ? ` · ${p.title}` : ""}`}</option>
-        ))}
-      </select>
-    </div>
-  );
   const slateNote = !intro.program
     ? "No program chosen: the slate shows the church name and date."
     : source === undefined ? "Loading the verse…"
     : source ? `Verse on the slate: ${source.reference}${source.pastor ? ` · Pastor: ${source.pastor}` : ""}`
     : "This program has no Today's Verse, or it could not be read: the slate shows the church name and date.";
 
-  // Intro slate settings and the Preview Slate button (phone and desktop)
-  const introPanel = (
-    <section className="rc-card rc-p-intro" aria-label="Intro slate">
-      {phone && programPicker}
-      <div className="rc-switch-row">
-        <div>
-          <div className="rc-switch-title" id="rc-intro-label">Intro slate</div>
-          <div className="rc-note">Plays at the start of the recording. Never on Go live.</div>
+  const messages = (
+    <>
+      {recError && <div className="rc-msg rc-error" role="alert"><span>{recError}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setRecError("")}>×</button></div>}
+      {liveState.kind === "error" && <div className="rc-msg rc-error" role="alert"><span>{liveState.message}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setLiveState({ kind: "idle" })}>×</button></div>}
+      {liveState.kind === "live" && <div className="rc-msg" role="status"><span>{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</span></div>}
+      {liveConfirm && (
+        <div className="rc-msg st-confirm" role="status">
+          <span>Going live{relay?.page ? ` on ${relay.page}` : " on Facebook"}. Check the picture, then confirm.</span>
+          <span className="st-row">
+            <button type="button" className="st-btn st-live" onClick={goLive} disabled={!!camError}>Confirm: go live on Facebook</button>
+            <button type="button" className="st-btn" onClick={() => setLiveConfirm(false)}>Cancel</button>
+          </span>
         </div>
-        <button type="button" role="switch" className="rc-switch" aria-checked={intro.on} aria-labelledby="rc-intro-label"
-          onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}><span className="rc-switch-knob" aria-hidden="true" /></button>
+      )}
+      {saved && <div className="rc-msg" role="status"><span>{saved}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setSaved("")}>×</button></div>}
+      {mismatch && <div className="rc-msg rc-warn" role="status"><span>Presenter is showing <b>{svcLabel(mismatch.presenter)}</b>; your open program is <b>{svcLabel(mismatch.openProgram)}</b> (lower third still follows presenter).</span></div>}
+    </>
+  );
+  const hasMessages = !!recError || !!saved || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
+
+  const helpDialog = helpOpen && (
+    <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
+      <div className="rc-help-scrim" onClick={() => setHelpOpen(false)} />
+      <div className="rc-help" role="dialog" aria-modal="true" aria-labelledby="rc-help-h">
+        <h2 id="rc-help-h">How it works</h2>
+        <h3>Presenter (computer A)</h3>
+        <ol>
+          <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
+          <li>On the <b>Program</b> page, click <b>Start service</b>. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
+          <li>Next and Back work once the screen window is open. Its status shows at the top of the Presenter view.</li>
+        </ol>
+        <h3>Live page (computer B)</h3>
+        <ol>
+          <li>Open the <b>Live</b> page. Sign in to the church, and choose <b>Church's live service</b> in the Lower third tab. No code is needed.</li>
+          <li>The lower third follows the service, including the reference, label, and read flag.</li>
+          <li>Add a file name for the recording in the Setup tab, and click <b>Record</b>. The recording is saved on computer B only.</li>
+        </ol>
+        <h3>Another computer, with no sign-in</h3>
+        <ol>
+          <li>On computer A, open the <b>Presenter view</b> and note the 8-letter <b>pairing code</b> under Phone remote.</li>
+          <li>On computer B, choose <b>Another computer</b> in the Lower third tab and type the code.</li>
+        </ol>
+        <h3>Things to check on the day</h3>
+        <ul>
+          <li>Following needs the app's database settings. Without them, the page says it can't follow the service.</li>
+          <li>The screen window must keep advancing. If it closes, the lower third stops moving.</li>
+          <li>The read flag comes from the deck saved by Start service, so start the service again after ticking a verse.</li>
+        </ul>
+        <div className="rc-help-actions"><button type="button" className="st-btn st-accent" autoFocus onClick={() => setHelpOpen(false)}>Close</button></div>
       </div>
-      <label htmlFor="rc-intro-type">Slate</label>
-      <select id="rc-intro-type" value={intro.type} onChange={(e) => setIntro((s) => ({ ...s, type: e.target.value === "simple" ? "simple" : "full" }))}>
-        <option value="full">Full: verse, reference, date and pastor</option>
-        <option value="simple">Simple: church name and date</option>
-      </select>
-      <label id="rc-intro-style-label">Style</label>
-      <SlateChoices type={intro.type} style={intro.style} pastor={pastor} passage={passage} date={slateDate(new Date())}
-        onPick={(style) => setIntro((s) => ({ ...s, style }))} />
-      <div className="rc-grid2">
-        <div>
-          <label htmlFor="rc-intro-sec">Intro seconds</label>
-          <input id="rc-intro-sec" type="number" min={1} max={60} value={intro.introSec}
-            onChange={(e) => setIntro((s) => ({ ...s, introSec: Math.min(60, Math.max(1, Number(e.target.value) || 1)) }))} />
+    </div>
+  );
+
+  // Tab 1: what the lower third says, whom it follows, and how it looks
+  const lowerTab = (
+    <>
+      <section className={`st-card rc-p-lt${hidden ? " off" : ""}`} aria-label="Lower third">
+        <h2 className="st-label">Shows</h2>
+        <div className="st-seg" role="radiogroup" aria-label="What the lower third shows">
+          <button type="button" role="radio" aria-checked={!customOn && ltPick === null}
+            onClick={() => { setCustomOn(false); setLtPick(null); }}>Follows the service</button>
+          <button type="button" role="radio" aria-checked={customOn}
+            onClick={() => { setLtPick(null); setCustomOn(true); }}>Type my own</button>
+          <button type="button" role="radio" aria-checked={!customOn && ltPick !== null} disabled={!outline?.length}
+            title={outline?.length ? undefined : "The order shows here once the presentation is running"}
+            onClick={() => { setCustomOn(false); setLtPick((p) => p ?? 0); }}>Pick from the order</button>
         </div>
-        <div>
-          <label htmlFor="rc-intro-fade">Fade seconds</label>
-          <input id="rc-intro-fade" type="number" min={0.2} max={5} step={0.2} value={intro.fadeSec}
-            onChange={(e) => setIntro((s) => ({ ...s, fadeSec: Math.min(5, Math.max(0.2, Number(e.target.value) || 0.2)) }))} />
+        {!customOn && ltPick !== null && (outline ?? []).length > 0 && (
+          <div className="rc-pick-list" role="radiogroup" aria-label="Items in the order">
+            {(outline ?? []).map((o, i) => (
+              <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={ltPick === i} className="rc-lt-opt"
+                onClick={() => { setCustomOn(false); setLtPick(i); }}>
+                <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="st-card" id="rc-custombar" aria-label="Custom text">
+        <h2 className="st-label">Custom text</h2>
+        <label htmlFor="rc-custom-title" className="sr-only">Title</label>
+        <input id="rc-custom-title" type="text" list="rc-member-names" maxLength={80} placeholder="Title, for example Pastor Nguyen"
+          value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
+        <label htmlFor="rc-custom-sub" className="sr-only">Subtitle (optional)</label>
+        <input id="rc-custom-sub" type="text" maxLength={120} placeholder="Subtitle (optional)"
+          value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
+        <div className="st-row">
+          <button type="button" className={`st-btn st-grow${customOn ? " st-on" : " st-accent"}`} disabled={!customOn && !customCaption} aria-pressed={customOn}
+            onClick={() => { setLtPick(null); setCustomOn((v) => !v); }}>{customOn ? "Take off screen" : "Show on screen"}</button>
+          <button type="button" className="st-btn" onClick={() => { setCustom({ title: "", subtitle: "" }); setCustomOn(false); }}>Clear</button>
         </div>
-      </div>
-      <div className="rc-switch-row">
-        <div>
-          <div className="rc-switch-title" id="rc-intro-duck-label">Lower the mic in the intro</div>
-          <div className="rc-note">The microphone is quieter while the slate plays. Recording only.</div>
+        <p className="st-hint">
+          {customOn ? (customCaption ? "On: shows whatever is on the presentation screen." : "Type a title and it shows on the video.")
+            : `Off. Type a title, then show it.${memberNames.length ? " Member names are suggested as you type." : ""}`}
+        </p>
+        <button type="button" className="st-btn" onClick={blankNoel}>Blank Noel lower third</button>
+      </section>
+
+      <section className="st-card" aria-label="Presentation source">
+        <h2 className="st-label">Presentation is on</h2>
+        <div className="st-seg">
+          <label><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /><span>This computer</span></label>
+          <label><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /><span>Another computer</span></label>
+          <label><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /><span>Church's live service</span></label>
         </div>
-        <button type="button" role="switch" className="rc-switch" aria-checked={intro.duck} aria-labelledby="rc-intro-duck-label"
-          onClick={() => setIntro((s) => ({ ...s, duck: !s.duck }))}><span className="rc-switch-knob" aria-hidden="true" /></button>
-      </div>
-      <p className="rc-note" role="status">{slateNote}</p>
-      <button type="button" className="secondary" aria-pressed={preview} disabled={!!rec} onClick={() => setPreview((v) => !v)}>
-        {preview ? "Stop Preview" : "Preview Slate"}
-      </button>
-    </section>
+        {follow === "code" && (
+          <>
+            <label htmlFor="rc-code">Presenter's pairing code</label>
+            <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
+              value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
+            <p className="st-hint">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
+          </>
+        )}
+        {follow === "church" && !session && <p className="st-hint">Follows the service started on the Program page, with no code. Sign in to the church first.</p>}
+        {serviceLine && <p className="st-hint" role="status">{serviceLine}</p>}
+        <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
+      </section>
+
+      {page === "live" && !!outline?.length && (
+        <section className="st-card rc-film" aria-label="Program">
+          <h2 className="st-label">Program</h2>
+          <p className="st-hint">The lower third changes with each slide.</p>
+          <div className="rc-film-row">
+            {outline.map((item, i) => {
+              const on = screen.index >= item.first && screen.index < item.first + item.count;
+              return (
+                <div key={`${i}-${item.first}`} className={`rc-film-tile${on ? " on" : ""}`} aria-current={on ? "true" : undefined}>
+                  <span className="rc-film-k">{on ? "On screen" : `${i + 1}`}</span>
+                  <span className="rc-film-t" title={item.title}>{item.title}</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="st-card rc-style" aria-label="Style and color">
+        <button type="button" className="rc-style-head" aria-expanded={looksOpen} aria-controls="rc-style-body" onClick={() => setLooksOpen((v) => !v)}>
+          <span className="st-label">Style and color</span><span className="st-hint">{looksOpen ? "Hide" : "Show"}</span>
+        </button>
+        <p className="st-hint rc-inuse">In use: <strong>{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></p>
+        {looksOpen && (
+          <div id="rc-style-body" className="rc-style-body">
+            <div className="st-seg rc-families" role="group" aria-label="Kind of look">
+              {LOOK_FAMILIES.map((f, i) => (
+                <button key={f.name} type="button" aria-pressed={lookFamily === i} onClick={() => setLookFamily(i)}>{f.name}</button>
+              ))}
+            </div>
+            <div className="rc-style-grid" role="group" aria-label="Look">
+              {LOOK_FAMILIES[lookFamily].looks.map((o) => (
+                <button key={o.id} type="button" className="rc-style-opt" aria-label={o.label} aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>
+                  {isBubbleStyle(o.id) && <span className={`rc-swatch ${o.id}`} aria-hidden="true" />}
+                  {shortLook(o.label)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    </>
+  );
+
+  // Tab 2: the full-screen cards, and the intro slate
+  const overlaysTab = (
+    <>
+      <section className="st-card" aria-label="Video screens">
+        <h2 className="st-label">Video screens</h2>
+        <div className="st-grid2">
+          {SCREENS.map((c) => {
+            const on = videoCard === c.kind && cardSolid === c.solid;
+            return <button key={c.label} type="button" className={`st-btn${on ? " st-on" : ""}`} aria-pressed={on} onClick={() => showCard(c.kind, c.solid)}>{c.label}</button>;
+          })}
+        </div>
+        <p className="st-hint">Tap again to take it off. For the recording and the live stream only: the presenter's own Logo and Welcome screens are on the projector.</p>
+      </section>
+
+      <section className="st-card rc-p-intro" aria-label="Intro slate">
+        <div className="st-switch-row">
+          <div>
+            <h2 className="st-title" id="rc-intro-label">Intro slate</h2>
+            <p className="st-hint">Plays at the start of the recording. Never on Go live.</p>
+          </div>
+          <button type="button" role="switch" className="rc-switch" aria-checked={intro.on} aria-labelledby="rc-intro-label"
+            onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}><span aria-hidden="true" /></button>
+        </div>
+        <label htmlFor="rc-program">Program</label>
+        <select id="rc-program" value={intro.program} disabled={programs.status === "loading" || !!rec}
+          onChange={(e) => setIntro((s) => ({ ...s, program: e.target.value }))}>
+          {programs.status === "loading" && <option value="">Loading programs…</option>}
+          {programs.status === "error" && <option value="">Programs could not be loaded</option>}
+          {programs.status === "ready" && <option value="">None</option>}
+          {programs.status === "ready" && programs.items.map((p) => (
+            <option key={p.id} value={p.id}>{`${slateDate(new Date(p.date + "T12:00"))}${p.title ? ` · ${p.title}` : ""}`}</option>
+          ))}
+        </select>
+        <p className="st-hint" role="status">{slateNote}</p>
+        <label htmlFor="rc-intro-type">Slate</label>
+        <select id="rc-intro-type" value={intro.type} onChange={(e) => setIntro((s) => ({ ...s, type: e.target.value === "simple" ? "simple" : "full" }))}>
+          <option value="full">Full: verse, reference, date and pastor</option>
+          <option value="simple">Simple: church name and date</option>
+        </select>
+        <span className="st-field" id="rc-intro-style-label">Style</span>
+        <SlateChoices type={intro.type} style={intro.style} pastor={pastor} passage={passage} date={slateDate(new Date())}
+          onPick={(style) => setIntro((s) => ({ ...s, style }))} />
+        <div className="st-grid2">
+          <div>
+            <label htmlFor="rc-intro-sec">Intro seconds</label>
+            <input id="rc-intro-sec" type="number" min={1} max={60} value={intro.introSec}
+              onChange={(e) => setIntro((s) => ({ ...s, introSec: Math.min(60, Math.max(1, Number(e.target.value) || 1)) }))} />
+          </div>
+          <div>
+            <label htmlFor="rc-intro-fade">Fade seconds</label>
+            <input id="rc-intro-fade" type="number" min={0.2} max={5} step={0.2} value={intro.fadeSec}
+              onChange={(e) => setIntro((s) => ({ ...s, fadeSec: Math.min(5, Math.max(0.2, Number(e.target.value) || 0.2)) }))} />
+          </div>
+        </div>
+        <div className="st-switch-row">
+          <div>
+            <h3 className="st-title" id="rc-intro-duck-label">Lower the mic in the intro</h3>
+            <p className="st-hint">The microphone is quieter while the slate plays. Recording only.</p>
+          </div>
+          <button type="button" role="switch" className="rc-switch" aria-checked={intro.duck} aria-labelledby="rc-intro-duck-label"
+            onClick={() => setIntro((s) => ({ ...s, duck: !s.duck }))}><span aria-hidden="true" /></button>
+        </div>
+        <button type="button" className={`st-btn${preview ? " st-on" : ""}`} aria-pressed={preview} disabled={!!rec}
+          onClick={() => { previewStartRef.current = performance.now(); setPreview((v) => !v); }}>
+          {preview ? "Stop Preview" : "Preview Slate"}
+        </button>
+      </section>
+    </>
+  );
+
+  // Tab 3: Facebook, the relay on the church computer, and OBS
+  const streamTab = (
+    <>
+      <section className="st-card" aria-label="Facebook live">
+        <h2 className="st-label">Facebook live</h2>
+        {isAdmin ? (
+          <>
+            <p className="st-hint"><a href="https://www.facebook.com/live/producer/v2/1556160436331940/stream_setup" target="_blank" rel="noopener noreferrer">Open Live Producer</a></p>
+            {relay && relay.keys.length > 0 ? (
+              <>
+                <label htmlFor="rc-keypick">Key in use for going live</label>
+                <select id="rc-keypick" value={keyInUse?.id ?? ""} disabled={savingRelay}
+                  onChange={(e) => void changeKey({ select: e.target.value })}>
+                  {relay.keys.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+                <button type="button" className="st-btn" onClick={() => void changeKey({ remove: keyInUse?.id })}
+                  disabled={savingRelay || !keyInUse}>Remove this key</button>
+              </>
+            ) : (
+              <p className="st-hint">No stream key is saved yet.</p>
+            )}
+            <label htmlFor="rc-keyname">Name for the new key</label>
+            <input id="rc-keyname" type="text" maxLength={60} value={nameDraft} placeholder="e.g. Sunday main" onChange={(e) => setNameDraft(e.target.value)} />
+            <label htmlFor="rc-fbkey">Add a stream key</label>
+            <input id="rc-fbkey" type="password" autoComplete="off" spellCheck={false} value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)} placeholder="Paste the persistent stream key" />
+            <label htmlFor="rc-fbpage">Facebook Page name</label>
+            <input id="rc-fbpage" type="text" value={pageDraft} maxLength={100} onChange={(e) => setPageDraft(e.target.value)} />
+            <button type="button" className="st-btn st-accent" onClick={() => void saveRelay()}
+              disabled={savingRelay || (!keyDraft && pageDraft === (relay?.page ?? ""))}>
+              {savingRelay ? "Saving…" : "Save"}
+            </button>
+            {relayErr && <p className="st-hint st-warn" role="alert">{relayErr}</p>}
+            <p className="st-hint">The key is kept only on this computer, in the relay. It is never shown again.</p>
+          </>
+        ) : (
+          <>
+            <p className="st-hint">{session ? "Only this church's admins can go live and save a stream key." : "Sign in as an admin of your church to go live and to save a stream key."}</p>
+            {!session && <button type="button" className="st-btn" onClick={() => setNavOpen(true)}>Open the menu to sign in</button>}
+          </>
+        )}
+      </section>
+
+      <section className="st-card" aria-label="Live stream setup">
+        <h2 className="st-label">Live stream setup</h2>
+        <p className="st-hint">The relay on the church computer sends the picture to Facebook. <a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
+      </section>
+
+      <section className="st-card" aria-label="Using OBS instead">
+        <h2 className="st-label">Using OBS instead</h2>
+        <p className="st-hint">Add a Browser Source in OBS with this address, size 1920 × 1080, above the camera. It shows only the lower third, on a transparent background, and follows the presenter{follow === "code" ? "" : " (through this computer's pairing code, so it needs internet)"}.</p>
+        <input type="text" readOnly value={overlayCode.length === 8 ? overlayUrl : "Enter the pairing code first"} aria-label="Lower-third address for OBS" onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="st-btn" disabled={overlayCode.length !== 8} onClick={() => void navigator.clipboard?.writeText(overlayUrl)}>Copy address</button>
+      </section>
+    </>
+  );
+
+  // Tab 4: camera, sound, the file and its quality
+  const setupTab = (
+    <>
+      <section className="st-card" aria-label="Camera and sound">
+        <h2 className="st-label">Camera and sound</h2>
+        <label htmlFor="rc-cam">Camera</label>
+        <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>
+          <option value="">Default camera</option>
+          {inputs.video.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Camera")}</option>)}
+        </select>
+        <label htmlFor="rc-mic">Sound</label>
+        <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>
+          <option value="">Default microphone</option>
+          {inputs.audio.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{label(d, i, "Microphone")}</option>)}
+          <option value={NO_AUDIO}>No sound</option>
+        </select>
+        {micError && <p className="st-hint st-warn" role="alert">{micError}</p>}
+      </section>
+
+      <section className="st-card" aria-label="Recording">
+        <h2 className="st-label">Recording</h2>
+        <label htmlFor="rc-title">Recording file name</label>
+        <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} />
+        <p className="st-hint rc-file-name">{introFileBase(passage, pastor, new Date()) ?? titledFileName(fileBase, title)}</p>
+        <label htmlFor="rc-q">Quality</label>
+        <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={busy}>
+          {QUALITIES.map((x) => <option key={x.id} value={x.id}>{x.label} · about {gbPerHour(x).toFixed(1)} GB per hour</option>)}
+        </select>
+        <label htmlFor="rc-fps">Frame rate</label>
+        <select id="rc-fps" value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={busy}>
+          <option value={30}>30 fps</option>
+          <option value={60}>60 fps (smoother, needs a 60 fps camera and a fast computer)</option>
+        </select>
+        <p className="st-hint">{canSaveDirect() ? "Record asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
+      </section>
+
+      <section className="st-card" aria-label="Picture details">
+        <h2 className="st-label">Picture details</h2>
+        <dl className="rc-readout">
+          <dt>Camera sends</dt>
+          <dd className={lowRes || lowFps ? "warn" : ""}>{mode ? `${mode.width}×${mode.height} · ${mode.fps || "?"} fps` : "—"}</dd>
+          <dt>Recording</dt>
+          <dd>{W}×{H} · {fps} fps · {q.videoBps / 1e6} Mbps</dd>
+          <dt>Frames now</dt>
+          <dd className={slowCam || slowDraw ? "warn" : ""}>camera {camFps || "—"} · drawn {drawFps || "—"} per second</dd>
+        </dl>
+        {lowRes && <p className="st-hint st-warn">The camera sends a smaller picture than the recording, so it will look soft. Set the camcorder's HDMI output to 1080p, use a USB 3 port, or choose 720p.</p>}
+        {lowFps && <p className="st-hint st-warn">The camera sends only {mode?.fps} fps. Try a USB 3 port, or choose 30 fps.</p>}
+        {slowCam && <p className="st-hint st-warn">Fewer camera frames are arriving than expected. Check the USB cable and port.</p>}
+        {slowDraw && <p className="st-hint st-warn" role="alert">This computer is falling behind and the recording will stutter. Close other apps, or choose 720p or 30 fps.</p>}
+      </section>
+
+      <button type="button" className="st-btn" onClick={() => setHelpOpen(true)} aria-haspopup="dialog">How it works</button>
+    </>
+  );
+
+  const ready = (ok: boolean, name: string) => (
+    <span><i className={`st-pf${ok ? " ok" : ""}`} aria-hidden="true" />{name}<span className="sr-only">{ok ? " ready" : " not ready"}</span></span>
   );
 
   return (
-    <>
-      <NavBar />
-      <main className={`rc${phone ? "" : " rc-studio"}`}>
-        {phone ? null : (
-          <header className="rc-bar">
-            <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
-            <div className="rc-bar-l">
-              {programPicker}
-              <div className="rc-sermon">{sermonInput}</div>
-            </div>
-            <div className="rc-bar-m">
-              <span className={`rc-dot-s${liveState.kind === "live" ? " live" : rec ? " rec" : ""}`} aria-hidden="true" />
-              <span className="rc-clock">{liveState.kind === "live" ? `LIVE ${clock(liveNow - liveState.since)}` : rec ? `REC ${clock(now - rec.start)} · ${size(bytes)}` : "STANDBY"}</span>
-              <span className="rc-src">{sourceName}</span>
-            </div>
-            <div className="rc-bar-r">{liveButtons}{recordButton}</div>
-          </header>
-        )}
-        {helpDialog}
-        {messages}
-        <datalist id="rc-member-names">{memberNames.map((n) => <option key={n} value={n} />)}</datalist>
+    <main className="studio">
+      <header className="st-top rc-bar">
+        <button type="button" className="st-icon" aria-label={navOpen ? "Close pages menu" : "Open pages menu"} aria-expanded={navOpen} onClick={() => setNavOpen((v) => !v)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={navOpen ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"} /></svg>
+        </button>
+        <h1>{page === "live" ? "Live" : "Recorder"}</h1>
+        {!rec && liveState.kind !== "live" && <span className="st-pill"><i aria-hidden="true" />{liveState.kind === "connecting" ? "Connecting" : "Standby"}</span>}
+        {liveState.kind === "live" && <span className="st-pill red"><i aria-hidden="true" />LIVE <span role="timer" aria-label="Time live">{clock(liveNow - liveState.since)}</span></span>}
+        {rec && <span className="st-pill red"><i aria-hidden="true" />REC</span>}
+        <span className="st-src">{sourceName}</span>
+        <span className="st-timer" aria-label="Recording time">{rec ? clock(now - rec.start) : "0:00:00"}{rec && <small> · {size(bytes)}</small>}</span>
+        {session && <NotificationBell />}
+        <button type="button" className="st-icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+          {theme === "dark"
+            ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+            : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>}
+        </button>
+      </header>
+      {navOpen && (
+        <div className="st-nav">
+          <div className="st-nav-scrim" onClick={() => setNavOpen(false)} />
+          <NavBar startOpen />
+        </div>
+      )}
+      {helpDialog}
+      {hasMessages && <div className="st-msgs">{messages}</div>}
+      <datalist id="rc-member-names">{memberNames.map((n) => <option key={n} value={n} />)}</datalist>
 
-        {phone ? (
-          <div className="rc-phone">
-            <h1 className="sr-only">{page === "live" ? "Live" : "Recorder"}</h1>
-            {(rec || liveState.kind === "live") && (
-            <section className="rc-card rc-p-status" aria-label="Recording">
-              <div className="rc-row">
-                <span className={`rc-chip${rec ? " rec" : ""}`}>{rec ? `Recording ${clock(now - rec.start)} · ${size(bytes)}` : "Not recording"}</span>
-                {liveState.kind === "live" && <span className="rc-live" role="timer" aria-label="Time live"><span className="rc-dot" aria-hidden="true" />LIVE {clock(liveNow - liveState.since)}</span>}
+      <section className="st-stage rc-monitor" aria-label="Preview">
+        <div className="st-view">
+          <div className={`st-screen${vertical ? " vertical" : ""}`}>
+            <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
+            <video ref={videoRef} muted playsInline className="rc-video" />
+            {guides && <div className="rc-safe" aria-hidden="true" />}
+            {camError && (
+              <div className="rc-camoff">
+                <p role="alert">{camError}</p>
+                <button type="button" className="st-btn st-accent" onClick={() => setCamTry((n) => n + 1)}>Enable camera</button>
               </div>
-            </section>
             )}
-
-            <section className="rc-stage-wrap" aria-label="Recording preview">
-              <section className="rc-stage" aria-label="Preview">
-                <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
-                <video ref={videoRef} muted playsInline className="rc-video" />
-                {camError && (
-                  <div className="rc-camoff">
-                    <p role="alert">{camError}</p>
-                    <button type="button" className="primary" onClick={() => setCamTry((n) => n + 1)}>Enable camera</button>
-                  </div>
-                )}
-              </section>
-              <p className="rc-now-line"><span className="rc-now-k">On screen now:</span>{" "}
-                {caption ? <strong key={`${caption.title}|${caption.subtitle ?? ""}`} className="rc-flash">{caption.title}{caption.subtitle && <> · {caption.subtitle}</>}</strong> : <span className="rc-none">Nothing</span>}</p>
-            </section>
-
-            <section className={`rc-presets${hidden ? " off" : ""}`} aria-labelledby="rc-presets-h">
-              <div className="rc-presets-head">
-                <h2 className="rc-label" id="rc-presets-h">Quick presets</h2>
-                <span className="rc-note">Tap to use</span>
-              </div>
-              <div className="rc-presets-row" role="radiogroup" aria-label="What the lower third shows">
-                <button type="button" role="radio" aria-checked={customOn} className="rc-preset"
-                  onClick={() => { setLtPick(null); setCustomOn(true); }}>Type my own</button>
-                <button type="button" role="radio" aria-checked={!customOn && ltPick === null} className="rc-preset"
-                  onClick={() => { setCustomOn(false); setLtPick(null); }}>Follows the service</button>
-                <button type="button" role="radio" aria-checked={!customOn && ltPick !== null} className="rc-preset"
-                  onClick={() => { setCustomOn(false); setLtPick((p) => p ?? (outline?.length ? 0 : null)); }}>Pick from the order</button>
-              </div>
-            </section>
-
-            <section className={`rc-card rc-p-lt${hidden ? " off" : ""}`} aria-label="Lower third">
-              <div className="rc-switch-row">
-                <div>
-                  <div className="rc-switch-title" id="rc-lt-switch-label">Lower third</div>
-                  <div className="rc-note">Show name and title bar on screen</div>
-                </div>
-                <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
-                  onClick={() => setHidden((v) => !v)}><span className="rc-switch-knob" aria-hidden="true" /></button>
-              </div>
-
-              {!customOn && ltPick !== null && (outline ?? []).length > 0 && (
-                <div className="rc-pick-list" role="radiogroup" aria-label="Items in the order">
-                  {(outline ?? []).map((o, i) => (
-                    <button key={`${o.first}-${i}`} type="button" role="radio" aria-checked={ltPick === i} className="rc-lt-opt"
-                      onClick={() => { setCustomOn(false); setLtPick(i); }}>
-                      <strong>{o.item}</strong>{o.detail && <span>{o.detail}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {customOn && (
-                <div className="rc-stack">
-                  <label htmlFor="rc-custom-title">Main text / name</label>
-                  <input id="rc-custom-title" type="text" list="rc-member-names" className={`rc-name${custom.title ? "" : " empty"}`} maxLength={80} placeholder="For example Pastor Nguyen"
-                    value={custom.title} onChange={(e) => setCustom((c) => ({ ...c, title: e.target.value }))} />
-                  <label htmlFor="rc-custom-sub">Subtitle / reference</label>
-                  <input id="rc-custom-sub" type="text" className="rc-name" maxLength={120} placeholder="Optional"
-                    value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
-                  <button type="button" className="secondary" onClick={() => setCustom({ title: "", subtitle: "" })}>Clear</button>
-                </div>
-              )}
-
-              <div className="rc-style">
-                <button type="button" className="rc-style-head" aria-expanded={looksOpen} aria-controls="rc-style-body" onClick={() => setLooksOpen((v) => !v)}>
-                  <span>Style and color</span><span className="rc-style-toggle">{looksOpen ? "Hide" : "Show"}</span>
-                </button>
-                <p className="rc-note">In use: <strong key={lowerStyle} className="rc-flash">{LOWER_STYLES.find((o) => o.id === lowerStyle)?.label ?? ""}</strong></p>
-                {looksOpen && (
-                  <div id="rc-style-body" className="rc-style-body">
-                    <div className="rc-families" role="group" aria-label="Kind of look">
-                      {LOOK_FAMILIES.map((f, i) => (
-                        <button key={f.name} type="button" aria-pressed={lookFamily === i} onClick={() => setLookFamily(i)}>{f.name}</button>
-                      ))}
-                    </div>
-                    <div className="rc-style-grid" role="group" aria-label="Look">
-                      {LOOK_FAMILIES[lookFamily].looks.map((o) => (
-                        <button key={o.id} type="button" className="rc-style-opt" aria-label={o.label} aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>
-                          {isBubbleStyle(o.id) && <span className={`rc-swatch ${o.id}`} aria-hidden="true" />}
-                          {shortLook(o.label)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            <section className="rc-card rc-output" aria-label="Output format and saved file">
-              <div className="rc-switch-row">
-                <div>
-                  <div className="rc-switch-title">Output format</div>
-                  <div className="rc-note">{W}×{H} • {fps} fps</div>
-                  <div className="rc-note rc-file-name">{titledFileName(fileBase, title)}</div>
-                </div>
-                <button type="button" className="secondary" aria-expanded={renaming} onClick={() => setRenaming((v) => !v)}>{renaming ? "Done" : "Rename"}</button>
-              </div>
-              {renaming && sermonInput}
-            </section>
-
-            <div className="rc-actions rc-live-row">{liveButtons}</div>
-
-            {introPanel}
-            <details className="rc-card rc-p-video" aria-label="Video screens">
-              <summary>Video screens</summary>
-              <p className="rc-showing rc-showing-line"><span className="rc-now-k">Showing now:</span>{" "}
-                {videoCard === "logo" ? <strong>Logo screen</strong> : videoCard === "welcome" ? <strong>{cardSolid ? "Welcome, solid" : "Welcome screen"}</strong> : videoCard === "burgundy" ? <strong>Welcome 2026</strong> : <span className="rc-none">Nothing</span>}</p>
-              <div className="rc-chips-row">
-                <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
-                  onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
-                <button type="button" className={videoCard === "welcome" && !cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && !cardSolid}
-                  onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
-                <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
-                  onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
-                <button type="button" className={videoCard === "burgundy" ? "secondary" : "primary"} aria-pressed={videoCard === "burgundy"}
-                  onClick={() => showCard("burgundy")}>{videoCard === "burgundy" ? "Take off Welcome 2026" : "Welcome 2026"}</button>
-                <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
-              </div>
-              <p className="rc-note">For the recording and the live stream only.</p>
-            </details>
-
-            <section className="rc-card" aria-label="Camera and sound">
-              <div className="rc-label">Camera and sound</div>
-              <label htmlFor="rc-cam">Camera</label>
-              <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>{videoOptions}</select>
-              <label htmlFor="rc-mic">Sound</label>
-              <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
-              {micError && <p className="rc-note rc-error">{micError}</p>}
-            </section>
-
-            <details className="rc-more">
-              <summary>Advanced and OBS</summary>
-              <div className="rc-more-body">
-                <section className="rc-card">
-                  <h2>Presentation</h2>
-                  <fieldset className="rc-mode">
-                    <legend>Presentation is on</legend>
-                    <label className="check"><input type="radio" name="rc-follow" checked={follow === "local"} onChange={() => setFollow("local")} /> This computer</label>
-                    <label className="check"><input type="radio" name="rc-follow" checked={follow === "code"} onChange={() => setFollow("code")} /> Another computer</label>
-                    <label className="check"><input type="radio" name="rc-follow" checked={follow === "church"} onChange={() => setFollow("church")} /> Church's live service</label>
-                  </fieldset>
-                  {follow === "church" && <p className="rc-note">Follows the service started on the Program page, with no code. Sign in to the church first.</p>}
-                  {follow === "code" && (
-                    <>
-                      <label htmlFor="rc-code">Presenter's pairing code</label>
-                      <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="ABCD2345"
-                        value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
-                      <p className="rc-note">The presenter finds it in Presenter view → Phone remote. Following only listens: it never changes their slides.</p>
-                    </>
-                  )}
-                  <p className={`rc-follow${connected ? " on" : ""}`} role="status">{status}</p>
-                </section>
-                {qualityCard}
-                {streamCards}
-              </div>
-            </details>
-            <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
-
-            <div className="rc-dock" role="group" aria-label="Recording controls">
-              <button type="button" className="rc-dock-lt" aria-pressed={!hidden} aria-label={hidden ? "LT off. Show the lower third" : "LT on. Hide the lower third"}
-                onClick={() => setHidden((v) => !v)}>{hidden ? "LT off" : "LT on"}</button>
-              {recordButton}
-            </div>
           </div>
-        ) : (
-          <div className="rc-studio-grid">
-            <aside className="rc-left" aria-label="Controls">
-              <section className="rc-panel">
-                <div className="rc-panel-head">
-                  <h2 className="rc-label">Lower third</h2>
-                  <div className="rc-row">
-                    <button type="button" className="rc-kbtn" onClick={() => setHidden((v) => !v)} aria-pressed={hidden}>
-                      {hidden ? "Show" : "Hide"} <kbd>H</kbd>
-                    </button>
-                    <button type="button" className="rc-kbtn" onClick={() => { setCustom({ title: "", subtitle: "" }); setCustomOn(false); }}>Clear</button>
-                  </div>
-                </div>
-                {customBar}
-              </section>
-
-              <section className="rc-panel">
-                <div className="rc-panel-head">
-                  <h2 className="rc-label">Video screens</h2>
-                </div>
-                <div className="rc-cards">
-                  <button type="button" className={videoCard === "logo" ? "secondary" : "primary"} aria-pressed={videoCard === "logo"}
-                    onClick={() => showCard("logo")}>{videoCard === "logo" ? "Take off logo" : "Logo screen"}</button>
-                  <button type="button" className={videoCard === "welcome" && !cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && !cardSolid}
-                    onClick={() => showCard("welcome")}>{videoCard === "welcome" && !cardSolid ? "Take off welcome" : "Welcome screen"}</button>
-                  <button type="button" className={videoCard === "welcome" && cardSolid ? "secondary" : "primary"} aria-pressed={videoCard === "welcome" && cardSolid}
-                    onClick={() => showCard("welcome", true)}>{videoCard === "welcome" && cardSolid ? "Take off solid welcome" : "Welcome, solid"}</button>
-                <button type="button" className={videoCard === "burgundy" ? "secondary" : "primary"} aria-pressed={videoCard === "burgundy"}
-                  onClick={() => showCard("burgundy")}>{videoCard === "burgundy" ? "Take off Welcome 2026" : "Welcome 2026"}</button>
-                  <button type="button" className="secondary" onClick={blankNoel}>Blank Noel lower third</button>
-                </div>
-                <p className="rc-note">For the recording and the live stream only. The presenter's own Logo and Welcome screens are on the projector.</p>
-              </section>
-
-              <section className="rc-panel">
-                <h2 className="rc-label">Source</h2>
-                <div className="rc-seg" role="group" aria-label="Presentation source">
-                  <button type="button" aria-pressed={follow === "local"} title="This computer" onClick={() => setFollow("local")}>Local</button>
-                  <button type="button" aria-pressed={follow === "code"} title="Another computer, with the presenter's pairing code" onClick={() => setFollow("code")}>Code</button>
-                  <button type="button" aria-pressed={follow === "church"} title="Church's live service" onClick={() => setFollow("church")}>Service</button>
-                </div>
-                {follow === "code" && (
-                  <>
-                    <label htmlFor="rc-code" className="sr-only">Presenter's pairing code</label>
-                    <input id="rc-code" type="text" inputMode="text" autoComplete="off" spellCheck={false} maxLength={8} placeholder="Pairing code, e.g. ABCD2345"
-                      value={code} onChange={(e) => setCode(cleanCode(e.target.value))} className="rc-code" />
-                  </>
-                )}
-                <p className="rc-service" role="status">{serviceLine}</p>
-                <p className={`rc-follow${connected ? " on" : ""}`}>{status}</p>
-                <div className="rc-now" aria-live="polite">
-                  <span className="rc-now-k">On screen now</span>
-                  {caption ? <><strong>{caption.title}</strong>{caption.subtitle && <span>{caption.subtitle}</span>}</> : <span className="rc-none">Nothing</span>}
-                </div>
-              </section>
-
-              {introPanel}
-              <section className="rc-panel">
-                <h2 className="rc-label">Look</h2>
-                <div className="rc-looks" role="group" aria-label="Look">
-                  {LOWER_STYLES.map((o) => (
-                    <button key={o.id} type="button" className="rc-look" aria-pressed={lowerStyle === o.id} onClick={() => pickLook(o.id)}>{o.label}</button>
-                  ))}
-                </div>
-              </section>
-
-              <section className="rc-panel rc-panel-foot">
-                <div className="rc-grid2">
-                  <div>
-                    <label htmlFor="rc-cam">Video</label>
-                    <select id="rc-cam" value={videoId} onChange={(e) => setVideoId(e.target.value)} disabled={!!rec}>{videoOptions}</select>
-                  </div>
-                  <div>
-                    <label htmlFor="rc-mic">Audio</label>
-                    <select id="rc-mic" value={audioId} onChange={(e) => setAudioId(e.target.value)} disabled={!!rec}>{audioOptions}</select>
-                  </div>
-                </div>
-                <div className="rc-grid2">
-                  <div>
-                    <label htmlFor="rc-q">Quality</label>
-                    <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={!!rec}>{qualityOptions}</select>
-                  </div>
-                  <div>
-                    <label htmlFor="rc-fps">Frame rate</label>
-                    <select id="rc-fps" value={fps} onChange={(e) => setFps(Number(e.target.value))} disabled={!!rec}>{frameOptions}</select>
-                  </div>
-                </div>
-                {micError && <p className="rc-note rc-error">{micError}</p>}
-                <details className="rc-details">
-                  <summary>Picture details</summary>
-                  {picture}
-                </details>
-                <details className="rc-details">
-                  <summary>Stream and OBS</summary>
-                  {streamCards}
-                </details>
-                <p className="rc-note">{canSaveDirect() ? "Start recording asks where to save the file, then writes to it every second." : "This browser saves the file to Downloads when you stop. Chrome or Edge can write straight to a folder you choose."}</p>
-              </section>
-            </aside>
-
-            <section className="rc-monitor" aria-label="Program monitor">
-              <div className="rc-screen">
-                <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
-                <video ref={videoRef} muted playsInline className="rc-video" />
-                <div className="rc-pills">
-                  <span className={`rc-pill ${hidden ? "off" : "on"}`}>{hidden || videoCard ? "Lower third off" : customOn ? "Custom text on" : "Lower third on"}</span>
-                </div>
-                <button type="button" className="rc-guide-btn" aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
-                {guides && <div className="rc-safe" aria-hidden="true" />}
-                {camError && <p className="rc-camerr" role="alert">{camError}</p>}
-              </div>
-              <div className="rc-vu" aria-label="Sound level, left and right">
-                <span className="rc-vu-k">dB</span>
-                <div className="rc-vu-bars">
-                  <div className="rc-vu-bar"><div ref={barL} className="rc-vu-fill" /></div>
-                  <div className="rc-vu-bar"><div ref={barR} className="rc-vu-fill" /></div>
-                </div>
-                <span className="rc-vu-k">L R</span>
-              </div>
-            </section>
+        </div>
+        <div className="st-tools">
+          <button type="button" className="st-chip" disabled={!!rec || inputs.video.length < 2} onClick={flipCamera}>Flip cam</button>
+          <button type="button" className={`st-chip${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? "Muted. Turn the mic on" : "Mic on. Mute the mic"} disabled={!meterStream} onClick={toggleMute}>{muted ? "Muted" : "Mic on"}</button>
+          <button type="button" className={`st-chip${vertical ? " on" : ""}`} aria-pressed={vertical} aria-label={vertical ? "9:16 vertical picture. Change to 16:9" : "16:9 picture. Change to 9:16 vertical"} disabled={busy} onClick={() => setVertical((v) => !v)}>{vertical ? "9:16" : "16:9"}</button>
+          <button type="button" className={`st-chip${guides ? " on" : ""}`} aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
+          <div className="st-meter" role="img" aria-label="Sound level, left and right">
+            <div><div ref={barL} /></div>
+            <div><div ref={barR} /></div>
           </div>
-        )}
+        </div>
+      </section>
 
-        {page === "live" && !!outline?.length && (
-          <section className="rc-film" aria-label="Program">
-            <div className="rc-film-top"><span><strong>Program</strong> · the lower third changes with each slide</span></div>
-            <div className="rc-film-row">
-              {outline.map((item, i) => {
-                const on = screen.index >= item.first && screen.index < item.first + item.count;
-                return (
-                  <div key={`${i}-${item.first}`} className={`rc-film-tile${on ? " on" : ""}`} aria-current={on ? "true" : undefined}>
-                    <span className="rc-film-k">{on ? "On screen" : `${i + 1}`}</span>
-                    <span className="rc-film-t" title={item.title}>{item.title}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-      </main>
-    </>
+      <aside className="st-rail rc-left" aria-label="Controls">
+        <div className="st-onair">
+          <div className="rc-now" aria-live="polite">
+            <span className="st-label">On screen now</span>
+            {videoCard ? <strong>{cardName}</strong>
+              : caption ? <span className="st-cut"><strong>{caption.title}</strong>{caption.subtitle && <span> · {caption.subtitle}</span>}</span>
+              : <span className="st-hint">Nothing</span>}
+          </div>
+          {videoCard && <button type="button" className="st-btn" onClick={() => showCard(videoCard, cardSolid)}>Take off</button>}
+          <span className="st-onair-k" id="rc-lt-switch-label">Lower third</span>
+          <button type="button" role="switch" className="rc-switch" aria-checked={!hidden} aria-labelledby="rc-lt-switch-label"
+            onClick={() => setHidden((v) => !v)}><span aria-hidden="true" /></button>
+        </div>
+        <div className="st-tabs" role="tablist" aria-label="Controls" onKeyDown={onTabKey}>
+          {TABS.map((t) => (
+            <button key={t.id} id={`st-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`st-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1} onClick={() => setTab(t.id)}>{t.label}</button>
+          ))}
+        </div>
+        <div {...panel("lower")}>{lowerTab}</div>
+        <div {...panel("overlays")}>{overlaysTab}</div>
+        <div {...panel("stream")}>{streamTab}</div>
+        <div {...panel("setup")}>{setupTab}</div>
+      </aside>
+
+      <footer className="st-bar rc-dock">
+        <div className="st-preflight">
+          {ready(!!mode && !camError, "Cam")}
+          {ready(!!meterStream && !muted, "Mic")}
+          {ready(!!keyInUse, "FB key")}
+        </div>
+        <div className="st-actions" role="group" aria-label="Recording controls">
+          <button type="button" className={`st-btn${hidden ? "" : " st-on"}`} aria-pressed={!hidden} title="Show or hide the lower third (H or L)" onClick={() => setHidden((v) => !v)}>Lower 3rd</button>
+          <button type="button" className="st-btn" onClick={snap}>Snap</button>
+          {rec && <button type="button" className="st-btn rc-marker" onClick={addMarker} aria-label={`Add marker${markerCount ? ` (${markerCount})` : ""}`}>Marker{markerCount ? ` (${markerCount})` : ""}</button>}
+          {rec
+            ? <button type="button" className="st-btn st-rec on" onClick={stop} aria-label="Stop recording"><i className="sq" aria-hidden="true" />Stop</button>
+            : <button type="button" className="st-btn st-rec" onClick={start} disabled={!!camError} aria-label="Start recording"><i aria-hidden="true" />Record</button>}
+          {streaming
+            ? <button type="button" className="st-btn st-live" onClick={endLive}>{liveState.kind === "live" ? "Stop live" : "Connecting…"}</button>
+            : <button type="button" className="st-btn st-accent" onClick={askLive} disabled={!!camError || liveConfirm}>Go live</button>}
+        </div>
+      </footer>
+    </main>
   );
 }

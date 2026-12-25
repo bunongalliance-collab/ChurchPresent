@@ -176,11 +176,10 @@ test("fields and buttons are big enough, in light and dark", async ({ page, isMo
   }
 });
 
-test("the Live page suggests member names for the custom title", async ({ page, isMobile }) => {
+test("the Live page suggests member names for the custom title", async ({ page }) => {
   await start(page, "admin");
   await page.goto("/#live");
   await expect(page.locator("#rc-member-names option")).toHaveCount(3);
-  if (isMobile) await page.getByRole("radio", { name: "Type my own" }).click();
   await expect(page.locator("#rc-custom-title")).toHaveAttribute("list", "rc-member-names");
 });
 

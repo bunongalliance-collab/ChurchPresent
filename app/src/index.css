@@ -2419,9 +2419,6 @@ html .lf .lf-quick { position: sticky; bottom: 64px; z-index: 20; background: va
 .prv-dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
 .prv-conn.on .prv-dot { background: var(--accent); }
 .prv-open { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.rc-service { margin: 0; font-size: 0.95rem; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rc-service strong { color: var(--text); font-weight: 600; }
-.rc-follow-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
 .pg-live-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 0.95rem; }
 .pg-live-note strong { font-weight: 600; }
 .pg-live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex: none; }
@@ -2721,231 +2718,15 @@ html body .lv2-show .lv2-show-items li.show-scripture .lv2-show-n { color: var(-
 html body .lv2-show .lv2-show-items li[class^="show-"] { color: var(--text); padding-left: 10px; }
 
 /* ===== Recorder (#recorder): camera + Program Order lower third, recorded to a file ===== */
-.rc { max-width: 1280px; margin: 0 auto; padding: 14px 28px 40px; color: var(--text); }
-.rc-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
-.rc-top h1 { font: 600 1.9rem/1.15 var(--font-ui); margin: 0; }
-.rc-sub { color: var(--muted); margin: 4px 0 0; }
-.rc-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.rc-live { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--danger); }
-.rc-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: rc-blink 1s steps(2, start) infinite; }
-.rc-live-badge { padding: 4px 10px; border: 1px solid var(--danger); border-radius: 999px; }
-.rc-title { display: grid; gap: 6px; margin: 0 0 16px; max-width: 560px; }
-.rc-title label { font-weight: 600; }
-.rc-title .rc-code { text-transform: none; letter-spacing: normal; font-size: 1rem; }
-@keyframes rc-blink { to { visibility: hidden; } }
-button.primary.rc-stop { background: var(--danger); border-color: var(--danger); }
-.rc-msg { background: var(--accent-soft); color: var(--on-soft); padding: 8px 12px; border-radius: 8px; margin: 0 0 12px; }
-.rc-msg.rc-error { background: rgb(var(--danger-rgb) / 0.12); color: var(--danger); }
-.rc-msg.rc-warn { background: var(--sunken); color: var(--hint); }
 /* A long service title is cut to one line; the full title shows on hover */
-.rc-msg .rc-cut { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-.rc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-.rc-stage { position: relative; background: #000; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
-.rc-canvas { display: block; width: 100%; height: 100%; }
-.rc-video { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; left: 0; top: 0; }
-.rc-camerr { position: absolute; inset: auto 16px 16px; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--panel); color: var(--danger); }
-.rc-side { display: flex; flex-direction: column; gap: 14px; }
-.rc-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
-.rc-card h2 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
 /* Three steps at the top of the Live page (Program, Record, Go live), as in the studio layout */
-.rc-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
-.rc-step { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; color: var(--muted); font-size: 0.88rem; font-weight: 600; }
-.rc-step.now { background: var(--sunken); color: var(--text); border-color: var(--line); }
-.rc-step-n { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--sunken-hover); color: var(--text-2); }
-.rc-step.done .rc-step-n { background: var(--ok); color: #fff; }
-.rc-step.now .rc-step-n { background: var(--accent-hover); color: var(--on-accent); }
-.rc-step-arrow { color: var(--line-strong); font-size: 12px; }
-@media (max-width: 720px) { .rc-step-arrow { display: none; } }
-.rc-card select { margin-bottom: 4px; }
-.rc-card button { width: 100%; margin-top: 10px; }
-.rc-note { color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
-.rc-help-wrap { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.rc-help-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); }
-.rc-help { position: relative; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px 22px 18px; border-radius: 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: 0 12px 40px rgb(0 0 0 / 0.3); }
-.rc-help h2 { margin: 0 0 8px; font-size: 1.15rem; }
-.rc-help h3 { margin: 14px 0 6px; font-size: 0.95rem; color: var(--muted); }
-.rc-help-steps { margin: 0; padding-left: 20px; font-size: 0.9rem; line-height: 1.45; }
-.rc-help-steps li { margin-bottom: 6px; }
-.rc-help-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
-.rc-note.rc-error { color: var(--danger); }
-.rc-follow { margin: 0 0 10px; font-size: 0.9rem; color: var(--hint); }
-.rc-follow.on { color: var(--accent-text); }
-.rc-now { display: flex; flex-direction: column; gap: 2px; background: var(--sunken); border-radius: 8px; padding: 10px 12px; }
-.rc-now-k { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.rc-now strong { font-weight: 700; }
-.rc-now .rc-none { color: var(--muted); }
-.rc-sec { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
-.rc-sec h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; }
-.rc-sec > input, .rc-sec > select { margin-bottom: 6px; }
-.rc-sec > button { width: 100%; margin-top: 8px; }
-.rc-sec > .rc-note.rc-on { color: var(--accent-text); }
-.rc-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.rc-stage-label { display: none; }
-.rc-now-mobile { display: none; margin-bottom: 10px; }
-html body .ct-app .rc-rec { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; display: inline-flex; align-items: center; gap: 8px; }
-.rc-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; flex: none; }
-.rc-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rc-custombar { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--panel); border-radius: 10px; padding: 10px 12px; }
-.rc-custombar-k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.rc-custombar button { width: auto; margin: 0; white-space: nowrap; }
-.rc-custombar input { margin: 0; }
-.rc-custombar-note { grid-column: 1 / -1; margin: 0; }
-.rc-custombar-note.rc-on { color: var(--accent-text); }
-.rc-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.rc-chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--sunken); color: var(--muted); }
-.rc-chip.on { background: var(--accent-soft); color: var(--on-soft); }
-.rc-chip.rec { background: rgb(var(--danger-rgb) / 0.12); color: var(--danger); }
-@media (max-width: 860px) {
-  .rc-custombar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .rc-custombar-k { grid-column: 1 / -1; }
-  .rc-custombar button { width: 100%; grid-column: 1 / -1; min-height: 44px; }
-  .rc-custombar input { min-height: 44px; }
-  /* Phone: the picture is fixed at the top. Three buttons sit at the bottom. Tapping one slides its screen up over the lower part, so the picture stays in view. */
-  .rc-now-mobile { display: none; }
-  .rc-stage-label { display: none; }
-  .rc-main { display: contents; }
-  .rc-stage { position: fixed; top: 57px; left: 0; right: 0; z-index: 30; border-radius: 0; }
-  .rc-side { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 35; max-height: calc(100dvh - 57px - 56.25vw - 64px - 12px); overflow-y: auto; padding: 12px 16px 16px; background: var(--panel); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 18px rgb(0 0 0 / 0.2); }
-  .rc-side:empty { display: none; }
-  .rc-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 44; flex-wrap: nowrap; justify-content: space-around; gap: 6px; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-  .rc-tabs .rc-tab { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 8px 4px; font-size: 0.9rem; }
-  .rc-custombar { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; border: 1px solid var(--line); }
-  .rc-custombar .sr-only { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
-  .rc-custombar label { display: block; font-size: 0.9rem; font-weight: 600; color: var(--text); }
-  .rc-custombar-k { font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 700; }
-  .rc-custombar-note { font-size: 0.9rem; }
-  /* Phone: the record button comes first and spans the width; the other top buttons wrap under it */
-  .rc-top { flex-direction: column; align-items: stretch; }
-  .rc-actions { width: 100%; }
-  .rc-actions .primary { order: -1; flex: 1 1 100%; min-height: 48px; font-size: 1.05rem; }
-  .rc-actions .secondary { min-height: 44px; }
-  .rc-tab { min-height: 44px; padding: 8px 14px; }
-}
-.rc-tab { width: auto; margin: 0; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 0.9rem; }
-
-/* ===== Studio look (Live page): same hierarchy, colours from the app's tokens ===== */
-html body .ct-app .rc .rc-step.now .rc-step-n, html body .ct-app .rc .rc-step.done .rc-step-n { background: var(--ok); color: #fff; }
-html body .ct-app .rc .rc-actions .secondary { min-height: 44px; border-radius: 10px; }
-html body .ct-app .rc .rc-rec { background: var(--ok); border-color: var(--ok); color: #fff; min-height: 44px; padding: 10px 18px; border-radius: 10px; font-weight: 700; }
-html body .ct-app .rc .rc-stop { background: var(--danger); border-color: var(--danger); color: #fff; min-height: 44px; border-radius: 10px; font-weight: 700; }
-html body .ct-app .rc .rc-stage { border-radius: 12px; border: 1px solid var(--line); }
-html body .ct-app .rc .rc-side { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; gap: 0; }
-html body .ct-app .rc .rc-card { background: transparent; border: 0; border-radius: 0; padding: 0; }
-html body .ct-app .rc .rc-card + .rc-card { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
-html body .ct-app .rc .rc-now { background: var(--sunken); border: 1px solid var(--line); border-radius: 10px; }
-html body .ct-app .rc .rc-big { min-height: 46px; border-radius: 10px; border: 1px solid var(--ok); background: transparent; color: var(--ok); font-weight: 700; }
-html body .ct-app .rc .rc-custombar { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-html body .ct-app .rc .rc-msg.rc-warn { background: var(--sunken); color: var(--hint); }
 
 /* Program strip under the page (the studio's filmstrip): one tile per Program item, the one on screen marked */
-.rc-film { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
-.rc-film-top { font-size: 12px; color: var(--muted); }
-.rc-film-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
-.rc-film-tile { flex: 0 0 185px; min-height: 64px; background: var(--sunken); border: 2px solid var(--line); border-radius: 9px; padding: 8px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
-.rc-film-tile.on { border-color: var(--ok); }
-.rc-film-k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-.rc-film-tile.on .rc-film-k { color: var(--ok); }
-.rc-film-t { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 720px) { .rc-film-tile { flex-basis: 156px; } }
 
 /* Phone: the three bottom buttons look like the studio's buttons; the open one takes the green edge */
-@media (max-width: 860px) {
-  html body .ct-app .rc .rc-tabs { background: var(--panel); border-top: 1px solid var(--line); }
-  html body .ct-app .rc .rc-tabs .rc-tab { border-radius: 10px; border: 1px solid var(--line-strong); background: var(--sunken); color: var(--text); font-weight: 700; min-height: 48px; }
-  html body .ct-app .rc .rc-tabs .rc-tab.on { border-color: var(--ok) !important; background: transparent !important; color: var(--ok) !important; }
-  html body .ct-app .rc .rc-side { border-radius: 14px 14px 0 0; }
-}
 
 /* ===== Desktop studio layout (Live page): top bar, controls left, program monitor right =====
    The studio palette is kept here as tokens: charcoal in dark mode, the app's own light colours in light mode. */
-.rc-studio { --st-bg: #0c0d10; --st-panel: #12141a; --st-elev: #181b23; --st-border: #242936; --st-muted: #7c8497; }
-:root[data-theme="light"] .rc-studio { --st-bg: var(--bg); --st-panel: var(--panel); --st-elev: var(--sunken); --st-border: var(--line); --st-muted: var(--muted); }
-.rc-studio .rc-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 52px; padding: 6px 12px; background: var(--st-panel); border: 1px solid var(--st-border); border-radius: 12px; margin: 0 0 10px; }
-.rc-bar-l, .rc-bar-m, .rc-bar-r { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
-.rc-bar-r { margin-left: auto; }
-html body .ct-app .rc .rc-brand { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--st-elev); border: 1px solid var(--st-border); color: var(--text); text-decoration: none; }
-.rc-sermon { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 220px; max-width: 360px; background: var(--st-bg); border: 1px solid var(--st-border); border-radius: 8px; padding: 4px 10px; }
-html body .ct-app .rc .rc-sermon label { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--st-muted); font-weight: 700; white-space: nowrap; }
-html body .ct-app .rc .rc-sermon input { border: 0; background: transparent; box-shadow: none; padding: 4px 0; min-height: 0; margin: 0; width: 100%; min-width: 0; font: 600 0.95rem/1.3 var(--font-ui); letter-spacing: normal; text-transform: none; color: var(--text); }
-.rc-bar-m { background: var(--st-bg); border: 1px solid var(--st-border); border-radius: 999px; padding: 4px 12px; font-size: 12px; }
-.rc-dot-s { width: 8px; height: 8px; border-radius: 50%; background: var(--st-muted); flex: none; }
-.rc-dot-s.rec, .rc-dot-s.live { background: var(--danger); }
-.rc-dot-s.live { animation: rc-pulse 1.2s ease-in-out infinite; }
-@keyframes rc-pulse { 50% { opacity: 0.35; } }
-.rc-clock { font: 600 12px/1 ui-monospace, Menlo, monospace; color: var(--text); white-space: nowrap; }
-.rc-src { color: var(--ok); font-weight: 600; font-size: 12px; white-space: nowrap; }
-
-.rc-studio-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 10px; align-items: start; }
-.rc-left { display: flex; flex-direction: column; min-width: 0; background: var(--st-panel); border: 1px solid var(--st-border); border-radius: 12px; padding: 10px 12px; gap: 0; }
-.rc-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--st-border); }
-.rc-panel:first-child { border-top: 0; padding-top: 2px; }
-.rc-label { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--st-muted); font-weight: 700; }
-.rc-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.rc-row { display: flex; gap: 6px; align-items: center; }
-html body .ct-app .rc .rc-kbtn { min-height: 30px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--st-border) !important; background: var(--st-elev) !important; color: var(--text) !important; font-size: 12px; width: auto; margin: 0; }
-html body .ct-app .rc .rc-kbtn kbd { font: 600 12px ui-monospace, Menlo, monospace; color: var(--st-muted); }
-html body .ct-app .rc .rc-custombar { display: grid; grid-template-columns: 1fr; gap: 6px; background: transparent; border: 0; padding: 0; }
-html body .ct-app .rc .rc-custombar-k { display: none; }
-html body .ct-app .rc .rc-custombar button { width: 100%; }
-html body .ct-app .rc .rc-custombar .rc-note { margin: 0; font-size: 12px; }
-html body .ct-app .rc .rc-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--st-bg); border: 1px solid var(--st-border); border-radius: 8px; padding: 3px; }
-html body .ct-app .rc .rc-seg button { min-height: 30px; border-radius: 6px; border: 0 !important; background: transparent !important; color: var(--st-muted) !important; font-size: 12px; font-weight: 600; width: auto; margin: 0; padding: 4px 6px; }
-html body .ct-app .rc .rc-seg button[aria-pressed="true"] { background: var(--st-elev) !important; color: var(--text) !important; box-shadow: inset 0 0 0 1px var(--ok); }
-.rc-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-html body .ct-app .rc .rc-look { text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--st-border) !important; background: var(--st-bg) !important; color: var(--st-muted) !important; font-size: 12px; font-weight: 500; width: auto; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html body .ct-app .rc .rc-look[aria-pressed="true"] { border-color: var(--ok) !important; color: var(--text) !important; font-weight: 600; }
-.rc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
-.rc-grid2 > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rc-grid2 label { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--st-muted); font-weight: 700; }
-.rc-grid2 select { margin: 0; font-size: 12px; min-width: 0; text-overflow: ellipsis; }
-.rc-panel-foot .rc-note { margin: 0; font-size: 12px; }
-.rc-details { border-top: 1px solid var(--st-border); padding-top: 6px; }
-.rc-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--st-muted); }
-.rc-details > *:not(summary) { margin-top: 8px; }
-
-.rc-monitor { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
-.rc-screen { position: relative; flex: 1 1 auto; min-width: 0; aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--st-border); border-radius: 10px; overflow: hidden; }
-.rc-screen .rc-canvas { position: absolute; inset: 0; }
-.rc-pills { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; z-index: 2; }
-.rc-pill { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.02em; }
-.rc-pill.rc-pgm { background: var(--hint); color: #0c0d10; }
-.rc-pill.on { background: rgba(0, 0, 0, 0.6); color: #fff; }
-.rc-pill.off { background: rgba(0, 0, 0, 0.6); color: #a3a8b5; }
-html body .ct-app .rc .rc-guide-btn { position: absolute; top: 10px; right: 10px; z-index: 2; font-size: 12px; padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.6) !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, 0.2) !important; width: auto; margin: 0; }
-html body .ct-app .rc .rc-guide-btn[aria-pressed="true"] { border-color: var(--hint) !important; }
-.rc-safe { position: absolute; inset: 6%; border: 1px dashed rgba(255, 255, 255, 0.35); pointer-events: none; z-index: 1; }
-.rc-screen .rc-camerr { z-index: 3; }
-.rc-vu { flex: 0 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 4px; background: var(--st-panel); border: 1px solid var(--st-border); border-radius: 8px; }
-.rc-vu-k { font: 600 12px/1 ui-monospace, Menlo, monospace; color: var(--st-muted); }
-.rc-vu-bars { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; justify-content: center; gap: 3px; }
-.rc-vu-bar { width: 9px; height: 100%; background: var(--st-bg); border-radius: 3px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
-.rc-vu-fill { width: 100%; height: 0%; background: linear-gradient(to top, var(--ok), var(--hint) 70%, var(--danger)); }
-
-@media (max-width: 960px) {
-  .rc-studio-grid { grid-template-columns: minmax(0, 1fr); }
-  /* One column: the preview goes first, above the controls */
-  .rc-studio-grid > .rc-monitor { order: -1; }
-}
-@media (max-width: 860px) {
-  .rc-studio .rc-bar { display: none; }
-}
-html body .ct-app .rc-tab { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
-html body .ct-app .rc-tab.on { background: var(--accent-hover) !important; border-color: var(--accent-hover) !important; color: var(--on-accent) !important; }
-@media (max-width: 860px) {
-  /* The page's own rule zeroes the top padding of the Recorder (.tn-end + ...), so this one must win */
-  html body .ct-app .rc { padding: calc(57px + 56.25vw + 12px) 16px 120px !important; }
-  .rc-grid { grid-template-columns: 1fr; }
-}
-.rc-readout { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 12px 0 0; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-.rc-readout dt { color: var(--muted); }
-.rc-readout dd { margin: 0; }
-.rc-readout dd.warn, .rc-note.rc-warn { color: var(--hint); }
-.rc-mode { border: 0; padding: 0; margin: 0 0 8px; display: flex; gap: 16px; flex-wrap: wrap; }
-.rc-mode legend { font-size: 0.85rem; color: var(--muted); padding: 0; margin-bottom: 4px; }
-.rc-code { font: 600 1.15rem/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.18em; text-transform: uppercase; }
-.rc-name { font-family: inherit; font-size: 1rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
-.rc-url { font: 12px/1.3 ui-monospace, Menlo, monospace; }
-.rc-follow { margin-top: 10px; }
 /* Lower-third overlay for OBS (#lowerthird): nothing but the bar, on a transparent page */
 html.lt-overlay, html.lt-overlay body, html.lt-overlay .ct-app { background: transparent !important; }
 .lt-page { position: fixed; inset: 0; overflow: hidden; }
@@ -2974,18 +2755,14 @@ html body .ct-app .navbar ul { border: 1px solid var(--hair); }
 .recent-item, .seq-item.song { border: 1px solid color-mix(in srgb, var(--recent-song) 60%, transparent); }
 .recent-item.recent-reading, .seq-item.reading { border: 1px solid color-mix(in srgb, var(--recent-reading) 60%, transparent); }
 .recent-item.recent-scripture, .seq-item.scripture { border: 1px solid color-mix(in srgb, var(--recent-scripture) 60%, transparent); }
-html .lf .lv2-note, .rc-now { border: 1px solid var(--gold); }
+html .lf .lv2-note { border: 1px solid var(--gold); }
 .ly-note { border-color: var(--gold); }
 html body .lv2-show .lv2-show-items li.show-song,
 html body .lv2-show .lv2-show-items li.show-reading,
 html body .lv2-show .lv2-show-items li.show-scripture { box-shadow: none; }
 
 /* ===== Page titles: same size, weight and gap below the navbar on every page, no subtitles ===== */
-html body .ct-app :is(.lv2, .pg, .sc, .ss, .builder-page, .pl-page, .notes-page, .th, .rc) { margin-top: 0; padding-top: 16px; }
-html body .ct-app :is(.lv2-top, .sc-top, .pl-top, .ss-top, .rc-top) { margin-top: 0; padding-top: 0; }
 html body .ct-app h1:not(.pg-page h1) { font: 600 1.6rem/1.2 var(--font-ui); letter-spacing: 0; margin: 0; }
-html body .ct-app :is(.lv2, .pg, .sc, .ss, .builder-page, .pl-page, .notes-page, .th, .rc) { max-width: 1280px; margin-left: auto; margin-right: auto; padding-left: 16px; padding-right: 16px; }
-html body .ct-app :is(.lv2-top, .sc-top, .pl-top, .ss-top, .rc-top) { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
 /* Slide thumbnails (Lyric, Readings, Scripture): each row is as tall as its slide, so long songs never overlap */
 html body .ct-app :is(.lv2-thumbs, .sc-cards) { grid-auto-rows: max-content; align-content: start; }
 /* Scripture preview column: the main preview keeps its 16:9 size, and the smaller previews below fill the rest and scroll. Without this a larger font made the list taller and squeezed the main preview. */
@@ -5274,9 +5051,6 @@ html body .photo-bg .photo-bg-thumb { width: 34px !important; height: 23px !impo
 html body .photo-bg .photo-bg-thumb:hover { border-color: var(--accent) !important; }
 html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
 
-/* Video screens (Recorder): the Logo and Welcome buttons */
-.rc-cards { display: flex; flex-wrap: wrap; gap: 8px; }
-
 /* Live leave warning (components/LeaveWarning.tsx). Approved sample: "Live: leave warning (sample)". */
 .leave-scrim { position: fixed; inset: 0; z-index: 200; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
 .leave-warn { width: min(440px, 100%); background: var(--panel); color: var(--text); border: 2px solid var(--danger); border-radius: 12px; padding: 20px; box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.35); }
@@ -5291,119 +5065,19 @@ html body .photo-bg .photo-bg-thumb[aria-pressed="true"] { outline: 2px solid va
 .leave-warn-danger { background: var(--danger); color: var(--panel); border-color: var(--danger); }
 
 /* Live page on a phone: one page. Preview, custom text, Lower third switch, then More options and setup. */
-.rc-switch-card { padding: 12px 14px; }
-.rc-switch-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.rc-switch-row > div:first-child { flex: 1 1 auto; min-width: 0; }
-.rc-switch-title { font-weight: 700; color: var(--text); }
-.rc-switch { position: relative; flex: 0 0 auto; width: 56px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--ctrl); cursor: pointer; }
-.rc-switch[aria-checked="true"] { background: var(--ok); }
-.rc-switch:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.rc-switch-knob { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--panel); transition: transform 0.15s; }
-.rc-switch[aria-checked="true"] .rc-switch-knob { transform: translateX(24px); }
-.rc-more { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
-.rc-more > summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-weight: 700; color: var(--text); }
-.rc-more > summary::-webkit-details-marker { display: none; }
-.rc-more > summary::after { content: "›"; font-size: 22px; color: var(--muted); transform: rotate(90deg); transition: transform 0.15s; }
-.rc-more[open] > summary::after { transform: rotate(270deg); }
-.rc-more-body { display: grid; gap: 12px; padding: 4px 14px 14px; border-top: 1px solid var(--line); min-width: 0; }
-.rc-more-body .rc-card { box-shadow: none; }
-@media (max-width: 860px) {
-  .rc, .rc-grid, .rc-main, .rc-side, .rc-actions { min-width: 0; max-width: 100%; }
-  .rc-actions { flex-wrap: wrap; }
-  .rc-actions > button.rc-rec, .rc-actions > button.rc-stop, .rc-actions > button.rc-live-stop { flex: 1 1 100%; min-height: 56px; font-size: 18px; font-weight: 800; }
-}
 /* Phone one-page overrides: the Live page's button rules are more specific, so these match them */
-@media (max-width: 860px) {
-  html body .ct-app .rc .rc-switch-row > div:first-child { flex: 1 1 auto; min-width: 0; }
-  html body .ct-app .rc .rc-switch-row .rc-switch { width: 56px; min-width: 56px; height: 32px; min-height: 32px; flex: 0 0 56px; padding: 0; }
-  html body .ct-app .rc .rc-actions .rc-rec,
-  html body .ct-app .rc .rc-actions .rc-stop,
-  html body .ct-app .rc .rc-actions .rc-live-stop { width: 100%; min-height: 56px; font-size: 18px; font-weight: 800; }
-}
 /* Phone one-page: the side panel sits in the page, not as a sheet over it (the tab bar is gone) */
-@media (max-width: 860px) {
-  html body .ct-app .rc .rc-side { position: static; bottom: auto; left: auto; right: auto; z-index: auto; max-height: none; overflow: visible; box-shadow: none; background: transparent; border: 0; border-radius: 0; padding: 0; }
-  html body .ct-app .rc .rc-switch-row .rc-switch { background: var(--ctrl); }
-  html body .ct-app .rc .rc-switch-row .rc-switch[aria-checked="true"] { background: var(--ok); }
-  html body .ct-app .rc .rc-switch-row .rc-switch-knob { background: var(--panel); }
-}
-.rc-file-name { margin-top: 2px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 860px) {
-  /* The preview sits in the page, as in the design (it used to be pinned under the header) */
-  html body .ct-app .rc .rc-stage { position: relative; top: auto; left: auto; right: auto; width: 100%; z-index: auto; }
-}
-@media (max-width: 860px) {
-  /* No room is kept for a pinned preview any more: the page starts under the header */
-  html body .ct-app .rc { padding: 12px 16px 28px !important; }
-}
 
 /* Live page on a phone: compact one page (recording, preview, lower third options, video screens, inputs, saved file, advanced) */
-.rc-phone { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; }
-.rc-phone .rc-card { padding: 12px; min-width: 0; margin: 0; }
-.rc-phone .rc-card h2 { margin: 0 0 6px; font-size: 1rem; }
-.rc-phone .rc-card label { margin-top: 6px; }
-.rc-phone .rc-card label:first-child { margin-top: 0; }
-.rc-phone .rc-stage-wrap { min-width: 0; }
-.rc-phone .rc-now-line { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; color: var(--text); }
-.rc-phone .rc-now-k { font-weight: 700; color: var(--muted); }
-html body .ct-app .rc .rc-lt-opt { width: 100%; min-height: 44px; text-align: left; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--sunken); color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
-html body .ct-app .rc .rc-lt-opt[aria-checked="true"] { border: 2px solid var(--ok); background: transparent; color: var(--ok); }
-html body .ct-app .rc .rc-chips-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-html body .ct-app .rc .rc-chips-row > button { flex: 1 1 140px; max-width: 100%; min-height: 44px; overflow-wrap: anywhere; }
-html body .ct-app .rc .rc-p-status .rc-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
-html body .ct-app .rc .rc-p-status .rc-chip { min-width: 0; overflow-wrap: anywhere; }
-html body .ct-app .rc .rc-switch-row { min-width: 0; }
-html body .ct-app .rc .rc-stack { display: grid; gap: 8px; margin-top: 10px; min-width: 0; }
-html body .ct-app .rc .rc-stack input, html body .ct-app .rc .rc-stack select, html body .ct-app .rc .rc-stack button { width: 100%; max-width: 100%; box-sizing: border-box; }
-@media (max-width: 280px) {
-  html body .ct-app .rc .rc-switch-row { flex-direction: column; align-items: stretch; }
-  html body .ct-app .rc .rc-switch-row .rc-switch { align-self: flex-start; }
-}
 /* clip, not hidden: hidden turns the body into its own scroll box, which cut off the phone menu on short pages and stopped the navbar from staying in view */
 html, body { max-width: 100vw; overflow-x: clip; }
-/* Phone: cards sit close together, with no extra gap between them */
-html body .ct-app .rc .rc-phone .rc-card + .rc-card,
-html body .ct-app .rc .rc-phone .rc-card + details.rc-more { margin-top: 0; padding-top: 12px; border-top: 0; }
-/* Phone: the Lower third list opens under the switch and scrolls when the service has many items */
-html body .ct-app .rc .rc-lt-opt strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
-html body .ct-app .rc .rc-lt-opt span { display: block; font-weight: 400; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
 /* Phone: the Look list under the Lower third options, one choice per line */
 /* Phone: the Look list shows three choices at a time and scrolls for the rest */
-/* Phone: a record symbol (white ring with a red centre), not a dot that reads as a warning mark */
-html body .ct-app .rc .rc-rec .rc-rec-dot { width: 16px; height: 16px; background: #fff; box-shadow: inset 0 0 0 5px #b3261e; }
-/* Phone: which Video screen is on, in words */
-html body .ct-app .rc .rc-showing { margin: 0 0 8px; font-size: 14px; }
 /* Phone: tighter vertical rhythm */
-/* Phone Live, built to match the approved sample (picture-led lower third) */
-html body .ct-app .rc .rc-p-lt { display: grid; gap: 10px; }
 /* On air: the chosen tile has a pulsing red dot and a tick */
 /* Pick from the order: three rows at a time, then scroll */
-html body .ct-app .rc .rc-pick-list { display: grid; gap: 6px; max-height: 150px; overflow-y: auto; padding-right: 2px; min-width: 0; }
-html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 44px; }
-/* Empty custom title: dashed amber until typed */
-/* Look: one row of three, scrolls sideways */
-/* Lower third off: the choices stay in view but cannot be tapped */
-html body .ct-app .rc .rc-p-lt.off .rc-looks-row { opacity: .45; } /* Looks stay tappable: a Bubble look shows itself */
-/* Flash when the on-screen line changes */
-@keyframes rc-flash { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
-html body .ct-app .rc .rc-now-line .rc-flash { display: inline-block; animation: rc-flash .45s ease; }
 /* Video screens: closed by default, under the record button */
-html body .ct-app .rc .rc-p-video > summary { cursor: pointer; font-weight: 700; list-style: none; min-height: 44px; display: flex; align-items: center; justify-content: space-between; }
-html body .ct-app .rc .rc-p-video > summary::after { content: "⌄"; transition: transform .2s; }
-html body .ct-app .rc .rc-p-video[open] > summary::after { transform: rotate(180deg); }
-html body .ct-app .rc .rc-p-video .rc-chips-row { margin-top: 8px; }
 /* Record button ring pulses gently when ready */
-/* Tighter vertical space on the phone */
-html body .ct-app .rc .rc-phone .rc-card { padding: 12px; }
-/* Phone: Look tiles look like tiles; less empty space */
-html body .ct-app .rc .rc-phone .rc-p-status { padding: 8px 12px; }
-html body .ct-app .rc .rc-phone .rc-p-status .rc-row { min-height: 0; }
-html body .ct-app .rc .rc-p-video > summary { min-height: 40px; }
-/* Phone: the order items sit in three columns, smaller type, scrolling down */
-html body .ct-app .rc .rc-pick-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: none; overflow: visible; }
-html body .ct-app .rc .rc-pick-list .rc-lt-opt { min-height: 48px; padding: 6px 7px; font-size: 12px; line-height: 1.25; }
-html body .ct-app .rc .rc-pick-list .rc-lt-opt strong { font-size: 12px; }
-html body .ct-app .rc .rc-pick-list .rc-lt-opt span { font-size: 12px; }
 /* Phone: Start recording matches the approved sample: full width, 56 px tall, white with a red border and a red ring */
 /* Phone: the three choices sit in three columns, icon above the name */
 /* Phone: the chosen Look is named above the row and ticked, and it flashes when tapped */
@@ -5439,12 +5113,8 @@ html body .ct-app .tm button.tm-rm { padding: 0; border-radius: 50%; }
 html body .ct-app .ss button.ss-warnlink:not(.primary):not(.danger) { border: 0; border-radius: 4px; padding: 0; text-align: left; color: var(--hint); }
 .pl-more summary { border-color: var(--ctrl); }
 /* The switch keeps its shape: the 24px button minimum had crushed it */
-html body .ct-app .rc button.rc-switch { width: 56px !important; min-width: 56px !important; height: 32px !important; min-height: 32px !important; padding: 0 !important; }
 /* The track: the general button rule clears the background, so the switch sets its own colours with more weight.
    Off uses the muted token (visible on the panel in both themes); on uses the ok token. */
-html body .ct-app .rc button.rc-switch { background: var(--muted); }
-html body .ct-app .rc button.rc-switch[aria-checked="true"] { background: var(--ok); }
-html body .ct-app .rc button.rc-switch .rc-switch-knob { background: var(--panel); }
 
 @media (max-width: 767px) {
   /* The step tabs in the navbar are one flat control: only the moving marker shows where you are */
@@ -5536,26 +5206,9 @@ html body .rm .rm-head h1 { font-size: 1.1rem !important; font-weight: 700 !impo
 /* Home: the demo tabs are square like the rest of that page */
 html body .ct-app .hm .hm-demo-tabs button:not(.primary):not(.danger) { border-radius: 0; }
 
-/* Intro slate style picker: four small pictures of the slate (see components/SlateChoices.tsx) */
-.rc-slate-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-html body .ct-app .rc .rc-slate-choice { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 6px; border: 1px solid var(--st-border) !important; background: var(--st-bg) !important; color: var(--st-muted) !important; width: auto; margin: 0; text-align: left; }
-html body .ct-app .rc .rc-slate-choice[aria-checked="true"] { border-color: var(--ok) !important; box-shadow: 0 0 0 1px var(--ok) inset; color: var(--text) !important; }
-.rc-slate-pic { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 4px; background: #000; }
-.rc-slate-name { font-size: 11px; font-weight: 600; line-height: 1.2; }
-
 /* Space between the intro's last number boxes and the mic switch */
-.rc-p-intro .rc-switch-row { margin-top: 8px; }
-
-/* Live: the Program dropdown (top bar on desktop, inside the Intro card on phone) */
-.rc-program-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.rc-program-pick label { margin: 0; font-size: 12px; color: var(--st-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; white-space: nowrap; }
-.rc-program-pick select { min-width: 0; max-width: 320px; margin: 0; }
-.rc-p-intro .rc-program-pick { flex-direction: column; align-items: stretch; gap: 4px; }
 
 /* Phone: the intro switches get a 44px touch area (the drawn track stays 32px) */
-@media (max-width: 860px) {
-  html body .ct-app .rc .rc-switch-row .rc-switch::after { content: ""; position: absolute; inset: -6px -8px; }
-}
 
 /* ===== Scripture page: Obsidian Blue studio look (approved sample). Scoped to .sc only; other pages keep their tokens. ===== */
 /* Light (the default): the sample's light palette */
