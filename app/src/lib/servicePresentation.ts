@@ -83,7 +83,7 @@ export function textSlides(rows: Row[], o: BuildOptions): ProjSlide[] {
       text: r.text,
       f: r.kind === "title" ? { bold: true } : r.kind === "name" ? { bold: false, color: NAME_COLOR } : { bold: false },
     }]),
-    lineH: LH, pad: LYRIC_PAD_CSS,
+    lineH: LH, pad: LYRIC_PAD_CSS, align: "center",
   });
   if (fits(rows)) return [make(rows)];
   // Too much for one slide: chunk the body rows, repeating the title
