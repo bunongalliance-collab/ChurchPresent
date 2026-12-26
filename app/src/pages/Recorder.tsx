@@ -63,7 +63,15 @@ const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e
 // service by default, with no pairing code; the Recorder page keeps the choice it was last set to.
 export default function Recorder({ page = "recorder" }: { page?: "recorder" | "live" } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  // The video element can mount again (a remount, or a new element after a layout change). Each time it mounts it gets the
+  // camera that is already open, so the picture never stays black. Setting srcObject again would restart the picture, so only
+  // a new element is given the stream.
+  const attachVideo = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    const s = videoStream.current;
+    if (el && s && el.srcObject !== s) { el.srcObject = s; void el.play().catch(() => {}); }
+  }, []);
   const videoStream = useRef<MediaStream | null>(null);
   const audioStream = useRef<MediaStream | null>(null);
 
@@ -436,14 +444,15 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   // Draw the camera and the lower third onto the canvas, 30 times a second
   useEffect(() => {
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
     const lt = new LowerThird();
     let drawn = 0;
     const count = window.setInterval(() => { setDrawFps(drawn); drawn = 0; }, 1000);
     const stopTicker = startTicker(fps, () => {
       const t = performance.now();
       drawn++;
+      // Read the canvas each frame, so a new canvas element is drawn on (the old one may have been removed)
+      const ctx = canvasRef.current?.getContext("2d");
+      if (!ctx) return;
       // The intro slate (while recording) and the Preview Slate take the whole picture, as in the approved sample
       const sl = slateRef.current;
       const recStart = recStartRef.current;
@@ -754,7 +763,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <div className="st-view">
           <div className={`st-screen${vertical ? " vertical" : ""}`}>
             <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
-            <video ref={videoRef} muted playsInline className="rc-video" />
+            <video ref={attachVideo} muted playsInline className="rc-video" />
             <div className="rc-overlay-top">
               <div className="st-preflight" aria-label="Before you start">
                 {ready(!!mode && !camError, "Cam")}
