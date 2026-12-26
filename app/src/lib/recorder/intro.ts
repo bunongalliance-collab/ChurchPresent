@@ -5,12 +5,11 @@
 export type SlateStyle = "broadcast" | "letterbox" | "split" | "glass";
 export type SlateType = "full" | "simple";
 
-// short: the name on the Slate button under the camera picture
-export const SLATE_STYLES: { id: SlateStyle; label: string; short: string }[] = [
-  { id: "broadcast", label: "Editorial Broadcast", short: "Broadcast" },
-  { id: "letterbox", label: "Cinema Letterbox", short: "Letterbox" },
-  { id: "split", label: "Kinetic Split", short: "Split" },
-  { id: "glass", label: "Glass Lower-Glow", short: "Glass" },
+export const SLATE_STYLES: { id: SlateStyle; label: string }[] = [
+  { id: "broadcast", label: "Editorial Broadcast" },
+  { id: "letterbox", label: "Cinema Letterbox" },
+  { id: "split", label: "Kinetic Split" },
+  { id: "glass", label: "Glass Lower-Glow" },
 ];
 
 // ---- The first passage of the Scripture list ----
@@ -118,11 +117,10 @@ export function writeIntro(s: IntroSettings, storage: Pick<Storage, "setItem"> =
   try { storage.setItem(INTRO_KEY, JSON.stringify(s)); } catch { /* storage blocked */ }
 }
 
-// One tap on the Slate button: off, then each style in order, then off again
+// One tap on the Slate button: off, then Full, then Simple, then off again. The design is picked in Settings.
 export function nextSlate(s: IntroSettings): IntroSettings {
-  if (!s.on) return { ...s, on: true, style: SLATE_STYLES[0].id };
-  const next = SLATE_STYLES[SLATE_STYLES.findIndex((o) => o.id === s.style) + 1];
-  return next ? { ...s, style: next.id } : { ...s, on: false };
+  if (!s.on) return { ...s, on: true, type: "full" };
+  return s.type === "full" ? { ...s, type: "simple" } : { ...s, on: false };
 }
 
 const clampNum = (v: unknown, lo: number, hi: number, dflt: number) =>
