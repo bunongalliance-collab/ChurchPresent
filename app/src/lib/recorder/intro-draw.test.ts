@@ -35,7 +35,7 @@ beforeAll(async () => {
 const base: SlateDraw = {
   style: "broadcast", type: "full",
   passage: { reference: "John 3:16", text: "For God so loved the world, that he gave his only Son." },
-  pastor: "Jordan Lee", date: "24 December 2026", alpha: 1, progress: 0, t: 0,
+  pastor: "Jordan Lee", date: "24 December 2026", church: "Montagnard Bunong Alliance Church", alpha: 1, progress: 0, t: 0,
 };
 
 function draw(d: Partial<SlateDraw>) {
