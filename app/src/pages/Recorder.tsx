@@ -660,11 +660,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setLiveConfirm(true);
   }
 
-  function blankLowerThird() {
-    setCustom({ title: "", subtitle: "" });
-    setCustomOn(false);
-    setHidden(false);
-  }
 
 
   const slateNote = !intro.program
@@ -739,8 +734,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </button>
         <h1>{page === "live" ? "Live" : "Recorder"}</h1>
         {!rec && liveState.kind !== "live" && <span className="st-pill"><i aria-hidden="true" />{liveState.kind === "connecting" ? "Connecting" : "Standby"}</span>}
-        <button type="button" role="switch" className="st-pill rc-top-slate" aria-checked={intro.on} aria-labelledby="rc-top-slate-label"
-          onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}><span id="rc-top-slate-label">Intro slate</span><span className="rc-mini" aria-hidden="true" /></button>
         {liveState.kind === "live" && <span className="st-pill red"><i aria-hidden="true" />LIVE <span role="timer" aria-label="Time live">{clock(liveNow - liveState.since)}</span></span>}
         {rec && <span className="st-pill red"><i aria-hidden="true" />REC</span>}
         <span className="st-src">{sourceName}</span>
@@ -773,7 +766,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                 {videoCard ? <strong>{cardName}</strong>
                   : caption ? <span className="st-cut"><strong>{caption.title}</strong>{caption.subtitle && <span> · {caption.subtitle}</span>}</span>
                   : <strong>Nothing</strong>}
-                {videoCard && <button type="button" className="st-btn" onClick={() => showCard(videoCard, cardSolid)}>Take off</button>}
               </div>
             </div>
             {guides && <div className="rc-safe" aria-hidden="true" />}
@@ -787,6 +779,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
         <div className="st-tools">
           <button type="button" className="st-chip" disabled={!!rec || inputs.video.length < 2} onClick={flipCamera}>Flip cam</button>
+          <button type="button" role="switch" className={`st-chip${intro.on ? " on" : ""}`} aria-checked={intro.on} onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}>Intro slate</button>
           <button type="button" className={`st-chip${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? "Muted. Turn the mic on" : "Mic on. Mute the mic"} disabled={!meterStream} onClick={toggleMute}>{muted ? "Muted" : "Mic on"}</button>
           <button type="button" className={`st-chip${vertical ? " on" : ""}`} aria-pressed={vertical} aria-label={vertical ? "9:16 vertical picture. Change to 16:9" : "16:9 picture. Change to 9:16 vertical"} disabled={busy} onClick={() => setVertical((v) => !v)}>{vertical ? "9:16" : "16:9"}</button>
           <button type="button" className={`st-chip${guides ? " on" : ""}`} aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
@@ -795,6 +788,30 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             <div><div ref={barR} /></div>
           </div>
         </div>
+      <section className="st-card" aria-label="Video screens">
+        <h2 className="st-label">Video screens</h2>
+        <div className="st-grid2">
+          {SCREENS.map((c) => {
+            const on = videoCard === c.kind && cardSolid === c.solid;
+            return <button key={c.label} type="button" className={`st-btn${on ? " st-on" : ""}`} aria-pressed={on} onClick={() => requestCard(c.kind, c.solid)}>{c.label}</button>;
+          })}
+        </div>
+        {askCard && (
+          <div className="leave-scrim">
+            <div className="leave-warn" role="alertdialog" aria-modal="true" aria-labelledby="rc-ask-title">
+              <div className="leave-warn-head">
+                <span className="leave-warn-icon" aria-hidden="true">!</span>
+                <h2 id="rc-ask-title">Put {SCREENS.find((c) => c.kind === askCard.kind && c.solid === askCard.solid)?.label} on air now?</h2>
+              </div>
+              <p>{liveState.kind === "live" || liveState.kind === "connecting" ? "The live stream is running. Viewers will see this screen." : "The recording is running. The recording will show this screen."}</p>
+              <div className="leave-warn-actions">
+                <button type="button" className="leave-warn-btn" autoFocus onClick={() => setAskCard(null)}>Cancel</button>
+                <button type="button" className="leave-warn-btn leave-warn-danger" onClick={() => { showCard(askCard.kind, askCard.solid); setAskCard(null); }}>Put on air</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
       </section>
 
       <aside className="st-rail rc-left" aria-label="Controls">
@@ -835,30 +852,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <details className="rc-group" open>
           <summary><span>On screen</span></summary>
           <div className="rc-group-body">
-            {videoCard && <button type="button" className="st-btn" onClick={() => showCard(videoCard, cardSolid)}>Take off</button>}
-      <section className="st-card" aria-label="Video screens">
-        <h2 className="st-label">Video screens</h2>
-        <div className="st-grid2">
-          {SCREENS.map((c) => {
-            const on = videoCard === c.kind && cardSolid === c.solid;
-            return <button key={c.label} type="button" className={`st-btn${on ? " st-on" : ""}`} aria-pressed={on} onClick={() => requestCard(c.kind, c.solid)}>{c.label}</button>;
-          })}
-        </div>
-        {askCard && (
-          <div className="leave-scrim">
-            <div className="leave-warn" role="alertdialog" aria-modal="true" aria-labelledby="rc-ask-title">
-              <div className="leave-warn-head">
-                <span className="leave-warn-icon" aria-hidden="true">!</span>
-                <h2 id="rc-ask-title">Put {SCREENS.find((c) => c.kind === askCard.kind && c.solid === askCard.solid)?.label} on air now?</h2>
-              </div>
-              <p>{liveState.kind === "live" || liveState.kind === "connecting" ? "The live stream is running. Viewers will see this screen." : "The recording is running. The recording will show this screen."}</p>
-              <div className="leave-warn-actions">
-                <button type="button" className="leave-warn-btn" autoFocus onClick={() => setAskCard(null)}>Cancel</button>
-                <button type="button" className="leave-warn-btn leave-warn-danger" onClick={() => { showCard(askCard.kind, askCard.solid); setAskCard(null); }}>Put on air</button>
-              </div>
-            </div>
-          </div>
-        )}
         {page === "live" && !!outline?.length && (
           <section className="st-card rc-film" aria-label="Program">
           <h2 className="sr-only">Program</h2>
@@ -876,14 +869,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </div>
         </section>
         )}
-      </section>
       <section className={`st-card rc-p-lt${hidden ? " off" : ""}`} aria-label="Lower third">
-        <h2 className="st-label">Shows</h2>
+        <h2 className="st-label">Lower third</h2>
         <div className="st-seg" role="radiogroup" aria-label="What the lower third shows">
           <button type="button" role="radio" aria-checked={!customOn && ltPick === null}
             onClick={() => { setCustomOn(false); setLtPick(null); }}>Follows the service</button>
           <button type="button" role="radio" aria-checked={customOn}
-            onClick={() => { setLtPick(null); setCustomOn(true); }}>Type my own</button>
+            onClick={() => { setLtPick(null); setCustomOn(true); }}>Custom Lower Third</button>
           <button type="button" role="radio" aria-checked={!customOn && ltPick !== null} disabled={!outline?.length}
             title={outline?.length ? undefined : "The order shows here once the presentation is running"}
             onClick={() => { setCustomOn(false); setLtPick((p) => p ?? 0); }}>Pick from the order</button>
@@ -909,14 +901,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           value={custom.subtitle} onChange={(e) => setCustom((c) => ({ ...c, subtitle: e.target.value }))} />
         <div className="st-row">
           <button type="button" className={`st-btn st-grow${customOn ? " st-on" : " st-accent"}`} disabled={!customOn && !customCaption} aria-pressed={customOn}
-            onClick={() => { const on = !customOn; setLtPick(null); setCustomOn(on); if (on) setHidden(false); }}>{customOn ? "Take off screen" : "Show on screen"}</button>
+            onClick={() => { const on = !customOn; setLtPick(null); setCustomOn(on); if (on) setHidden(false); }}>Show/Hide Lower Third</button>
           <button type="button" className="st-btn" onClick={() => { setCustom({ title: "", subtitle: "" }); setCustomOn(false); }}>Clear</button>
         </div>
         <p className="st-hint">
           {customOn ? (customCaption ? "On: shows whatever is on the presentation screen." : "Type a title and it shows on the video.")
             : `Off. Type a title, then show it.${memberNames.length ? " Member names are suggested as you type." : ""}`}
         </p>
-        <button type="button" className="st-btn" onClick={blankLowerThird}>Blank lower third</button>
       </section>
           </div>
         </details>

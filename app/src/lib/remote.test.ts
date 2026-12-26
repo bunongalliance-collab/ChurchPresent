@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshness, isNewerCommand, sectionsFor, stateFor, tapDue } from "./remote";
+import { freshness, isNewerCommand, sameOrder, screenAlive, sectionsFor, stateFor, tapDue } from "./remote";
 import type { ProjDeck, ProjSlide } from "../pages/Projector";
 
 const slide = (label?: string, text = "word"): ProjSlide => ({ rows: [text], label } as ProjSlide);
@@ -93,5 +93,23 @@ describe("tap resend", () => {
     expect(tapDue({ ...tap, resent: true }, 2000)).toBe("wait");
     expect(tapDue({ ...tap, resent: true }, 4000)).toBe("fail");
     expect(tapDue(tap, 4000)).toBe("fail");
+  });
+});
+
+describe("presenter on another computer", () => {
+  it("counts the screen as alive for 6 seconds after its last beat", () => {
+    expect(screenAlive(10_000, 5_000)).toBe(true);
+    expect(screenAlive(11_000, 5_000)).toBe(false);
+    expect(screenAlive(10_000, 0)).toBe(false);   // never heard
+  });
+
+  it("matches two orders by title, ignoring spacing and capitals", () => {
+    expect(sameOrder([{ title: "Opening Prayer" }, { title: "Hymn 12" }], [{ title: " opening  prayer" }, { title: "HYMN 12" }])).toBe(true);
+  });
+
+  it("flags a different order, a different length or a changed item", () => {
+    expect(sameOrder([{ title: "A" }, { title: "B" }], [{ title: "B" }, { title: "A" }])).toBe(false);
+    expect(sameOrder([{ title: "A" }], [{ title: "A" }, { title: "B" }])).toBe(false);
+    expect(sameOrder([{ title: "A" }], [{ title: "C" }])).toBe(false);
   });
 });

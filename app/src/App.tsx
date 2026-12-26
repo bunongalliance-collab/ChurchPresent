@@ -8,6 +8,7 @@ import Thumbnail from "./pages/Thumbnail";
 import Recorder from "./pages/Recorder";
 import LowerThirdOverlay from "./pages/LowerThirdOverlay";
 import Projector from "./pages/Projector";
+import RemotePresenter from "./pages/RemotePresenter";
 import Remote from "./pages/Remote";
 import Builder from "./pages/Builder";
 import Scripture from "./pages/Scripture";
@@ -35,7 +36,7 @@ export default function App() {
   // Some pages take extra data after a colon (#builder:<id>), so route on the part before it
   const page = hash.split(":")[0];
   // Back from Facebook sign-in: wait a moment while the sign-in is read and the page's own #route is put back
-  const body = isAuthReturn(hash) ? null : renderPage(page);
+  const body = isAuthReturn(hash) ? null : hash.startsWith("#projector:remote:") ? <RemotePresenter /> : renderPage(page);
   return <div className="ct-app">{body}<Toasts /><LeaveWarning /></div>;
 }
 

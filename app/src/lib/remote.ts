@@ -126,3 +126,15 @@ export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; 
   const cues = deck.slides.map(slideCue);
   return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items), cues };
 }
+
+// A presenter on another computer (#projector:remote:<CODE>): the screen window says it is alive every 2 seconds
+// (a small "beat"). No beat for 6 seconds means the screen has gone, and the presenter's buttons stop.
+export const BEAT_MS = 2000;
+export const BEAT_STALE_MS = 6000;
+export const screenAlive = (now: number, lastBeat: number) => lastBeat > 0 && now - lastBeat < BEAT_STALE_MS;
+
+// Do two programs list the same items in the same order? (The presenter warns when they do not.)
+export function sameOrder(a: { title: string }[], b: { title: string }[]): boolean {
+  const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return a.length === b.length && a.every((x, i) => norm(x.title) === norm(b[i].title));
+}

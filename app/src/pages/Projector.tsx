@@ -6,7 +6,7 @@ import { isItemBoundary } from "../lib/servicePresentation";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
+import { BEAT_MS, getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
 import { LIVE_KEY, liveChannel, readLocalService } from "../lib/liveService";
 import { drawHoldCard } from "../lib/recorder/holdCards";
 
@@ -456,6 +456,12 @@ export default function Projector() {
     const t = window.setInterval(() => setPhones(phoneCountNow()), 2000);
     return () => window.clearInterval(t);
   }, [presenter]);
+  // A beat every 2 seconds: a presenter on another computer knows this screen is still answering
+  useEffect(() => {
+    if (presenter || !deck) return;
+    const t = window.setInterval(() => { void remoteRef.current?.send({ type: "broadcast", event: "beat", payload: { index: latest.current.index } }); }, BEAT_MS);
+    return () => window.clearInterval(t);
+  }, [presenter, deck]);
   useEffect(() => {
     if (presenter || !deck) return;
     const payload = stateFor(deck, { index, blackout, waiting, logo, clear, locked });
@@ -500,9 +506,11 @@ export default function Projector() {
     const sendState = () => void rc.send({ type: "broadcast", event: "state", payload: stateFor(deck, latest.current) });
     rc.on("broadcast", { event: "cmd" }, ({ payload }) => {
       setPhoneAt(Date.now());
-      const p = payload as { id?: number; cmd?: string; index?: number; phone?: string };
+      const p = payload as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean };
       if (p.phone) phoneSeen.current.set(p.phone, Date.now());
       const id = typeof p.id === "number" ? p.id : 0;
+      // The lock switch of a presenter on another computer (it is not a tap, so it works while the screen is locked)
+      if (p.cmd === "lock") { setLocked(!!p.on); void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: !!p.on } }); return; }
       // Every tap is answered, even a repeat, so the phone knows it arrived. A locked screen answers "locked" and does nothing.
       if (lockedRef.current) {
         void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: true } });
@@ -517,7 +525,7 @@ export default function Projector() {
     // A Recorder or the OBS lower third ("follower") also says hello: answer it, but it is not a phone
     rc.on("broadcast", { event: "hello" }, ({ payload }) => {
       const p = payload as { role?: string; phone?: string } | undefined;
-      if (p?.role !== "follower") {
+      if (p?.role !== "follower" && p?.role !== "presenter") {
         setPhoneAt(Date.now());
         if (p?.phone) phoneSeen.current.set(p.phone, Date.now());
       }

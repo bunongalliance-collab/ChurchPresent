@@ -21,10 +21,10 @@ test("custom lower third text is still there after leaving and coming back", asy
   expect(errors).toEqual([]);
 });
 
-test("blank lower third button clears the custom text", async ({ page }) => {
+test("the Clear button empties the custom text", async ({ page }) => {
   await page.goto("/#live");
   await page.locator("#rc-custom-title").fill("Old text");
-  await page.getByRole("button", { name: "Blank lower third" }).first().click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.locator("#rc-custom-title")).toHaveValue("");
 });
 
@@ -33,8 +33,8 @@ test("the lower third choices are under the switch and applies the choice", asyn
   const list = page.getByRole("radiogroup", { name: "What the lower third shows" });
   await expect(list).toBeVisible();
   await expect(page.getByRole("radio", { name: "Follows the service" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("radio", { name: "Type my own" }).click();
-  await expect(page.getByRole("radio", { name: "Type my own" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Custom Lower Third" }).click();
+  await expect(page.getByRole("radio", { name: "Custom Lower Third" })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#rc-custom-title")).toBeVisible();
   // Switching the lower third off keeps the choices in view but dims and locks them
   await page.getByRole("button", { name: "Lower 3rd", exact: true }).click();
