@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { stubPrograms } from "./program-stub";
 
-// The Slate button under the camera picture: each tap goes to the next slate, then off, and nothing on the page moves.
+// The Slate button under the camera picture: each tap goes Off, Full, Simple, and nothing on the page moves.
 test.use({
   permissions: ["camera", "microphone"],
   launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
 });
 
-test("each tap goes to the next slate, then off, and the choice is kept", async ({ page }) => {
+test("each tap goes Off, Full, Simple, Off, and the choice is kept", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await stubPrograms(page);
@@ -21,7 +21,7 @@ test("each tap goes to the next slate, then off, and the choice is kept", async 
     return [b.x, b.width, b.height, next.x].map(Math.round);
   };
   const start = await spot();
-  for (const name of ["Broadcast", "Letterbox", "Split", "Glass", "Off", "Broadcast", "Letterbox"]) {
+  for (const name of ["Full", "Simple", "Off", "Full", "Simple"]) {
     await chip.click();
     await expect(chip).toHaveAccessibleName(`Intro slate: ${name}. Tap to change`);
     expect(await spot(), name).toEqual(start);
@@ -31,9 +31,9 @@ test("each tap goes to the next slate, then off, and the choice is kept", async 
   // Settings shows the same choice, and it comes back after a reload
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.locator(".rc-p-intro").getByRole("switch", { name: "Intro slate" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("radio", { name: "Cinema Letterbox" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#rc-intro-type")).toHaveValue("simple");
   await page.reload();
-  await expect(chip).toHaveAccessibleName("Intro slate: Letterbox. Tap to change");
+  await expect(chip).toHaveAccessibleName("Intro slate: Simple. Tap to change");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

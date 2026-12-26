@@ -13,7 +13,7 @@ import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
-import { introFileBase, nextSlate, readIntro, SLATE_STYLES, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { introFileBase, nextSlate, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
 import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
@@ -665,7 +665,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
 
 
-  const slateName = intro.on ? SLATE_STYLES.find((o) => o.id === intro.style)!.short : "Off";
+  const slateName = !intro.on ? "Off" : intro.type === "full" ? "Full" : "Simple";
   const slateNote = !intro.program
     ? "No program chosen: the slate shows the church name and date."
     : source === undefined ? "Loading the verse…"

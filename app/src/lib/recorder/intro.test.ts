@@ -100,11 +100,11 @@ describe("frameScale", () => {
 });
 
 describe("nextSlate", () => {
-  it("goes from off through every style and back to off, keeping the other settings", () => {
-    let s = { ...DEFAULT_INTRO, introSec: 7, style: "glass" as const } as typeof DEFAULT_INTRO;
+  it("goes Off, Full, Simple, Off, keeping the design and the other settings", () => {
+    let s = { ...DEFAULT_INTRO, introSec: 7, type: "simple", style: "glass" } as typeof DEFAULT_INTRO;
     const seen: string[] = [];
-    for (let i = 0; i < 6; i++) { s = nextSlate(s); seen.push(s.on ? s.style : "off"); }
-    expect(seen).toEqual(["broadcast", "letterbox", "split", "glass", "off", "broadcast"]);
-    expect(s.introSec).toBe(7);
+    for (let i = 0; i < 4; i++) { s = nextSlate(s); seen.push(s.on ? s.type : "off"); }
+    expect(seen).toEqual(["full", "simple", "off", "full"]);
+    expect(s).toMatchObject({ introSec: 7, style: "glass" });
   });
 });
