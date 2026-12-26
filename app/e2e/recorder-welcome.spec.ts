@@ -16,7 +16,7 @@ test("the Video screens card shows its labels, the status and turns a screen off
   await expect(card.getByRole("button", { name: "Logo screen" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Welcome screen" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Welcome (full screen)" })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Welcome", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Welcome", exact: true })).toHaveCount(0);
   await expect(card.getByLabel("Welcome text")).toHaveCount(0);
   await card.getByRole("button", { name: "Logo screen" }).click();
   await expect(page.locator(".rc-overlay-top")).toContainText("Logo screen");

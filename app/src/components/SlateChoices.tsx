@@ -13,30 +13,31 @@ interface Props {
   pastor: string;
   passage: SlatePassage | null;
   date: string;
+  church: string;
   onPick(style: SlateStyle): void;
 }
 
-export default function SlateChoices({ type, style, pastor, passage, date, onPick }: Props) {
+export default function SlateChoices({ type, style, pastor, passage, date, church, onPick }: Props) {
   return (
     <div className="rc-slate-choices" role="radiogroup" aria-labelledby="rc-intro-style-label">
       {SLATE_STYLES.map((o) => (
         <SlateChoice key={o.id} id={o.id} label={o.label} selected={style === o.id} type={type} pastor={pastor}
-          passage={passage} date={date} onPick={onPick} />
+          passage={passage} date={date} church={church} onPick={onPick} />
       ))}
     </div>
   );
 }
 
 function SlateChoice(p: {
-  id: SlateStyle; label: string; selected: boolean; type: SlateType; pastor: string; passage: SlatePassage | null; date: string; onPick(s: SlateStyle): void;
+  id: SlateStyle; label: string; selected: boolean; type: SlateType; pastor: string; passage: SlatePassage | null; date: string; church: string; onPick(s: SlateStyle): void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, W, H);
-    drawSlate(ctx, W, H, { style: p.id, type: p.type, passage: p.passage, pastor: p.pastor, date: p.date, alpha: 1, progress: 0, t: 0 });
-  }, [p.id, p.type, p.passage, p.pastor, p.date]);
+    drawSlate(ctx, W, H, { style: p.id, type: p.type, passage: p.passage, pastor: p.pastor, date: p.date, church: p.church, alpha: 1, progress: 0, t: 0 });
+  }, [p.id, p.type, p.passage, p.pastor, p.date, p.church]);
   return (
     <button type="button" role="radio" aria-checked={p.selected} aria-label={p.label} className="rc-slate-choice"
       onClick={() => p.onPick(p.id)}>

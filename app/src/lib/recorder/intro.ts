@@ -12,8 +12,6 @@ export const SLATE_STYLES: { id: SlateStyle; label: string }[] = [
   { id: "glass", label: "Glass Lower-Glow" },
 ];
 
-export const CHURCH_LINE = "Montagnard Bunong Alliance Church";
-
 // ---- The first passage of the Scripture list ----
 // The Scripture page keeps the open study in sessionStorage under "scriptureDraft": { slides: [...] } (same tab).
 // Only the first passage slide counts, and only its own text (no later passages). Rows are joined with spaces.

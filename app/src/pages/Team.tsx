@@ -37,6 +37,7 @@ export default function Team() {
             <section className="tm-card tm-signin" aria-labelledby="tm-si">
               <h2 id="tm-si">Sign in</h2>
               <p className="hint">Sign in to see your church's team, or to join one. Use Sign in in the menu at the top of the page.</p>
+              <NameNote />
             </section>
           )
           : ch.missing ? <p className="empty">The team tables aren't in the database yet. Run supabase/churches.sql in the Supabase SQL editor.</p>
@@ -61,6 +62,11 @@ function ChurchWaiting({ name }: { name: string }) {
       <p>A site admin checks each new church before it starts. You'll be able to invite your team once it's accepted.</p>
     </section>
   );
+}
+
+// Where the name on the video comes from, for someone who has no church here yet
+function NameNote() {
+  return <p className="hint tm-name-note"><b>No church name on your video?</b> The Live page shows the name of your church from this page. Until you have one here, its screens show no name.</p>;
 }
 
 function JoinOrStart({ first = false }: { first?: boolean }) {
@@ -93,6 +99,7 @@ function JoinOrStart({ first = false }: { first?: boolean }) {
     <section className={`tm-card tm-join${first ? " first" : ""}`}>
       {first && <h2>Which church are you with?</h2>}
       <p className="hint">Your church's admin can give you a join code. Each church has its own team. Anyone can still read songs, readings and the Bible.</p>
+      {first && <NameNote />}
       {ch.requests.map((r) => (
         <div className="tm-pending" key={r.church_id}>
           <span>Request sent to <b>{r.name}</b>. You'll be able to edit once an admin accepts it.</span>
@@ -329,6 +336,7 @@ function TeamView({ cid, role, code, name }: { cid: string; role: Role; code: st
                 <button type="button" className="secondary small" onClick={() => { setRenaming(false); setNewName(name); }}>Cancel</button>
               </form>
             ) : <button className="secondary small" onClick={() => setRenaming(true)}>Rename church</button>}
+            <p className="hint">This name shows on the Live page: the Logo and Welcome screens and the intro slate.</p>
           </div>
         )}
         <div className="tm-r"><span className="tm-tag admin">Admin</span>
