@@ -13,7 +13,7 @@ import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
-import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { introFileBase, nextSlate, readIntro, SLATE_STYLES, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
 import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
@@ -665,6 +665,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
 
 
+  const slateName = intro.on ? SLATE_STYLES.find((o) => o.id === intro.style)!.short : "Off";
   const slateNote = !intro.program
     ? "No program chosen: the slate shows the church name and date."
     : source === undefined ? "Loading the verse…"
@@ -782,7 +783,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
         <div className="st-tools">
           <button type="button" className="st-chip" disabled={!!rec || inputs.video.length < 2} onClick={flipCamera}>Flip cam</button>
-          <button type="button" role="switch" className={`st-chip${intro.on ? " on" : ""}`} aria-checked={intro.on} onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}>Intro slate</button>
+          <button type="button" className={`st-chip rc-slate-chip${intro.on ? " on" : ""}`} aria-label={`Intro slate: ${slateName}. Tap to change`} onClick={() => setIntro(nextSlate)}><span>Slate</span><span aria-live="polite">{slateName}</span></button>
           <button type="button" className={`st-chip${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? "Muted. Turn the mic on" : "Mic on. Mute the mic"} disabled={!meterStream} onClick={toggleMute}>{muted ? "Muted" : "Mic on"}</button>
           <button type="button" className={`st-chip${vertical ? " on" : ""}`} aria-pressed={vertical} aria-label={vertical ? "9:16 vertical picture. Change to 16:9" : "16:9 picture. Change to 9:16 vertical"} disabled={busy} onClick={() => setVertical((v) => !v)}>{vertical ? "9:16" : "16:9"}</button>
           <button type="button" className={`st-chip${guides ? " on" : ""}`} aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
