@@ -1077,11 +1077,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       </footer>
     </main>
   );
-  // Desktop: the app's own navbar (pages as tabs) sits above the studio, as on the other pages. Phones keep the menu overlay.
-  if (!wide) return shell;
+  // One element tree at every width. Desktop shows the app's navbar above the studio; phones keep the menu overlay.
+  // Returning a different tree on each side of the breakpoint remounted the video and the canvas on every resize, and
+  // the camera stream and the draw loop stayed on the old, removed elements: the picture went dark.
   return (
-    <div className="live-desk">
-      <div className="st-desk-nav"><NavBar /></div>
+    <div className={wide ? "live-desk" : "live-shell"}>
+      {wide && <div className="st-desk-nav"><NavBar /></div>}
       {shell}
     </div>
   );
