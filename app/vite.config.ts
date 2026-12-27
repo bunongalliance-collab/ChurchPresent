@@ -129,7 +129,7 @@ function readerOwnManifest(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
-        if (!ctx.path.startsWith('/nau-mpro/') && !ctx.path.startsWith('/scripture/') && !ctx.path.startsWith('/nau-brah-ndu-ngoi/') && !ctx.path.startsWith('/bible/') && !ctx.path.startsWith('/pastor/')) return html
+        if (!ctx.path.startsWith('/nau-mpro/') && !ctx.path.startsWith('/scripture/') && !ctx.path.startsWith('/nau-brah-ndu-ngoi/') && !ctx.path.startsWith('/bible/') && !ctx.path.startsWith('/pastor/') && !ctx.path.startsWith('/live/')) return html
         return html.replace(/\s*<link rel="manifest" href="\/manifest\.webmanifest"\s*\/?>/g, '')
       },
     },
@@ -169,12 +169,12 @@ export default defineConfig(({ mode }) => {
           // The main bundle is about 2.3 MB; the default 2 MB limit left it out of the offline cache
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           // The Nau Mpro reader's manifest and lyric fonts are saved too, so the reader opens offline
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'nau-mpro/*.webmanifest', 'scripture/*.webmanifest', 'nau-brah-ndu-ngoi/*.webmanifest', 'pastor/*.webmanifest', 'fonts/NotoSerif-*.ttf', 'fonts/CormorantGaramond*.ttf'],
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'nau-mpro/*.webmanifest', 'scripture/*.webmanifest', 'nau-brah-ndu-ngoi/*.webmanifest', 'pastor/*.webmanifest', 'live/*.webmanifest', 'fonts/NotoSerif-*.ttf', 'fonts/CormorantGaramond*.ttf'],
           // Reader fonts: only the Latin and Vietnamese letter sets are needed
           globIgnores: ['**/*-cyrillic-*.woff2', '**/*-cyrillic-ext-*.woff2', '**/*-greek-*.woff2', '**/*-greek-ext-*.woff2'],
           navigateFallback: 'index.html',
           // The reader is its own page: never answer it with the team app's page
-          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/],
+          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/, /^\/live/],
           runtimeCaching: [
             {
               // Songs, presentations and scripture studies: the last copy is used when offline
@@ -222,7 +222,8 @@ export default defineConfig(({ mode }) => {
       }),
       readerOwnManifest(),
     ],
-    // Pages: the team app, the Nau Mpro reader at /nau-mpro/, Scripture at /scripture/ and the Bunong Bible at /nau-brah-ndu-ngoi/ (/bible/ only redirects there)
+    // Pages: the team app, the Nau Mpro reader at /nau-mpro/, Scripture at /scripture/ and the Bunong Bible at /nau-brah-ndu-ngoi/ (/bible/ only redirects there),
+    // plus Pastor at /pastor/ and NauBrah Live at /live/
     build: {
       rollupOptions: {
         input: {
@@ -230,6 +231,7 @@ export default defineConfig(({ mode }) => {
           reader: fileURLToPath(new URL('./nau-mpro/index.html', import.meta.url)),
           scripture: fileURLToPath(new URL('./scripture/index.html', import.meta.url)),
           bible: fileURLToPath(new URL('./nau-brah-ndu-ngoi/index.html', import.meta.url)),
+          live: fileURLToPath(new URL('./live/index.html', import.meta.url)),
           pastor: fileURLToPath(new URL('./pastor/index.html', import.meta.url)),
         },
       },

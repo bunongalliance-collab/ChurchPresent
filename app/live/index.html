@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>NauBrah Live</title>
+    <meta name="description" content="Film, record and stream the service." />
+    <link rel="icon" type="image/png" sizes="192x192" href="/live/icon-192.png" />
+    <link rel="manifest" href="/live/manifest.webmanifest" />
+    <meta name="theme-color" content="#0B1120" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Live" />
+    <link rel="apple-touch-icon" href="/live/icon-180.png" />
+    <script>
+      // The same light/dark choice as the team app (light unless chosen), set before the page paints
+      (function () {
+        try {
+          var t = localStorage.getItem("theme");
+          if (t !== "light" && t !== "dark") t = "light";
+          document.documentElement.setAttribute("data-theme", t);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/live/main.tsx"></script>
+  </body>
+</html>
