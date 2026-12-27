@@ -1,5 +1,5 @@
 import { isAuthReturn } from "./lib/facebook";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import LyricsV2 from "./pages/LyricsV2";
 import ReadingsV2 from "./pages/ReadingsV2";
 import Program from "./pages/Program";
@@ -9,7 +9,6 @@ import Recorder from "./pages/Recorder";
 import LowerThirdOverlay from "./pages/LowerThirdOverlay";
 import Projector from "./pages/Projector";
 import RemotePresenter from "./pages/RemotePresenter";
-import Remote from "./pages/Remote";
 import Builder from "./pages/Builder";
 import Scripture from "./pages/Scripture";
 import Presentations from "./pages/Presentations";
@@ -22,6 +21,9 @@ import Home from "./pages/Home";
 import Demos from "./pages/Demos";
 import Toasts from "./components/Toasts";
 import LeaveWarning from "./components/LeaveWarning";
+
+// The phone remote has its own small download (see main.tsx); it is only loaded here when opened from inside the app
+const Remote = lazy(() => import("./pages/Remote"));
 
 // Pages in one app, chosen by the address hash:
 // "#projector" = projector view, "#builder" = presentation builder, "#scripture" = scripture slides,
@@ -48,7 +50,7 @@ function renderPage(page: string) {
   if (page === "#demos") return <Demos />;
   if (page === "#lyrics") return <LyricsV2 />;
   if (page === "#projector") return <Projector />;
-  if (page === "#remote") return <Remote />;
+  if (page === "#remote") return <Suspense fallback={null}><Remote /></Suspense>;
   if (page === "#builder") return <Builder />;
   if (page === "#scripture") return <Scripture />;
   if (page === "#presentations") return <Presentations />;

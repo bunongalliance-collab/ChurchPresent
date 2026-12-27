@@ -136,6 +136,22 @@ function readerOwnManifest(): Plugin {
   }
 }
 
+// The phone remote needs the internet anyway: on that page the team app's offline copy (about 9 MB) is not downloaded.
+function noOfflineCopyForRemote(): Plugin {
+  return {
+    name: 'no-offline-copy-for-remote',
+    enforce: 'post',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (ctx.path !== '/index.html') return html
+        return html.replace(/<script id="vite-plugin-pwa:register-sw" src="([^"]+)"><\/script>/,
+          (_, src) => `<script id="vite-plugin-pwa:register-sw">if (location.hash.split(":")[0] !== "#remote") { var s = document.createElement("script"); s.src = "${src}"; document.head.appendChild(s); }</script>`)
+      },
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
@@ -221,6 +237,7 @@ export default defineConfig(({ mode }) => {
         devOptions: { enabled: false },
       }),
       readerOwnManifest(),
+      noOfflineCopyForRemote(),
     ],
     // Pages: the team app, the Nau Mpro reader at /nau-mpro/, Scripture at /scripture/ and the Bunong Bible at /nau-brah-ndu-ngoi/ (/bible/ only redirects there),
     // plus Pastor at /pastor/ and NauBrah Live at /live/

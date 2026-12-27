@@ -1,11 +1,10 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 
 // A shared verse link (/v/JHN.3.16) that an older offline copy of the team app caught: send it on to the Bible reader
 const sharedVerse = /^\/v\/([^/?#]+)/.exec(location.pathname)
 if (sharedVerse) location.replace(`/nau-brah-ndu-ngoi/?v=${sharedVerse[1]}`)
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
 import { startInstallTracking } from "./reader/install";
 import { startVisitLogging } from './lib/visits'
 import { startFacebookReturn } from './lib/facebook'
@@ -16,9 +15,12 @@ startAuthSync()
 // Back from Facebook sign-in: hand the Facebook token to the server and put the page's #route back
 startFacebookReturn()
 
+// The phone remote opens on its own, so a phone that scans the code does not download the whole team app
+const App = lazy(() => (location.hash.split(":")[0] === "#remote" ? import('./RemoteApp.tsx') : import('./App.tsx')))
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}><App /></Suspense>
   </StrictMode>,
 )
 

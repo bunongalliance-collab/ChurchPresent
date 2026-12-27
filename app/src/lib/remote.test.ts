@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshness, isNewerCommand, sameOrder, screenAlive, sectionsFor, stateFor, tapDue } from "./remote";
+import { isNewerCommand, sameOrder, screenAlive, sectionsFor, stateFor, stateKey, tapDue } from "./remote";
 import type { ProjDeck, ProjSlide } from "../pages/Projector";
 
 const slide = (label?: string, text = "word"): ProjSlide => ({ rows: [text], label } as ProjSlide);
@@ -68,12 +68,12 @@ describe("sectionsFor", () => {
   });
 });
 
-describe("freshness", () => {
-  it("is live under 10 seconds, slow to 30 seconds, then gone", () => {
-    expect(freshness(9999, 0)).toBe("live");
-    expect(freshness(10000, 0)).toBe("slow");
-    expect(freshness(29999, 0)).toBe("slow");
-    expect(freshness(30000, 0)).toBe("gone");
+describe("stateKey", () => {
+  const at = { index: 3, blackout: false, waiting: false, logo: false, clear: false, locked: false };
+  it("is the same for the same place, and changes with the slide and with every switch", () => {
+    expect(stateKey({ ...at })).toBe(stateKey(at));
+    const others = [{ index: 4 }, { blackout: true }, { waiting: true }, { logo: true }, { clear: true }, { locked: true }];
+    expect(new Set([at, ...others.map((o) => ({ ...at, ...o }))].map(stateKey)).size).toBe(7);
   });
 });
 

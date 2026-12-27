@@ -5,6 +5,7 @@
 //   to send its slides to the church's live channel
 // - the church's live channel: the screen window sends each slide change on it, and the Live page follows it
 import { useCallback, useEffect, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
 export const LIVE_KEY = "liveService";
@@ -43,6 +44,35 @@ export function serviceDateLabel(iso: string): string {
 
 // The channel the screen window and the Live page share for one church (the church id is public, as it is in the Nau Mpro App)
 export const liveChannel = (churchId: string) => `church-live-${churchId}`;
+
+// Did the database refuse the private channel (its rules are missing or say no)? Any other failure, such as a dropped
+// connection, is tried again by Supabase itself.
+export const refused = (message: string | undefined) => /unauthori[sz]ed|permission/i.test(message ?? "");
+
+// Joins the church's live channel. It is private: only the church's signed-in team can send or listen
+// (supabase/live-channel-private.sql). Until that file is run the database refuses private channels, so both sides use
+// the open channel, as before. Returns the function that leaves the channel.
+export function joinLiveChannel(churchId: string, wire: (ch: RealtimeChannel) => void, onJoined: (ch: RealtimeChannel) => void): () => void {
+  const sb = supabase;
+  if (!sb) return () => {};
+  let left = false;
+  let current: RealtimeChannel | null = null;
+  const join = (isPrivate: boolean) => {
+    const ch = sb.channel(liveChannel(churchId), { config: { private: isPrivate, broadcast: { self: false } } });
+    current = ch;
+    wire(ch);
+    ch.subscribe((status, err) => {
+      if (left || current !== ch) return;
+      if (status === "SUBSCRIBED") onJoined(ch);
+      else if (status === "CHANNEL_ERROR" && isPrivate && refused(err?.message)) {
+        current = null;
+        void sb.removeChannel(ch).then(() => { if (!left) join(false); });
+      }
+    });
+  };
+  join(true);
+  return () => { left = true; if (current) void sb.removeChannel(current); };
+}
 
 // Reads what was saved for this computer; anything damaged or incomplete counts as "no service"
 export function parseLocalService(raw: string | null): LocalService | null {
