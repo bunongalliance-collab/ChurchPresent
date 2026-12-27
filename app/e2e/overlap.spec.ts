@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pickSlate } from "./pick-slate";
 
 // Nothing on a phone may sit on top of the open menu, and controls in the top bars may not run into each other.
 test.use({ permissions: ["camera", "microphone"], launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] } });
@@ -53,9 +54,10 @@ for (const width of [360, 412]) {
     await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
     await page.setViewportSize({ width, height: 780 });
     await page.goto("/#live");
-    await expect(page.getByRole("button", { name: /^Intro slate:/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Safe grid" })).toBeVisible();
     expect(await overlaps(page, ".st-top > *")).toEqual([]);
     await page.getByRole("button", { name: "Start recording" }).tap();
+    await pickSlate(page, "No slate");
     await expect(page.getByLabel("Recording time")).toBeVisible();
     expect(await overlaps(page, ".st-top > *")).toEqual([]);
   });

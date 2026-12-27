@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pickSlate } from "./pick-slate";
 
 // The Live page's bar at the bottom, the families of looks, and the message when the camera is off (phone and desktop).
 test.use({
@@ -27,6 +28,7 @@ test.describe("with a camera", () => {
     await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
     await open(page);
     await page.getByRole("button", { name: "Start recording" }).click();
+    await pickSlate(page, "No slate");
     const stop = page.getByRole("button", { name: "Stop recording" });
     await expect(stop).toBeVisible();
     await expect(page.getByLabel("Recording time")).toHaveText(/^0:00:0[1-9]/);

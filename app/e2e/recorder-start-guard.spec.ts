@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-// A double click on Start must open one save dialog, not two.
+// A double click on Record, and on a slate, must open one save dialog, not two.
 test.use({
   permissions: ["camera", "microphone"],
   launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
 });
 
-test("a double click on Start opens one save dialog", async ({ page }) => {
+test("a double click on Record and on a slate opens one save dialog", async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __saveCalls: number; showSaveFilePicker: unknown };
     w.__saveCalls = 0;
@@ -25,6 +25,9 @@ test("a double click on Start opens one save dialog", async ({ page }) => {
   const start = page.getByRole("button", { name: "Start recording" }).first();
   await expect(start).toBeEnabled({ timeout: 15000 });
   await start.dblclick();
+  // The second click is not an answer: the question stays open
+  await page.waitForTimeout(600);
+  await page.getByRole("dialog", { name: "Start with a slate?" }).getByRole("button", { name: /^No slate/ }).dblclick();
   await expect(page.getByRole("button", { name: "Stop recording" }).first()).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => (window as unknown as { __saveCalls: number }).__saveCalls)).toBe(1);
   await page.getByRole("button", { name: "Stop recording" }).first().click();

@@ -73,12 +73,18 @@
 .studio .rc-safe { position: absolute; inset: 5%; border: 1px dashed rgb(255 255 255 / 0.65); pointer-events: none; }
 .studio .rc-safe::after { content: ""; position: absolute; inset: 5.6%; border: 1px dashed rgb(255 255 255 / 0.4); }
 .rc-camoff { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: var(--sunken); color: var(--text); text-align: center; }
+/* After Stop: over the picture until the file is finished, then the file name for a few seconds */
+.rc-saving { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: rgb(0 0 0 / 0.93); color: #fff; text-align: center; }
+.studio .rc-saving strong { font: 700 18px/1.3 var(--font-ui); color: inherit; }
+.studio .rc-saving p { margin: 0; max-width: 46ch; font-size: 13px; line-height: 1.4; color: inherit; overflow-wrap: anywhere; }
+.rc-saving-n { font-variant-numeric: tabular-nums; }
+.rc-saving-bar { width: min(240px, 70%); height: 6px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
+.rc-saving-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent); animation: rc-saving 1.4s ease-in-out infinite alternate; }
+@keyframes rc-saving { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .rc-saving-bar i { width: 100%; animation: none; opacity: 0.6; } }
 .rc-camoff p { margin: 0; max-width: 46ch; }
 .st-tools { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 960px; margin: 0 auto; }
 .studio:not(#x) .st-chip { flex: none; min-height: 44px !important; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
-/* The slate button: each tap goes Off, Full, Simple. Fixed width, so the row stays still while the name changes */
-.studio:not(#x) .rc-slate-chip { display: grid; align-content: center; justify-items: center; width: 74px; padding: 0 4px; line-height: 1.2; }
-.rc-slate-chip > span:first-child { font-weight: 400; }
 .studio:not(#x) .st-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--on-soft); }
 .st-meter { flex: 1 1 40px; min-width: 32px; max-width: 160px; margin-left: auto; display: grid; gap: 4px; }
 .st-meter > div { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
@@ -199,6 +205,13 @@
 .rc-help :is(ol, ul) { margin: 0; padding-left: 20px; }
 .rc-help li { margin-bottom: 6px; }
 .rc-help-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* Record asks which slate: three large choices, near the thumb on a phone */
+.studio .rc-ask-slate .rc-help { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.studio:not(#x) .rc-slate-pick { display: grid; justify-content: start; justify-items: start; gap: 2px; width: 100%; min-height: 60px !important; padding: 8px 14px; text-align: left; }
+.rc-slate-pick strong { font-size: 16px; font-weight: 700; }
+.rc-slate-pick span { font-size: 13px; font-weight: 400; color: var(--muted); }
+@media (max-width: 899px) { .studio .rc-ask-slate { align-items: flex-end; padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
 
 /* Phone: the pages menu sits at the right, where the app's navbar keeps its menu button */
 @media (max-width: 899px) {

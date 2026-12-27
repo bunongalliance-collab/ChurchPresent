@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pickSlate } from "./pick-slate";
 
 // The studio shell fits one screen at every size: nothing scrolls but the open tab, and nothing runs off the side.
 test.use({
@@ -48,6 +49,7 @@ test("9:16 changes the picture, and is locked while recording", async ({ page })
   await shape.click();
   await expect.poll(size).toEqual([1920, 1080]);
   await page.getByRole("button", { name: "Start recording" }).click();
+  await pickSlate(page, "No slate");
   await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
   await expect(shape).toBeDisabled();
   await page.getByRole("button", { name: "Stop recording" }).click();

@@ -11,7 +11,7 @@ test("the intro switch track is visible off and on, in light and dark", async ({
     }, scheme);
     await page.reload();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const sw = page.getByRole("switch", { name: "Intro slate" });
+    const sw = page.getByRole("switch", { name: "Lower the mic in the intro" });
     await sw.scrollIntoViewIfNeeded();
     const bg = () => sw.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe(scheme);
