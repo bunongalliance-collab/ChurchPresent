@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pickSlate } from "./pick-slate";
 import { stubPrograms } from "./program-stub";
 
 // NauBrah Live (/live/): the Live page as its own installable app. The sign-in and the churches are answered here
@@ -94,6 +95,7 @@ test("closing the app while recording asks first", async ({ page }) => {
   const asks = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
   expect(await asks()).toBe(false);
   await page.getByRole("button", { name: "Start recording" }).click();
+  await pickSlate(page, "No slate");
   await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
   expect(await asks()).toBe(true);
 });

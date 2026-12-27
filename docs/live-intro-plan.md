@@ -4,7 +4,7 @@ Status: **draft, awaiting approval.** No app code changed yet.
 
 ## Decisions (confirmed by you)
 
-- **Two slate types** for video: (A) **Full slate**: church name, verse text, reference, date, image, pastor name. (B) **Simple slate**: church name and date only.
+- **Two slate types** for video: (A) **Pastor slate** (first called Full): church name, verse text, reference, date, image, pastor name. (B) **Standard slate** (first called Simple): church name and date only.
 - **Designs:** the four styles (Editorial Broadcast, Cinema Letterbox, Kinetic Split, Glass Lower-Glow) are used for both slate types. The Thumbnail page's layouts and engine are **not** used.
 - **Long text:** the verse text is fitted to the slate. If it is too long, it is cut with "…" at the last whole word that fits. Nothing is shrunk below a readable size.
 - **Scripture source:** the first passage in the Scripture list (top of the list, however it was added). Only that passage's sentences feed the thumbnail and slate, nothing after. If the study has more passages, the rest are ignored for the slate. No merging of references.
@@ -165,7 +165,7 @@ Stages 0–4 are built. Stage 5 (final checks and report) is still open.
 - `intro.ts`: first passage from the Scripture list, text fitting with "…", timing, date, settings.
 - `intro-draw.ts`: draws the four styles.
 - `components/SlateChoices.tsx`: the style picker (four small pictures, drawn by the same code).
-- `Recorder.tsx`: the Intro card (on/off, Full or Simple, style, pastor, Intro seconds, Fade seconds, Preview Slate). The draw loop uses `overlayState`. Preview hides the lower third, and stops when recording or Go live starts.
+- `Recorder.tsx`: the Intro card (Pastor or Standard; Record asks which one, or none; style, pastor, Intro seconds, Fade seconds, Preview Slate). The draw loop uses `overlayState`. Preview hides the lower third, and stops when recording or Go live starts.
 - File name: `<reference> - <pastor> - <yyyy-mm-dd>.<ext>` when a passage is on the Scripture list; otherwise the old name.
 
 **Stage 3: ducking.**

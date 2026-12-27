@@ -37,7 +37,7 @@ test("the phone intro switch has a 44px touch area", async ({ page }) => {
   test.skip(test.info().project.name !== "phone", "phone layout only");
   await page.goto("/#live");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const sw = page.locator(".rc-p-intro").getByRole("switch", { name: "Intro slate" });
+  const sw = page.locator(".rc-p-intro").getByRole("switch", { name: "Lower the mic in the intro" });
   await sw.scrollIntoViewIfNeeded();
   await expect(sw).toBeVisible();
   const b = (await sw.boundingBox())!;
@@ -46,5 +46,5 @@ test("the phone intro switch has a 44px touch area", async ({ page }) => {
     const el = document.elementFromPoint(x, y);
     return el?.closest("button.rc-switch")?.getAttribute("aria-labelledby") ?? null;
   }, { x: b.x + b.width / 2, y: b.y + b.height / 2 + 19 });
-  expect(hit).toBe("rc-intro-label");
+  expect(hit).toBe("rc-intro-duck-label");
 });

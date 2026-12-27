@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { stubPrograms } from "./program-stub";
 
-// The intro slate card on the Live page: switch, type, style, seconds, Preview Slate, and the Program dropdown.
+// The intro slate card on the Live page: microphone switch, type, style, seconds, Preview Slate, and the Program dropdown.
 test.use({
   permissions: ["camera", "microphone"],
   launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
@@ -14,9 +14,10 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
   await page.goto("/#live");
   await page.evaluate(() => localStorage.removeItem("recorderIntro"));
   await page.reload();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const card = page.locator(".rc-p-intro");
   await expect(card).toHaveCount(1); // one card, phone or desktop layout
-  const sw = card.getByRole("switch", { name: "Intro slate" });
+  const sw = card.getByRole("switch", { name: "Lower the mic in the intro" });   // Record asks which slate, so the card has no on/off
   await expect(sw).toHaveAttribute("aria-checked", "false");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
@@ -25,8 +26,9 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
   await card.locator("#rc-intro-sec").fill("12");
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200))); // the save runs on change
   await page.reload(); // a fresh visit: the settings come back from this browser
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const again = page.locator(".rc-p-intro");
-  await expect(again.getByRole("switch", { name: "Intro slate" })).toHaveAttribute("aria-checked", "true");
+  await expect(again.getByRole("switch", { name: "Lower the mic in the intro" })).toHaveAttribute("aria-checked", "true");
   await expect(again.getByRole("radio", { name: "Glass Lower-Glow" })).toHaveAttribute("aria-checked", "true");
   await expect(again.locator("#rc-intro-type")).toHaveValue("simple");
   await expect(again.locator("#rc-intro-sec")).toHaveValue("12");
@@ -36,6 +38,7 @@ test("the intro card is there, starts off, and keeps its settings after leaving"
 test("the four style pictures show, and tapping one selects it", async ({ page }) => {
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const card = page.locator(".rc-p-intro");
   const radios = card.getByRole("radio");
   await expect(radios).toHaveCount(4);
@@ -57,6 +60,7 @@ test("Preview Slate turns on, says so, and Stop Preview turns it off", async ({ 
   page.on("pageerror", (e) => errors.push(e.message));
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const card = page.locator(".rc-p-intro");
   const btn = card.getByRole("button", { name: "Preview Slate" });
   await expect(btn).toHaveAttribute("aria-pressed", "false");
@@ -101,6 +105,7 @@ test("on a phone the card fits the screen width and its controls are on screen",
   test.skip(test.info().project.name !== "phone", "phone layout only");
   await stubPrograms(page);
   await page.goto("/#live");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   const card = page.locator(".rc-p-intro");
   await card.scrollIntoViewIfNeeded();
   const vw = page.viewportSize()!.width;
@@ -115,9 +120,9 @@ test("on a phone the card fits the screen width and its controls are on screen",
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("the Program dropdown is in the intro card", async ({ page }) => {
+test("the Program dropdown is on the page, outside Settings", async ({ page }) => {
   await stubPrograms(page);
   await page.goto("/#live");
   await expect(page.locator("#rc-program")).toHaveCount(1);
-  await expect(page.locator(".rc-p-intro #rc-program")).toBeVisible();
+  await expect(page.locator(".rc-left #rc-program")).toBeVisible();
 });

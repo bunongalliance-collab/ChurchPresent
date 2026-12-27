@@ -76,7 +76,7 @@ describe("drawSlate", () => {
     expect(ref && ref.size).toBeGreaterThanOrEqual(40);
   });
 
-  it("the Simple slate still shows the church name and date only", () => {
+  it("the Standard slate still shows the church name and date only", () => {
     const texts = draw({ type: "simple" }).map((t) => t.text);
     expect(texts).toContain("Montagnard Bunong Alliance Church");
     expect(texts).toContain("24 DECEMBER 2026");

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pickSlate } from "./pick-slate";
 import { stubPrograms } from "./program-stub";
 
 // The church's name on the Live page's video screens: from the church chosen in the navbar, wrapped when long.
@@ -141,6 +142,7 @@ test("a rename while the intro slate records waits for the next recording", asyn
   const db = await start(page, [A]);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("church.name"))).toBe(A.name);
   await page.getByRole("button", { name: "Start recording" }).click();
+  await pickSlate(page, "Standard");
   await expect.poll(async () => (await words(page)).text).toContain(A.name);
   db.churches = [{ id: A.id, name: "Renamed Church" }];
   await page.evaluate(async () => { const m = await import(/* @vite-ignore */ `${"/src/lib/church.ts"}`); await m.reloadChurches(); });

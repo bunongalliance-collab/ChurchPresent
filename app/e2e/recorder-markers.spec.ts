@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pickSlate } from "./pick-slate";
 
 // Markers and the poster: Add marker counts up while recording; Stop saves the marker list and a poster beside the recording.
 test.use({
@@ -18,6 +19,7 @@ test("markers are counted while recording, and Stop saves the marker file and th
   const start = page.getByRole("button", { name: "Start recording" }).first();
   await expect(start).toBeEnabled({ timeout: 15000 });
   await start.click();
+  await pickSlate(page, "Standard");
   const marker = page.getByRole("button", { name: /Add marker/ }).first();
   await expect(marker).toBeVisible();
   await marker.click();

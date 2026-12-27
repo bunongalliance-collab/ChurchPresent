@@ -13,7 +13,7 @@ import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
-import { introFileBase, nextSlate, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
 import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
@@ -59,6 +59,13 @@ const size = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e
 
 // The Recorder (#recorder) and the Live page (#live) are the same tool. The Live page follows the church's running
 // service by default, with no pairing code; the Recorder page keeps the choice it was last set to.
+// The choices when Record is pressed. "full" and "simple" are the saved names of the Pastor and Standard slates.
+const SLATE_PICKS: { label: string; hint: string; type: IntroSettings["type"] | null }[] = [
+  { label: "Pastor", hint: "Verse, date and pastor", type: "full" },
+  { label: "Standard", hint: "Church name and date", type: "simple" },
+  { label: "No slate", hint: "Starts on the camera", type: null },
+];
+
 export default function Recorder({ page = "recorder" }: { page?: "recorder" | "live" } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -170,6 +177,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [bytes, setBytes] = useState(0);
   const [saved, setSaved] = useState("");
   const [recError, setRecError] = useState("");
+  const [askSlate, setAskSlate] = useState(false);   // Record asks which slate first; one tap starts the recording
+  const askedAtRef = useRef(0);
+  const justAsked = () => performance.now() - askedAtRef.current < 400;   // the second tap of a double tap on Record is not an answer
+  // After Stop: the file is being finished ("saving", for as long as the browser takes), then "Saved" for a few seconds
+  const [saving, setSaving] = useState<{ since: number; done: string } | null>(null);
+  useEffect(() => {
+    if (!saving?.done) return;
+    const t = window.setTimeout(() => setSaving(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [saving]);
 
   // Go Live: sends the picture to the church computer's relay, which sends it to Facebook
   const liveRef = useRef<LiveHandle | null>(null);
@@ -215,7 +232,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // A screen goes on air at once, except while recording or streaming: then the person is asked first. Take off never asks.
   function requestCard(kind: HoldKind, solid: boolean) {
     const on = videoCard === kind && (kind !== "welcome" || cardSolid === solid);
-    if (!on && (rec || liveState.kind === "live" || liveState.kind === "connecting")) { setAskCard({ kind, solid }); return; }
+    if (!on && ((rec && !saving) || liveState.kind === "live" || liveState.kind === "connecting")) { setAskCard({ kind, solid }); return; }
     showCard(kind, solid);
   }
   useEffect(() => () => liveRef.current?.stop(), []);
@@ -520,12 +537,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   // A second click while the save dialog is open must not open a second dialog
   const startingRef = useRef(false);
-  async function start() {
+  async function start(slate: IntroSettings) {
     if (startingRef.current || recRef.current) return;
     startingRef.current = true;
-    try { await startRecording(); } finally { startingRef.current = false; }
+    setAskSlate(false); setSaving(null);
+    setIntro(slate);
+    try { await startRecording(slate); } finally { startingRef.current = false; }
   }
-  async function startRecording() {
+  async function startRecording(slate: IntroSettings) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     setRecError(""); setSaved("");
@@ -540,7 +559,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setSaved("");
     const stream = canvas.captureStream(fps);
     // Ducking runs only with an intro and the Duck option on. Otherwise the microphone tracks go in exactly as before.
-    const duck = intro.on && intro.duck && audioStream.current ? makeDuck(audioStream.current) : null;
+    const duck = slate.on && slate.duck && audioStream.current ? makeDuck(audioStream.current) : null;
     duckRef.current = duck; duckedRef.current = false;
     (duck ? duck.tracks : audioStream.current?.getAudioTracks() ?? []).forEach((t) => stream.addTrack(t));
     let mr: MediaRecorder;
@@ -560,14 +579,18 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       sink.write(e.data).catch(() => setRecError("Writing to the file failed (is the drive full?). Stop and start a new recording."));
     };
     mr.onstop = async () => {
+      setSaving((s) => s ?? { since: Date.now(), done: "" });   // also when the browser ended the recording by itself
       // Read the markers, poster and name now, before anything else can change them
       const markers = markersRef.current.slice();
       const poster = posterRef.current;
       const base = recBaseRef.current;
       const startedAt = recStartedRef.current ?? new Date();
       stream.getVideoTracks().forEach((t) => t.stop()); // the canvas track only; the camera and sound keep running
-      try { await sink.close(); setSaved(sink.direct ? `Saved as ${sink.name}.` : `${sink.name} was downloaded (check your Downloads folder).`); }
-      catch { setRecError("The file could not be finished. Part of the recording may be missing."); }
+      try {
+        await sink.close();
+        const done = sink.direct ? `Saved as ${sink.name}.` : `${sink.name} was downloaded (check your Downloads folder).`;
+        setSaved(done); setSaving((s) => ({ since: s?.since ?? Date.now(), done }));
+      } catch { setSaving(null); setRecError("The file could not be finished. Part of the recording may be missing."); }
       recRef.current = null; sinkRef.current = null; recStartRef.current = null;
       // Marker list and poster, saved beside the recording under the same name
       if (markers.length) saveText(`${base}.markers.json`, markersJson(sink.name, startedAt, markers));
@@ -595,7 +618,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   }
 
   function stop() {
-    if (recRef.current?.state !== "inactive") recRef.current?.stop();
+    if (!recRef.current || recRef.current.state === "inactive") return;
+    setSaving({ since: Date.now(), done: "" });   // shown at the first tap, before the browser answers
+    recRef.current.stop();
   }
 
   function goLive() {
@@ -665,7 +690,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
 
 
-  const slateName = !intro.on ? "Off" : intro.type === "full" ? "Full" : "Simple";
+  const finishing = !!rec && !!saving;   // stopped, and the file is not finished yet
   const slateNote = !intro.program
     ? "No program chosen: the slate shows the church name and date."
     : source === undefined ? "Loading the verse…"
@@ -686,11 +711,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </span>
         </div>
       )}
-      {saved && <div className="rc-msg" role="status"><span>{saved}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setSaved("")}>×</button></div>}
+      {saved && !saving && <div className="rc-msg" role="status"><span>{saved}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setSaved("")}>×</button></div>}
       {mismatch && <div className="rc-msg rc-warn" role="status"><span>Presenter is showing <b>{svcLabel(mismatch.presenter)}</b>; your open program is <b>{svcLabel(mismatch.openProgram)}</b> (lower third still follows presenter).</span></div>}
     </>
   );
-  const hasMessages = !!recError || !!saved || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
+  const hasMessages = !!recError || (!!saved && !saving) || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
 
   const helpDialog = helpOpen && (
     <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
@@ -726,6 +751,28 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   );
 
 
+  // Record asks one thing: which slate. A tap on a choice starts the recording; Cancel, Escape or outside does not.
+  const slateDialog = askSlate && !rec && (
+    <div className="rc-help-wrap rc-ask-slate" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setAskSlate(false); } }}>
+      <div className="rc-help-scrim" onClick={() => { if (!justAsked()) setAskSlate(false); }} />
+      <div className="rc-help" role="dialog" aria-modal="true" aria-labelledby="rc-ask-slate-h" tabIndex={-1}>
+        <h2 id="rc-ask-slate-h">Start with a slate?</h2>
+        <p className="st-hint">Tap one and the recording starts.</p>
+        {SLATE_PICKS.map((c) => {
+          const last = c.type ? intro.on && intro.type === c.type : !intro.on;
+          return (
+            <button key={c.label} type="button" className="st-btn rc-slate-pick" autoFocus={last}
+              onClick={() => !justAsked() && void start(c.type ? { ...intro, on: true, type: c.type } : { ...intro, on: false })}>
+              <strong>{c.label}</strong><span>{c.hint}</span>
+            </button>
+          );
+        })}
+        {!passage && <p className="st-hint">{slateNote}</p>}
+        <button type="button" className="st-btn" onClick={() => { if (!justAsked()) setAskSlate(false); }}>Cancel</button>
+      </div>
+    </div>
+  );
+
   const ready = (ok: boolean, name: string) => (
     <span><i className={`st-pf${ok ? " ok" : ""}`} aria-hidden="true" />{name}<span className="sr-only">{ok ? " ready" : " not ready"}</span></span>
   );
@@ -739,9 +786,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <h1>{page === "live" ? "Live" : "Recorder"}</h1>
         {!rec && liveState.kind !== "live" && <span className="st-pill"><i aria-hidden="true" />{liveState.kind === "connecting" ? "Connecting" : "Standby"}</span>}
         {liveState.kind === "live" && <span className="st-pill red"><i aria-hidden="true" />LIVE <span role="timer" aria-label="Time live">{clock(liveNow - liveState.since)}</span></span>}
-        {rec && <span className="st-pill red"><i aria-hidden="true" />REC</span>}
+        {rec && !finishing && <span className="st-pill red"><i aria-hidden="true" />REC</span>}
+        {finishing && <span className="st-pill"><i aria-hidden="true" />SAVING</span>}
         <span className="st-src">{sourceName}</span>
-        <span className="st-timer" aria-label="Recording time">{rec ? clock(now - rec.start) : "0:00:00"}{rec && <small> · {size(bytes)}</small>}</span>
+        <span className="st-timer" aria-label="Recording time">{rec ? clock((finishing ? saving.since : now) - rec.start) : "0:00:00"}{rec && <small> · {size(bytes)}</small>}</span>
         {session && <NotificationBell />}
       </header>
       {navOpen && (
@@ -751,6 +799,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
       )}
       {helpDialog}
+      {slateDialog}
       {hasMessages && <div className="st-msgs">{messages}</div>}
       <datalist id="rc-member-names">{memberNames.map((n) => <option key={n} value={n} />)}</datalist>
 
@@ -773,6 +822,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
               </div>
             </div>
             {guides && <div className="rc-safe" aria-hidden="true" />}
+            {saving && (
+              <div className="rc-saving" role="status">
+                <strong>{saving.done ? "Recording saved" : "Saving your recording…"}</strong>
+                {saving.done ? <p>{saving.done}</p> : <>
+                  <span className="rc-saving-bar" aria-hidden="true"><i /></span>
+                  <p>Keep this page open. A long video can take a while.</p>
+                  <p className="rc-saving-n" aria-live="off">{size(bytes)} · {clock(Math.max(0, now - saving.since))}</p>
+                </>}
+              </div>
+            )}
             {camError && (
               <div className="rc-camoff">
                 <p role="alert">{camError}</p>
@@ -783,7 +842,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
         <div className="st-tools">
           <button type="button" className="st-chip" disabled={!!rec || inputs.video.length < 2} onClick={flipCamera}>Flip cam</button>
-          <button type="button" className={`st-chip rc-slate-chip${intro.on ? " on" : ""}`} aria-label={`Intro slate: ${slateName}. Tap to change`} onClick={() => setIntro(nextSlate)}><span>Slate</span><span aria-live="polite">{slateName}</span></button>
           <button type="button" className={`st-chip${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? "Muted. Turn the mic on" : "Mic on. Mute the mic"} disabled={!meterStream} onClick={toggleMute}>{muted ? "Muted" : "Mic on"}</button>
           <button type="button" className={`st-chip${vertical ? " on" : ""}`} aria-pressed={vertical} aria-label={vertical ? "9:16 vertical picture. Change to 16:9" : "16:9 picture. Change to 9:16 vertical"} disabled={busy} onClick={() => setVertical((v) => !v)}>{vertical ? "9:16" : "16:9"}</button>
           <button type="button" className={`st-chip${guides ? " on" : ""}`} aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
@@ -924,29 +982,27 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <div className="st-switch-row">
           <div>
             <h2 className="st-title" id="rc-intro-label">Intro slate</h2>
-            <p className="st-hint">Plays at the start of the recording. Never on Go live.</p>
+            <p className="st-hint">Record asks which slate to use. Never on Go live.</p>
           </div>
-          <button type="button" role="switch" className="rc-switch" aria-checked={intro.on} aria-labelledby="rc-intro-label"
-            onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}><span aria-hidden="true" /></button>
         </div>
         <p className="st-hint" role="status">{slateNote}</p>
         <label htmlFor="rc-intro-type">Slate</label>
-        <select id="rc-intro-type" value={intro.type} onChange={(e) => setIntro((s) => ({ ...s, type: e.target.value === "simple" ? "simple" : "full" }))}>
-          <option value="full">Full: verse, reference, date and pastor</option>
-          <option value="simple">Simple: church name and date</option>
+        <select id="rc-intro-type" value={intro.type} disabled={!!rec} onChange={(e) => setIntro((s) => ({ ...s, type: e.target.value === "simple" ? "simple" : "full" }))}>
+          <option value="full">Pastor: verse, reference, date and pastor</option>
+          <option value="simple">Standard: church name and date</option>
         </select>
         <span className="st-field" id="rc-intro-style-label">Style</span>
         <SlateChoices type={intro.type} style={intro.style} pastor={pastor} passage={passage} date={slateDate(new Date())} church={church}
-          onPick={(style) => setIntro((s) => ({ ...s, style }))} />
+          disabled={!!rec} onPick={(style) => setIntro((s) => ({ ...s, style }))} />
         <div className="st-grid2">
           <div>
             <label htmlFor="rc-intro-sec">Intro seconds</label>
-            <input id="rc-intro-sec" type="number" min={1} max={60} value={intro.introSec}
+            <input id="rc-intro-sec" type="number" disabled={!!rec} min={1} max={60} value={intro.introSec}
               onChange={(e) => setIntro((s) => ({ ...s, introSec: Math.min(60, Math.max(1, Number(e.target.value) || 1)) }))} />
           </div>
           <div>
             <label htmlFor="rc-intro-fade">Fade seconds</label>
-            <input id="rc-intro-fade" type="number" min={0.2} max={5} step={0.2} value={intro.fadeSec}
+            <input id="rc-intro-fade" type="number" disabled={!!rec} min={0.2} max={5} step={0.2} value={intro.fadeSec}
               onChange={(e) => setIntro((s) => ({ ...s, fadeSec: Math.min(5, Math.max(0.2, Number(e.target.value) || 0.2)) }))} />
           </div>
         </div>
@@ -955,7 +1011,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             <h3 className="st-title" id="rc-intro-duck-label">Lower the mic in the intro</h3>
             <p className="st-hint">The microphone is quieter while the slate plays. Recording only.</p>
           </div>
-          <button type="button" role="switch" className="rc-switch" aria-checked={intro.duck} aria-labelledby="rc-intro-duck-label"
+          <button type="button" role="switch" className="rc-switch" aria-checked={intro.duck} aria-labelledby="rc-intro-duck-label" disabled={!!rec}
             onClick={() => setIntro((s) => ({ ...s, duck: !s.duck }))}><span aria-hidden="true" /></button>
         </div>
         <button type="button" className={`st-btn${preview ? " st-on" : ""}`} aria-pressed={preview} disabled={!!rec}
@@ -1069,10 +1125,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <div className="st-actions" role="group" aria-label="Recording controls">
           <button type="button" className={`st-btn${hidden ? "" : " st-on"}`} aria-pressed={!hidden} title="Show or hide the lower third (H or L)" onClick={() => setHidden((v) => !v)}>Lower 3rd</button>
           <button type="button" className="st-btn" onClick={snap}>Snap</button>
-          {rec && <button type="button" className="st-btn rc-marker" onClick={addMarker} aria-label={`Add marker${markerCount ? ` (${markerCount})` : ""}`}>Marker{markerCount ? ` (${markerCount})` : ""}</button>}
-          {rec
+          {rec && !finishing && <button type="button" className="st-btn rc-marker" onClick={addMarker} aria-label={`Add marker${markerCount ? ` (${markerCount})` : ""}`}>Marker{markerCount ? ` (${markerCount})` : ""}</button>}
+          {finishing
+            ? <button type="button" className="st-btn st-rec" disabled><i className="sq" aria-hidden="true" />Saving…</button>
+            : rec
             ? <button type="button" className="st-btn st-rec on" onClick={stop} aria-label="Stop recording"><i className="sq" aria-hidden="true" />Stop</button>
-            : <button type="button" className="st-btn st-rec" onClick={start} disabled={!!camError} aria-label="Start recording"><i aria-hidden="true" />Record</button>}
+            : <button type="button" className="st-btn st-rec" onClick={() => { askedAtRef.current = performance.now(); setAskSlate(true); }} disabled={!!camError} aria-haspopup="dialog" aria-label="Start recording"><i aria-hidden="true" />Record</button>}
           {streaming
             ? <button type="button" className="st-btn st-live" onClick={endLive}>{liveState.kind === "live" ? "Stop live" : "Connecting…"}</button>
             : <button type="button" className="st-btn st-accent" onClick={askLive} disabled={!!camError || liveConfirm}>Go live</button>}

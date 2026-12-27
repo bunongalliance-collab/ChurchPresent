@@ -1,5 +1,6 @@
 // The intro slate for the Recorder: four emerald designs (the approved sample), two types.
-// Full: church name, verse, reference and date, pastor name. Simple: church name and date only.
+// Pastor (saved as "full"): church name, verse, reference and date, pastor name.
+// Standard (saved as "simple"): church name and date only.
 // Stage 2a: the pure parts (first passage, fitting text, timing, layout numbers). The drawing comes next.
 
 export type SlateStyle = "broadcast" | "letterbox" | "split" | "glass";
@@ -115,12 +116,6 @@ export function readIntro(storage: Pick<Storage, "getItem"> = localStorage): Int
 
 export function writeIntro(s: IntroSettings, storage: Pick<Storage, "setItem"> = localStorage) {
   try { storage.setItem(INTRO_KEY, JSON.stringify(s)); } catch { /* storage blocked */ }
-}
-
-// One tap on the Slate button: off, then Full, then Simple, then off again. The design is picked in Settings.
-export function nextSlate(s: IntroSettings): IntroSettings {
-  if (!s.on) return { ...s, on: true, type: "full" };
-  return s.type === "full" ? { ...s, type: "simple" } : { ...s, on: false };
 }
 
 const clampNum = (v: unknown, lo: number, hi: number, dflt: number) =>
