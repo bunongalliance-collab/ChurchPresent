@@ -126,6 +126,7 @@ const INSTALL_APPS = [
   { app: "nau-mpro", label: "Nau Mpro" },
   { app: "church-tools", label: "NauBrah" },
   { app: "scripture", label: "Scripture" },
+  { app: "live", label: "NauBrah Live" },
 ];
 const appLabel = (a: string) => INSTALL_APPS.find((x) => x.app === a)?.label ?? a;
 

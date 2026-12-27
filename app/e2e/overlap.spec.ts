@@ -53,7 +53,7 @@ for (const width of [360, 412]) {
     await page.addInitScript(() => { delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker; });
     await page.setViewportSize({ width, height: 780 });
     await page.goto("/#live");
-    await expect(page.getByRole("switch", { name: "Intro slate" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Intro slate:/ })).toBeVisible();
     expect(await overlaps(page, ".st-top > *")).toEqual([]);
     await page.getByRole("button", { name: "Start recording" }).tap();
     await expect(page.getByLabel("Recording time")).toBeVisible();

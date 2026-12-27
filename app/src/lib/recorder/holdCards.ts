@@ -5,8 +5,10 @@
 // the warm light breathes behind the centre, and a light band sweeps across the frame.
 import { wrapLines } from "./lowerText";
 import type { WelcomeLines } from "./welcomeText";
+import { fitName } from "./fitName";
 
-export type HoldKind = "welcome" | "logo" | "burgundy"; // burgundy: the 2026 Welcome card, drawn by BurgundyWelcome
+export type HoldKind = "welcome" | "logo";
+// The projector's Welcome screen still shows this fixed name; the Live page passes the church's own
 export const CHURCH_NAME = "Montagnard Bunong Alliance Church";
 const PEACE_VI = "Bình An Trên Đất";
 const PEACE_BU = "Đăp Mpăn Ta Neh Ntu";
@@ -21,6 +23,7 @@ const TAU = Math.PI * 2;
 export interface HoldOptions {
   age: number;          // ms since this card came on: drives the words' rise-in
   now: number;          // ms on the shared clock: drives the slow loops (star, shimmer, flakes, sweep, glow)
+  church?: string;                // the church's name; empty shows none
   logo?: HTMLImageElement | null; // the Logo card's picture; without one the church name shows
   backdropAlpha?: number;         // 0-1: how solid the dark background is; below 1, what is behind the card shows through
   text?: WelcomeLines;             // the Program's words for the Welcome card (Recorder); without them the fixed wording shows
@@ -267,7 +270,10 @@ function drawWelcomeText(ctx: CanvasRenderingContext2D, W: number, H: number, u:
     titlePx -= 0.2 * u; ctx.font = `700 ${titlePx}px ${SERIF}`; lines = wrapLines(ctx, w.heading, 80 * u);
   }
   const titleLh = titlePx * 1.05;
-  const hKicker = 1.9 * u * 1.3, hStar = 2.4 * u, hTitle = lines.length * titleLh, hDate = 2.8 * u * 1.3, hChurch = 2.8 * u * 1.3, hDiv = Math.max(1, s);
+  const hKicker = 1.9 * u * 1.3, hStar = 2.4 * u, hTitle = lines.length * titleLh, hDate = 2.8 * u * 1.3, hDiv = Math.max(1, s);
+  const churchFont = (px: number) => `400 ${px}px ${SERIF}`;
+  const church = fitName(ctx, o.church ?? "", 84 * u, 2.8 * u, churchFont, 2, 0.04);
+  const churchLh = church.px * 1.3, hChurch = church.lines.length * churchLh;
   const total = hKicker + 2.2 * u + hStar + 2.4 * u + hTitle + 2.4 * u + hDiv + 2.4 * u + hDate + 0.6 * u + hChurch;
   let y = (H - total) / 2;
   const put = (delayMs: number, draw: (dy: number) => void) => {
@@ -309,7 +315,7 @@ function drawWelcomeText(ctx: CanvasRenderingContext2D, W: number, H: number, u:
   y += hDiv + 2.4 * u;
   line(w.date, `italic 500 ${2.8 * u}px ${SERIF}`, 2.8 * u, GOLD, y, hDate, 1200);
   y += hDate + 0.6 * u;
-  line(CHURCH_NAME, `400 ${2.8 * u}px ${SERIF}`, 2.8 * u, SOFT, y, hChurch, 1500, 0.04);
+  church.lines.forEach((ln, i) => line(ln, churchFont(church.px), church.px, SOFT, y + i * churchLh, churchLh, 1500, 0.04));
 }
 
 // Logo card: the church logo, or the church name when no logo image is loaded, with the name under the logo
@@ -323,23 +329,24 @@ function drawLogo(ctx: CanvasRenderingContext2D, W: number, H: number, u: number
     const maxW = 46 * u, maxH = H * 0.4;
     const k = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
     const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
-    const nameH = 4.6 * u * 1.3, gap = 3 * u;
+    ctx.textAlign = "center";
+    const name = fitName(ctx, o.church ?? "", 84 * u, 4.6 * u, (px) => `700 ${px}px ${SERIF}`);
+    const lh = name.px * 1.3, nameH = name.lines.length * lh, gap = nameH ? 3 * u : 0;
     const top = (H - (ih + gap + nameH)) / 2 + r.dy;
     ctx.drawImage(img, cx - iw / 2, top, iw, ih);
-    ctx.font = `700 ${4.6 * u}px ${SERIF}`; ctx.fillStyle = CREAM; ctx.textAlign = "center";
-    ctx.fillText(CHURCH_NAME, cx, top + ih + gap + nameH / 2 + 4.6 * u * 0.36);
+    ctx.fillStyle = CREAM;
+    name.lines.forEach((ln, i) => ctx.fillText(ln, cx, top + ih + gap + i * lh + lh / 2 + name.px * 0.36));
   } else {
-    ctx.font = `700 ${6.8 * u}px ${SERIF}`; ctx.fillStyle = CREAM; ctx.textAlign = "center";
-    const lines = wrapLines(ctx, CHURCH_NAME, 80 * u);
-    const lh = 6.8 * u * 1.05, top = (H - lines.length * lh) / 2 + r.dy;
-    lines.forEach((ln, i) => ctx.fillText(ln, cx, top + i * lh + lh / 2 + 6.8 * u * 0.36));
+    ctx.fillStyle = CREAM; ctx.textAlign = "center";
+    const { lines, px } = fitName(ctx, o.church ?? "", 80 * u, 6.8 * u, (p) => `700 ${p}px ${SERIF}`);
+    const lh = px * 1.05, top = (H - lines.length * lh) / 2 + r.dy;
+    lines.forEach((ln, i) => ctx.fillText(ln, cx, top + i * lh + lh / 2 + px * 0.36));
   }
   ctx.restore();
 }
 
 // Draws one full-screen card over the whole W x H canvas. Call it every frame.
 export function drawHoldCard(ctx: CanvasRenderingContext2D, W: number, H: number, kind: HoldKind, o: HoldOptions): void {
-  if (kind === "burgundy") return; // drawn by BurgundyWelcome (it keeps its own star state)
   const u = W / 100, s = H / 1080;
   const t = o.now / 1000;
   ctx.save();

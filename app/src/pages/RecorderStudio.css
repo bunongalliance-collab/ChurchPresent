@@ -76,6 +76,9 @@
 .rc-camoff p { margin: 0; max-width: 46ch; }
 .st-tools { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 960px; margin: 0 auto; }
 .studio:not(#x) .st-chip { flex: none; min-height: 44px !important; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* The slate button: each tap goes Off, Full, Simple. Fixed width, so the row stays still while the name changes */
+.studio:not(#x) .rc-slate-chip { display: grid; align-content: center; justify-items: center; width: 74px; padding: 0 4px; line-height: 1.2; }
+.rc-slate-chip > span:first-child { font-weight: 400; }
 .studio:not(#x) .st-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--on-soft); }
 .st-meter { flex: 1 1 40px; min-width: 32px; max-width: 160px; margin-left: auto; display: grid; gap: 4px; }
 .st-meter > div { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { firstPassage, fitWords, slateFrame, slateDate, frameScale, readFirstPassage } from "./intro";
+import { firstPassage, fitWords, slateFrame, slateDate, frameScale, readFirstPassage, nextSlate, DEFAULT_INTRO } from "./intro";
 
 // Width of a line: 10 units per character (a fixed-width stand-in for the real font)
 const measure = (s: string) => s.length * 10;
@@ -96,5 +96,15 @@ describe("frameScale", () => {
   it("is 1 at 1920 wide and proportional", () => {
     expect(frameScale(1920)).toBe(1);
     expect(frameScale(960)).toBe(0.5);
+  });
+});
+
+describe("nextSlate", () => {
+  it("goes Off, Full, Simple, Off, keeping the design and the other settings", () => {
+    let s = { ...DEFAULT_INTRO, introSec: 7, type: "simple", style: "glass" } as typeof DEFAULT_INTRO;
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) { s = nextSlate(s); seen.push(s.on ? s.type : "off"); }
+    expect(seen).toEqual(["full", "simple", "off", "full"]);
+    expect(s).toMatchObject({ introSec: 7, style: "glass" });
   });
 });

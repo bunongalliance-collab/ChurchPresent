@@ -10,7 +10,8 @@ test("the intro switch track is visible off and on, in light and dark", async ({
       localStorage.setItem("recorderIntro", JSON.stringify({ on: false, duck: false, type: "simple", style: "glass", pastor: "", introSec: 1, fadeSec: 0.2 }));
     }, scheme);
     await page.reload();
-    const sw = page.getByRole("switch", { name: "Intro slate" }).first();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const sw = page.getByRole("switch", { name: "Intro slate" });
     await sw.scrollIntoViewIfNeeded();
     const bg = () => sw.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe(scheme);

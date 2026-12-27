@@ -12,8 +12,6 @@ export const SLATE_STYLES: { id: SlateStyle; label: string }[] = [
   { id: "glass", label: "Glass Lower-Glow" },
 ];
 
-export const CHURCH_LINE = "Montagnard Bunong Alliance Church";
-
 // ---- The first passage of the Scripture list ----
 // The Scripture page keeps the open study in sessionStorage under "scriptureDraft": { slides: [...] } (same tab).
 // Only the first passage slide counts, and only its own text (no later passages). Rows are joined with spaces.
@@ -117,6 +115,12 @@ export function readIntro(storage: Pick<Storage, "getItem"> = localStorage): Int
 
 export function writeIntro(s: IntroSettings, storage: Pick<Storage, "setItem"> = localStorage) {
   try { storage.setItem(INTRO_KEY, JSON.stringify(s)); } catch { /* storage blocked */ }
+}
+
+// One tap on the Slate button: off, then Full, then Simple, then off again. The design is picked in Settings.
+export function nextSlate(s: IntroSettings): IntroSettings {
+  if (!s.on) return { ...s, on: true, type: "full" };
+  return s.type === "full" ? { ...s, type: "simple" } : { ...s, on: false };
 }
 
 const clampNum = (v: unknown, lo: number, hi: number, dflt: number) =>

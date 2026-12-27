@@ -22,6 +22,12 @@ const CURRENT_KEY = "church.current";
 const readCurrent = () => { try { return localStorage.getItem(CURRENT_KEY); } catch { return null; } };
 const writeCurrent = (id: string) => { try { localStorage.setItem(CURRENT_KEY, id); } catch { /* storage blocked */ } };
 
+// The chosen church's name, kept in this browser so the video screens have it before the first load and offline
+const NAME_KEY = "church.name";
+const readName = () => { try { return localStorage.getItem(NAME_KEY) ?? ""; } catch { return ""; } };
+const writeName = (name: string) => { try { if (name) localStorage.setItem(NAME_KEY, name); else localStorage.removeItem(NAME_KEY); } catch { /* storage blocked */ } };
+export const churchName = (s: ChurchState) => s.current?.name ?? readName();
+
 let state: ChurchState = { ready: !supabase, session: null, churches: [], current: null, requests: [], siteAdmin: false, missing: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<ChurchState>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
@@ -38,13 +44,14 @@ export function reloadChurches(): Promise<void> {
     // Another account (or nobody) is now signed in on this browser: set the last account's browser work aside,
     // bring back this account's, and reload so every page reads it
     if (switchAccountData(session?.user.id ?? "signed-out")) { window.location.reload(); return; }
-    if (!session) { set({ ready: true, session: null, churches: [], current: null, requests: [], siteAdmin: false }); return; }
+    if (!session) { writeName(""); set({ ready: true, session: null, churches: [], current: null, requests: [], siteAdmin: false }); return; }
     await sb.rpc("claim_invites");   // join churches that invited this email
     const [mine, reqs, admin] = await Promise.all([sb.rpc("my_churches"), sb.rpc("my_requests"), sb.rpc("is_site_admin")]);
     const missing = !!mine.error && /my_churches|function|schema cache/i.test(mine.error.message);
     const churches = (mine.data ?? []) as Church[];
     const current = pick(churches, readCurrent());
     if (current) writeCurrent(current.id);
+    if (!mine.error) writeName(current?.name ?? "");   // offline or an error: the last name stays
     set({ ready: true, session, churches, current, requests: (reqs.data ?? []) as ChurchState["requests"], siteAdmin: admin.data === true, missing });
   })().finally(() => { loading = null; });
   return loading;
@@ -54,6 +61,7 @@ export function switchChurch(id: string) {
   const c = state.churches.find((x) => x.id === id);
   if (!c) return;
   writeCurrent(id);
+  writeName(c.name);
   set({ current: c });
 }
 

@@ -3095,7 +3095,7 @@ html body .ct-app .hm h1:not(#hm-x) { margin: 0; font: 700 clamp(2rem, 4.6vw, 3r
 /* Above everything that floats on a page (format rail 30, its flyout 41, Add to Presentation 50), so the menu covers them; dialogs start at 100 */
 .tn-top { position: sticky; top: 0; z-index: 60; padding-top: env(safe-area-inset-top, 0px); background: var(--panel); border-bottom: 1px solid var(--sunken); font-family: var(--font-ui); }
 .tn-bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
-.tn-top a.tn-brand { display: inline-flex; align-items: center; font-weight: 700; color: var(--accent-text); text-decoration: none; white-space: nowrap; font-size: 1rem; padding: 6px 2px; }
+.tn-top :is(a, span).tn-brand { display: inline-flex; align-items: center; font-weight: 700; color: var(--accent-text); text-decoration: none; white-space: nowrap; font-size: 1rem; padding: 6px 2px; }
 .tn-sep { width: 1px; height: 22px; background: var(--sunken); margin: 0 2px; }
 .tn-grow { flex: 1; }
 .tn-popwrap { position: relative; }
@@ -5407,3 +5407,8 @@ html body .fr-row .fr-colours .fr-group + .fr-group { padding-left: 8px; border-
   html body .ct-app .sc .sc-passage-row input::placeholder { font-size: 13px; }
   html body:has(> .fc-bar) .lv2-lyrics-field .lv2-empty-hint { left: 60px; }
 }
+
+/* The installed Live app (/live/): the navbar's link to the full app, in place of Apps */
+.tn-top a.tn-full { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 8px; color: var(--text); font-weight: 600; font-size: 0.92rem; text-decoration: none; white-space: nowrap; }
+.tn-top a.tn-full:hover { background: var(--sunken); }
+@media (max-width: 859px) { .tn-top a.tn-full { display: none; } }

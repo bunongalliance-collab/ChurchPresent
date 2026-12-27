@@ -30,6 +30,12 @@ describe("install count", () => {
     expect(sb.calls[0].url).toContain("on_conflict=install_id");
   });
 
+  it("counts NauBrah Live under its own name", async () => {
+    const sb = fakeSupabase();
+    await recordInstall({ ...base, headers, body: { installId: "live-abcdef12", how: "home screen", app: "live" } as never, fetchImpl: sb.fetchImpl });
+    expect(sb.rows[0]).toMatchObject({ app: "live" });
+  });
+
   it("refuses a missing or odd install id, and drops an unknown 'how'", async () => {
     const sb = fakeSupabase();
     expect((await recordInstall({ ...base, headers, body: {}, fetchImpl: sb.fetchImpl })).status).toBe(400);

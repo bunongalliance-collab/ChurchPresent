@@ -6,21 +6,20 @@ import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
-import { useChurch } from "../lib/church";
+import { churchName, useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
 import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
-import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
+import { introFileBase, nextSlate, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
 import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
 import { overlayState } from "../lib/recorder/overlayState";
 import { makeDuck, type Duck } from "../lib/recorder/audioDuck";
 import { captionMarker, manualMarker, markersJson, saveFile, saveText, type Marker } from "../lib/recorder/markers";
-import { BurgundyWelcome } from "../lib/recorder/holdBurgundy";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
@@ -42,7 +41,6 @@ const SCREENS: { kind: HoldKind; solid: boolean; label: string }[] = [
   { kind: "logo", solid: false, label: "Logo screen" },
   { kind: "welcome", solid: false, label: "Welcome screen" },
   { kind: "welcome", solid: true, label: "Welcome (full screen)" },
-  { kind: "burgundy", solid: false, label: "Welcome" },
 ];
 
 
@@ -102,6 +100,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // Following the presentation: on this computer, on another one through the presenter's pairing code, or the church's service
   const churchState = useChurch();
   const churchId = churchState.current?.id ?? "";
+  const church = churchName(churchState);   // on the video screens and the intro slate
   const followOf = (v: unknown): FollowMode => (v === "code" || v === "church" ? v : "local");
   const [follow, setFollow] = useState<FollowMode>(() => (page === "live" ? "church" : followOf(readPrefs().follow)));
   const [code, setCode] = useState(() => cleanCode(readPrefs().code));
@@ -126,6 +125,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const passage: SlatePassage | null = source ? { reference: source.reference, text: source.text } : null;
   const pastor = source?.pastor ?? "";
   const recStartRef = useRef<number | null>(null);   // performance.now() when the recording started
+  const recChurchRef = useRef("");   // the church name this recording started with (or the first one to load): a later change waits for the next one
   const previewStartRef = useRef(0);
   const duckRef = useRef<Duck | null>(null);   // the microphone gain for this recording (null = microphone unchanged)
   const duckedRef = useRef(false);
@@ -136,7 +136,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const posterRef = useRef<string | null>(null);
   const recBaseRef = useRef("");
   const recStartedRef = useRef<Date | null>(null);
-  const slateRef = useRef({ intro, preview, passage, pastor, live: false, date: "", recStart: null as number | null, caption: null as { title: string; subtitle: string } | null });
+  const slateRef = useRef({ intro, preview, passage, pastor, church, live: false, date: "", recStart: null as number | null, caption: null as { title: string; subtitle: string } | null });
   useEffect(() => { writeIntro(intro); }, [intro]);
   // The program list, once. Today's program, or the next one coming up, is picked when nothing is chosen yet.
   useEffect(() => {
@@ -196,9 +196,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // A screen waiting for a yes/no while live or recording
   const [askCard, setAskCard] = useState<{ kind: HoldKind; solid: boolean } | null>(null);
   const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
-  const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean; text?: WelcomeLines }>({ kind: null, since: 0, solid: false });
+  const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean; church: string; text?: WelcomeLines }>({ kind: null, since: 0, solid: false, church: "" });
   const logoImg = useRef<HTMLImageElement | null>(null);
-  const burgundy = useRef(new BurgundyWelcome());
   useEffect(() => {
     const im = new Image();
     im.onload = () => { logoImg.current = im; };
@@ -211,7 +210,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setVideoCard(next);
     setCardSolid(solid);
     // The Welcome words are fixed when the card goes on air, so a Program that loads later does not change them
-    cardRef.current = { kind: next, since: performance.now(), solid, text: next === "welcome" ? welcomeLines(source ? { title: source.title, date: source.date } : null, welcomeCustom, new Date()) : undefined };
+    cardRef.current = { kind: next, since: performance.now(), solid, church, text: next === "welcome" ? welcomeLines(source ? { title: source.title, date: source.date } : null, welcomeCustom, new Date()) : undefined };
   }
   // A screen goes on air at once, except while recording or streaming: then the person is asked first. Take off never asks.
   function requestCard(kind: HoldKind, solid: boolean) {
@@ -311,7 +310,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : captionAt(outline, screen.index, cues);
   const live = useRef(caption);
   live.current = caption;
-  slateRef.current = { intro, preview, passage, pastor, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
+  slateRef.current = { intro, preview, passage, pastor, church, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
     caption: caption ? { title: caption.title, subtitle: caption.subtitle ?? "" } : null };
 
 
@@ -473,7 +472,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       if (st === "record-intro" || st === "preview-slate") {
         const frame = st === "record-intro" ? introFrame!
           : slateFrame(((t - previewStartRef.current) / 1000) % sl.intro.introSec, sl.intro.introSec, sl.intro.fadeSec);
-        drawSlate(ctx, W, H, { style: sl.intro.style, type: sl.intro.type, passage: sl.passage, pastor: sl.pastor, date: sl.date, alpha: frame.alpha, progress: frame.progress, t: t / 1000 });
+        drawSlate(ctx, W, H, { style: sl.intro.style, type: sl.intro.type, passage: sl.passage, pastor: sl.pastor, date: sl.date, church: st === "record-intro" ? (recChurchRef.current ||= sl.church) : sl.church, alpha: frame.alpha, progress: frame.progress, t: t / 1000 });
         return;
       }
       // The camera picture, filled to the frame and cropped at the edges if the camera is not 16:9
@@ -489,17 +488,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         }
       };
       const card = cardRef.current;
-      // The 2026 Welcome card fades in and out, so it keeps drawing for a second after it is taken off
-      if (card.kind === "burgundy" || (!card.kind && burgundy.current.visible)) {
-        drawCamera();
-        burgundy.current.draw(ctx, W, H, t, card.kind === "burgundy");
-        return;
-      }
       if (card.kind) {
         // The operator's card covers the camera. The Welcome card lets the camera show through its background.
         if (card.kind === "welcome" && !card.solid) drawCamera();
         drawHoldCard(ctx, W, H, card.kind, {
-          age: t - card.since, now: t, logo: logoImg.current, text: card.text,
+          age: t - card.since, now: t, church: (card.church ||= sl.church), logo: logoImg.current, text: card.text,
           backdropAlpha: card.kind === "welcome" && !card.solid ? WELCOME_CAMERA_BACKDROP : 1,
         });
         return;
@@ -584,6 +577,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     };
     mr.start(1000); // a piece every second, written to the file as it comes
     setNow(Date.now());
+    recChurchRef.current = slateRef.current.church;
     recStartRef.current = performance.now();
     recStartedRef.current = new Date();
     recBaseRef.current = base ?? sink.name.replace(/\.[^.]+$/, "");
@@ -671,6 +665,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
 
 
+  const slateName = !intro.on ? "Off" : intro.type === "full" ? "Full" : "Simple";
   const slateNote = !intro.program
     ? "No program chosen: the slate shows the church name and date."
     : source === undefined ? "Loading the verse…"
@@ -788,7 +783,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
         <div className="st-tools">
           <button type="button" className="st-chip" disabled={!!rec || inputs.video.length < 2} onClick={flipCamera}>Flip cam</button>
-          <button type="button" role="switch" className={`st-chip${intro.on ? " on" : ""}`} aria-checked={intro.on} onClick={() => setIntro((s) => ({ ...s, on: !s.on }))}>Intro slate</button>
+          <button type="button" className={`st-chip rc-slate-chip${intro.on ? " on" : ""}`} aria-label={`Intro slate: ${slateName}. Tap to change`} onClick={() => setIntro(nextSlate)}><span>Slate</span><span aria-live="polite">{slateName}</span></button>
           <button type="button" className={`st-chip${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? "Muted. Turn the mic on" : "Mic on. Mute the mic"} disabled={!meterStream} onClick={toggleMute}>{muted ? "Muted" : "Mic on"}</button>
           <button type="button" className={`st-chip${vertical ? " on" : ""}`} aria-pressed={vertical} aria-label={vertical ? "9:16 vertical picture. Change to 16:9" : "16:9 picture. Change to 9:16 vertical"} disabled={busy} onClick={() => setVertical((v) => !v)}>{vertical ? "9:16" : "16:9"}</button>
           <button type="button" className={`st-chip${guides ? " on" : ""}`} aria-pressed={guides} onClick={() => setGuides((v) => !v)}>Safe grid</button>
@@ -941,7 +936,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           <option value="simple">Simple: church name and date</option>
         </select>
         <span className="st-field" id="rc-intro-style-label">Style</span>
-        <SlateChoices type={intro.type} style={intro.style} pastor={pastor} passage={passage} date={slateDate(new Date())}
+        <SlateChoices type={intro.type} style={intro.style} pastor={pastor} passage={passage} date={slateDate(new Date())} church={church}
           onPick={(style) => setIntro((s) => ({ ...s, style }))} />
         <div className="st-grid2">
           <div>

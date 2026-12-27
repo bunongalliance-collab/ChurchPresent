@@ -20,6 +20,8 @@ function fakeCtx() {
   return { ctx: ctx as unknown as CanvasRenderingContext2D, texts };
 }
 
+const church = "Example Church of Hope";
+
 describe("welcome card (Christmas 2026)", () => {
   it("shows the Christmas line, the church name and the peace greetings", () => {
     const { ctx, texts } = fakeCtx();
@@ -54,15 +56,22 @@ describe("welcome card (Christmas 2026)", () => {
 describe("logo card", () => {
   it("shows the church name when no logo image is loaded", () => {
     const { ctx, texts } = fakeCtx();
-    drawHoldCard(ctx, 1920, 1080, "logo", { age: 5_000, now: 5_000, logo: null });
-    expect(texts.join(" ")).toContain("Montagnard Bunong");
+    drawHoldCard(ctx, 1920, 1080, "logo", { age: 5_000, now: 5_000, logo: null, church });
+    expect(texts.join(" ")).toBe(church);
   });
 
   it("draws the logo picture and the name under it when an image is loaded", () => {
     const { ctx, texts } = fakeCtx();
     const img = { naturalWidth: 400, naturalHeight: 300 } as unknown as HTMLImageElement;
-    drawHoldCard(ctx, 1920, 1080, "logo", { age: 5_000, now: 5_000, logo: img });
-    expect(texts).toContain(CHURCH_NAME);
+    drawHoldCard(ctx, 1920, 1080, "logo", { age: 5_000, now: 5_000, logo: img, church });
+    expect(texts).toEqual([church]);
+  });
+
+  it("shows no name, and never another church's, when there is none", () => {
+    const { ctx, texts } = fakeCtx();
+    drawHoldCard(ctx, 1920, 1080, "logo", { age: 5_000, now: 5_000, logo: null });
+    drawHoldCard(ctx, 1920, 1080, "welcome", { age: 9_000, now: 9_000, text: { heading: "Welcome", date: "Today", kicker: "WELCOME" } });
+    expect(texts.join(" ")).not.toContain(CHURCH_NAME);
   });
 });
 
@@ -70,8 +79,8 @@ describe("welcome card with the Program's words", () => {
   const text = { heading: "Christmas Service", date: "Sunday 27 December 2026", kicker: "WELCOME" };
   it("shows the title as the big line, then the date and the church name", () => {
     const { ctx, texts } = fakeCtx();
-    drawHoldCard(ctx, 1920, 1080, "welcome", { age: 10_000, now: 10_000, text });
-    expect(texts).toEqual(expect.arrayContaining(["WELCOME", "Christmas Service", "Sunday 27 December 2026", CHURCH_NAME]));
+    drawHoldCard(ctx, 1920, 1080, "welcome", { age: 10_000, now: 10_000, text, church });
+    expect(texts).toEqual(expect.arrayContaining(["WELCOME", "Christmas Service", "Sunday 27 December 2026", church]));
     expect(texts).not.toContain("Welcome to");
     expect(texts).not.toContain("Peace on Earth");
   });

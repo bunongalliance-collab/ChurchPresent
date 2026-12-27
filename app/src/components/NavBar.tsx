@@ -29,9 +29,13 @@ const PAGES: { href: string; label: string; divider?: boolean }[] = [
   { href: "#notes", label: "Notes" },
   { href: "#team", label: "Team" },
 ];
+// The installed Live app (/live/, src/live/main.tsx) shows only Live: no page tabs, and a link to the full app instead of Apps
+const LIVE_APP = typeof window !== "undefined" && /^\/live(\/|$)/.test(window.location.pathname);
+const FULL_APP = <>Open full app <span aria-hidden="true">↗</span></>;
 const APPS = [
   { href: "/nau-mpro/", label: "Nau Mpro App" },
   { href: "/nau-brah-ndu-ngoi/", label: "Nau Brah Ndu Ngơi" },
+  { href: "/live/", label: "NauBrah Live" },
 ];
 
 // The sign-in form opens at the end of the phone menu, below the fold: bring it into view
@@ -121,7 +125,7 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
     <>
       <header className={`tn-top${center ? " tn-top-centre" : ""}`}>
         <div className="tn-bar">
-          <a className="tn-brand" href="#" title="NauBrah home">NauBrah</a>
+          {LIVE_APP ? <span className="tn-brand">NauBrah Live</span> : <a className="tn-brand" href="#" title="NauBrah home">NauBrah</a>}
           {cur && (
             <>
               <span className="tn-sep" aria-hidden="true" />
@@ -152,7 +156,7 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
             </>
           )}
           <span className="tn-grow" />
-          <div className="tn-popwrap tn-apps">
+          {LIVE_APP ? <a className="tn-textbtn tn-full" href="/#lyrics-v2" target="_blank" rel="noopener">{FULL_APP}</a> : <div className="tn-popwrap tn-apps">
             <button type="button" className="tn-textbtn" aria-haspopup="menu" aria-expanded={pop === "apps"} onClick={() => setPop(pop === "apps" ? "" : "apps")}>Apps<Chevron /></button>
             {pop === "apps" && (
               <div className="tn-pop tn-right" role="menu">
@@ -160,7 +164,7 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
                 {APPS.map((a) => <a key={a.href} role="menuitem" href={a.href} target="_blank" rel="noopener" onClick={() => setPop("")}>{a.label} <span aria-hidden="true">↗</span></a>)}
               </div>
             )}
-          </div>
+          </div>}
           {session && <NotificationBell />}
           <button type="button" className="tn-icon tn-theme" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
             {theme === "dark"
@@ -201,8 +205,9 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
             )}
             {cur && church.churches.length <= 1 && <p className="tn-sheet-church">{cur.name}</p>}
             <nav aria-label="Pages">
-              {pages.map((p) => <a key={p.href} href={p.href} aria-current={isCurrent(p.href) ? "page" : undefined}>{p.label}{counts(p.href)}</a>)}
-              {APPS.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noopener">{a.label} <span aria-hidden="true">↗</span></a>)}
+              {LIVE_APP && <a href="/#lyrics-v2" target="_blank" rel="noopener">{FULL_APP}</a>}
+              {!LIVE_APP && pages.map((p) => <a key={p.href} href={p.href} aria-current={isCurrent(p.href) ? "page" : undefined}>{p.label}{counts(p.href)}</a>)}
+              {!LIVE_APP && APPS.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noopener">{a.label} <span aria-hidden="true">↗</span></a>)}
             </nav>
             {/* On a page with its own control in the bar (the Lyric steps), the bell moves here so it still opens on phones */}
             {center && session && (
@@ -219,7 +224,7 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
         )}
       </header>
 
-      <nav className="tn-tabs" aria-label="Pages">
+      {!LIVE_APP && <nav className="tn-tabs" aria-label="Pages">
         <ul>
           {pages.map((p) => (
             <li key={p.href} className={p.divider ? "tn-div" : undefined}>
@@ -227,7 +232,7 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
             </li>
           ))}
         </ul>
-      </nav>
+      </nav>}
 
       <div className="tn-end" aria-hidden="true" />
       {session && <WelcomeBanner />}
