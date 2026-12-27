@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
-import { saveChurchId } from "../lib/church";
+import { useChurch } from "../lib/church";
 import { loadProgramData } from "../lib/programList";
 import { buildProgramDeck } from "../lib/serviceDeck";
 import { cleanCode } from "../lib/recorder/follow";
@@ -42,6 +42,9 @@ async function loadService(church: string): Promise<{ deck?: ProjDeck; problem?:
 
 export default function RemotePresenter() {
   const code = codeFromHash();
+  // Wait for the sign-in and church state to load before deciding the church (the first read is empty)
+  const churchState = useChurch();
+  const church = churchState.current?.status === "active" ? churchState.current.id : null;
   const [typed, setTyped] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [deck, setDeck] = useState<ProjDeck | null>(null);
@@ -61,8 +64,7 @@ export default function RemotePresenter() {
 
   // Load the program on the screen (again on "Try again")
   useEffect(() => {
-    if (code.length !== CODE_LEN) return;
-    const church = saveChurchId();
+    if (code.length !== CODE_LEN || !churchState.ready) return;
     if (!church) { setProblem("Sign in to the church first, then open this page again."); return; }
     let gone = false;
     setLoading(true); setProblem("");
@@ -72,7 +74,7 @@ export default function RemotePresenter() {
       if (r.deck) setDeck(r.deck); else setProblem(r.problem ?? "");
     });
     return () => { gone = true; };
-  }, [code, attempt]);
+  }, [code, attempt, church, churchState.ready]);
 
   useEffect(() => {
     const up = () => setOnline(true), down = () => setOnline(false);
@@ -144,6 +146,7 @@ export default function RemotePresenter() {
       </div>
     );
   }
+  if (!churchState.ready) return <div className="projector-message" role="status">Loading the program…</div>;
   if (loading) return <div className="projector-message" role="status">Loading the program…</div>;
   if (problem) {
     return (
