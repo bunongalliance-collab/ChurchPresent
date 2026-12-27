@@ -25,9 +25,12 @@ function elapsed(ms: number) {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
-export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {} }: {
+export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {}, remote }: {
   deck: ProjDeck; state: PresenterState; connected: boolean; send: (cmd: string, arg?: number) => void; phoneAt?: number;
   locked?: boolean; phones?: number; onLock?: (on: boolean) => void;
+  // On another computer: the pairing code of the screen it drives, and a warning to show. The buttons that act on this
+  // computer (open the screen, make a new code, choose a logo) are left out, because the screen is not here.
+  remote?: { code: string; notice: string };
 }) {
   const { index, blackout, waiting, logo, clear } = state;
   const total = deck.slides.length;
@@ -58,7 +61,8 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
 
   // Phone remote: scan the QR code (or open the link) on a phone to control the screen from anywhere in the room
   const [showPhone, setShowPhone] = useState(false);
-  const [code, setCode] = useState(getRemoteCode);
+  const [ownCode, setCode] = useState(getRemoteCode);
+  const code = remote?.code ?? ownCode;
   const link = remoteUrl(code);
   const qr = useMemo(() => qrSvg(link), [link]);
   const phoneOn = now - phoneAt < 10000;
@@ -83,7 +87,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         <span className={`prv-conn${connected ? " on" : ""}`}>
           <span className="prv-dot" aria-hidden="true" />{connected ? "Screen connected" : "Screen not connected"}
         </span>
-        {!connected && (
+        {!connected && !remote && (
           <span className="prv-open">
             <button type="button" className="secondary small" onClick={() => openAudience(true)}>Show on second screen</button>
             <button type="button" className="secondary small" onClick={() => openAudience(false)}>Open screen window</button>
@@ -92,7 +96,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         <button type="button" className={`secondary small prv-phone-btn${phoneOn ? " on" : ""}`} aria-expanded={showPhone} onClick={() => setShowPhone((v) => !v)}>
           {phoneOn ? "Phone connected" : "Phone remote"}
         </button>
-        <button type="button" className="secondary small" title="Open the presenter view on another computer (enter the code from this screen)" onClick={() => window.open(`${window.location.origin}${import.meta.env.BASE_URL}#projector:remote:`, "_blank", "noopener")}>Presenter view</button>
+        {!remote && <button type="button" className="secondary small" title="Open the presenter view on another computer (enter the code from this screen)" onClick={() => window.open(`${window.location.origin}${import.meta.env.BASE_URL}#projector:remote:`, "_blank", "noopener")}>Presenter view</button>}
         <button type="button" className={`secondary small prv-pastor-btn${pastorMode ? " on" : ""}`} aria-pressed={pastorMode} onClick={togglePastorMode} title="During a passage, show its reference and parts large, and fold the order of worship">
           Pastor mode
         </button>
@@ -106,6 +110,8 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
           <span className="prv-tl">Clock</span>
           <span className="prv-tv">{new Date(now).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
         </span>
+        {/* Always there on another computer, so a screen reader announces the words when they appear */}
+        {remote && <p className="prv-notice" role="status">{remote.notice}</p>}
       </header>
 
       {showPhone && (
@@ -120,15 +126,16 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
             <p className="prv-phone-link"><a href={link} target="_blank" rel="noopener">{link}</a></p>
             <p className="prv-phone-code">Pairing code <strong>{code.replace(/(.{4})/, "$1 ")}</strong></p>
             {!supabase && <p className="prv-warn">The phone remote needs the database settings, which this copy of the app does not have.</p>}
-            <p className={`prv-phone-status${phoneOn ? " on" : ""}`}>{phoneOn ? "A phone is connected." : connected ? "Waiting for a phone…" : "Open the screen window first: the phone talks to it."}</p>
-            <p className="prv-phone-count">{phones === 0 ? "No phones heard in the last minute." : `${phones} phone${phones === 1 ? "" : "s"} heard in the last minute.`}</p>
+            {/* Only the operator's computer counts the phones */}
+            {!remote && <p className={`prv-phone-status${phoneOn ? " on" : ""}`}>{phoneOn ? "A phone is connected." : connected ? "Waiting for a phone…" : "Open the screen window first: the phone talks to it."}</p>}
+            {!remote && <p className="prv-phone-count">{phones === 0 ? "No phones heard in the last minute." : `${phones} phone${phones === 1 ? "" : "s"} heard in the last minute.`}</p>}
             <div className="prv-phone-actions">
               <button type="button" className={`secondary small prv-lock${locked ? " on" : ""}`} aria-pressed={locked} onClick={() => onLock(!locked)} disabled={!connected}>{locked ? "Unlock phone remote" : "Lock phone remote"}</button>
               <button type="button" className="secondary small" onClick={() => void navigator.clipboard?.writeText(link)}>Copy link</button>
-              <button type="button" className="secondary small" onClick={() => {
+              {!remote && <button type="button" className="secondary small" onClick={() => {
                 if (phones > 0 && !window.confirm(`${phones} phone${phones === 1 ? "" : "s"} paired with this code will stop working. Make a new code?`)) return;
                 setCode(newRemoteCode());
-              }} title="Phones paired with the old code stop working">New code</button>
+              }} title="Phones paired with the old code stop working">New code</button>}
               <button type="button" className="secondary small" onClick={() => setShowPhone(false)}>Close</button>
             </div>
           </div>
@@ -202,21 +209,21 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
       <footer className="prv-foot">
         {!connected && (
           <p className="prv-offline" role="status">
-            <span>The screen is not open. Next, Back and the other buttons work once it is.</span>
-            <button type="button" className="primary small" onClick={() => openAudience(false)}>Open screen</button>
+            <span>{remote ? "The operator's screen is not answering. The buttons work once its window is open on their computer." : "The screen is not open. Next, Back and the other buttons work once it is."}</span>
+            {!remote && <button type="button" className="primary small" onClick={() => openAudience(false)}>Open screen</button>}
           </p>
         )}
         <button type="button" className="secondary prv-big" onClick={() => send("prev")} disabled={!connected || index === 0}>← Previous</button>
         <button type="button" className="primary prv-big prv-nextbtn" onClick={() => send("next")} disabled={!connected || index >= total - 1}>Next →</button>
         <span className="prv-grow" />
         <button type="button" className={`secondary prv-mode${blackout ? " on" : ""}`} aria-pressed={blackout} onClick={() => send("blackout")} disabled={!connected}>Black screen (B)</button>
-        <button type="button" className={`secondary prv-mode${logo ? " on" : ""}`} aria-pressed={logo} onClick={() => send("logo")} disabled={!connected} title={hasLogo ? undefined : "Choose a logo image below; until then the church name shows"}>Logo screen (L)</button>
+        <button type="button" className={`secondary prv-mode${logo ? " on" : ""}`} aria-pressed={logo} onClick={() => send("logo")} disabled={!connected} title={hasLogo || remote ? undefined : "Choose a logo image below; until then the church name shows"}>Logo screen (L)</button>
         <button type="button" className={`secondary prv-mode${waiting ? " on" : ""}`} aria-pressed={waiting} onClick={() => send("waiting")} disabled={!connected}>Welcome screen (W)</button>
         <button type="button" className={`secondary prv-mode${clear ? " on" : ""}`} aria-pressed={clear} onClick={() => send("clear")} disabled={!connected}>Clear text (C)</button>
-        <label className="prv-logo-pick">
+        {!remote && <label className="prv-logo-pick">
           {hasLogo ? "Change logo" : "Choose logo"}
           <input type="file" accept="image/*" onChange={(e) => chooseLogo(e.target.files?.[0])} />
-        </label>
+        </label>}
       </footer>
       <section className="prv-keys" aria-label="Shortcut keys">
         <span className="prv-keys-h">Shortcut keys</span>

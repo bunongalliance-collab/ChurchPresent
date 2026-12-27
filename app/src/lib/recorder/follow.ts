@@ -7,9 +7,10 @@
 //   live channel, which the screen window sends to while the service runs (lib/liveService.ts).
 // All only listen: nothing here sends slide commands, so following can never change the presentation.
 import { useEffect, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "../supabase";
-import { remoteChannel, type RemoteState } from "../remote";
-import { liveChannel, type ServiceRef } from "../liveService";
+import { remoteChannel, stateKey, type RemoteState } from "../remote";
+import { joinLiveChannel, type ServiceRef } from "../liveService";
 import { loadDeck, PROJECTOR_KEY, type DeckItem, type ProjDeck } from "../../pages/Projector";
 import { slideCue, type SlideCue } from "./lowerThird";
 
@@ -52,8 +53,9 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
   const [presenter, setPresenter] = useState<ServiceRef | null>(null);
   const c = cleanCode(code);
   const problem = followProblem(mode, !!supabase, c, churchId, typeof BroadcastChannel !== "undefined");
-  // The channel this mode listens on ("" when none): the presenter's pairing code, or the church's live service
-  const channel = mode === "code" && c.length === 8 ? remoteChannel(c) : mode === "church" && churchId ? liveChannel(churchId) : "";
+  // What this mode listens to ("" when nothing): the presenter's pairing code, or the church's live service
+  const pairing = mode === "code" && c.length === 8 ? c : "";
+  const service = mode === "church" ? churchId : "";
 
   // Same computer: the screen window's slide changes, and the deck saved by Present
   useEffect(() => {
@@ -93,26 +95,45 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
   // Another computer or the church's service: the channel of the pairing code, or of the church's live service
   useEffect(() => {
     const sb = supabase;
-    if (!sb || !channel) return;
+    if (!sb || (!pairing && !service)) return;
     let seen = 0;
-    const ch = sb.channel(channel, { config: { broadcast: { self: false } } });
-    ch.on("broadcast", { event: "state" }, ({ payload }) => {
-      const s = payload as RemoteState;
-      seen = Date.now();
-      setConnected(true);
-      setScreen({ index: s.index ?? 0, blackout: !!s.blackout, waiting: !!s.waiting, logo: !!s.logo });
-      setOutline(s.items);
-      setCues(s.cues);
-      // Older screen windows send no title or date: then nothing is reported
-      const p = payload as Partial<ServiceRef>;
-      setPresenter(p.serviceDate || p.title ? { title: p.title ?? "", serviceDate: p.serviceDate ?? "" } : null);
-    });
-    // role: the screen window answers, but does not count this as a phone in the presenter's panel
-    const hello = () => void ch.send({ type: "broadcast", event: "hello", payload: { role: "follower" } });
-    ch.subscribe((status) => { if (status === "SUBSCRIBED") hello(); });
-    const t = window.setInterval(() => { hello(); setConnected(Date.now() - seen < 9000); }, 3000);
-    return () => { window.clearInterval(t); void sb.removeChannel(ch); setConnected(false); };
-  }, [channel]);
+    let key = "";   // where the screen was in the last full state
+    let ch: RealtimeChannel | null = null;
+    // role: the screen window answers, but does not count this as a phone in the presenter's panel.
+    // have: the full state is here already, so a beat is answer enough.
+    const hello = (have: boolean) => void ch?.send({ type: "broadcast", event: "hello", payload: { role: "follower", have } });
+    const wire = (on: RealtimeChannel) => {
+      on.on("broadcast", { event: "state" }, ({ payload }) => {
+        const s = payload as RemoteState;
+        seen = Date.now();
+        key = stateKey(s);
+        setConnected(true);
+        setScreen({ index: s.index ?? 0, blackout: !!s.blackout, waiting: !!s.waiting, logo: !!s.logo });
+        setOutline(s.items);
+        setCues(s.cues);
+        // Older screen windows send no title or date: then nothing is reported
+        const p = payload as Partial<ServiceRef>;
+        setPresenter(p.serviceDate || p.title ? { title: p.title ?? "", serviceDate: p.serviceDate ?? "" } : null);
+      });
+      on.on("broadcast", { event: "beat" }, ({ payload }) => {
+        const now = (payload as { key?: string }).key;
+        if (now && now !== key) { hello(false); return; }   // a message was missed: ask for the full state
+        seen = Date.now();
+        if (key) setConnected(true);
+      });
+    };
+    const joined = (on: RealtimeChannel) => { ch = on; hello(false); };
+    let leave: () => void;
+    if (service) leave = joinLiveChannel(service, wire, joined);
+    else {
+      const on = sb.channel(remoteChannel(pairing), { config: { broadcast: { self: false } } });
+      wire(on);
+      on.subscribe((status) => { if (status === "SUBSCRIBED") joined(on); });
+      leave = () => void sb.removeChannel(on);
+    }
+    const t = window.setInterval(() => { hello(!!key); setConnected(Date.now() - seen < 9000); }, 3000);
+    return () => { window.clearInterval(t); leave(); setConnected(false); };
+  }, [pairing, service]);
 
   return { connected, screen, outline, cues, problem, presenter };
 }

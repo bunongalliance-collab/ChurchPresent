@@ -63,17 +63,13 @@ export interface RemoteState {
   cues?: { ref?: string; label?: string; read?: boolean; text?: string }[];
 }
 
-// How fresh the screen's last state is: live (green), slow (amber) or gone (red)
-export type Freshness = "live" | "slow" | "gone";
-export function freshness(now: number, seenAt: number): Freshness {
-  const age = now - seenAt;
-  if (age < 10000) return "live";
-  if (age < 30000) return "slow";
-  return "gone";
-}
+// One short text for where the screen is. The screen's beat carries it, so a listener that missed a message can tell
+// that its copy is out of date and ask for the full state again.
+export const stateKey = (s: Pick<RemoteState, "index" | "blackout" | "waiting" | "logo" | "clear" | "locked">): string =>
+  [s.index, ...[s.blackout, s.waiting, s.logo, s.clear, s.locked].map(Number)].join("-");
 
 // Each tap carries a number taken from the phone's clock. The screen acts only on a number newer than the last
-// one it acted on, so a late copy never undoes a newer tap. A resent tap has the same number, so it is not repeated.
+// one it acted on from that same phone (two phones' clocks can differ), so a late copy never undoes a newer tap. A resent tap has the same number, so it is not repeated.
 export const isNewerCommand = (id: number, last: number) => id > last;
 
 // A tap waits for the screen's reply. After 1 second with no reply it is sent once more; after 3 seconds it fails.
@@ -127,8 +123,8 @@ export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; 
   return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items), cues };
 }
 
-// A presenter on another computer (#projector:remote:<CODE>): the screen window says it is alive every 2 seconds
-// (a small "beat"). No beat for 6 seconds means the screen has gone, and the presenter's buttons stop.
+// The screen window says it is alive every 2 seconds (a small "beat"), and once more when a listener says hello.
+// Nothing for 6 seconds means the screen has gone, and the buttons on phones and other computers stop.
 export const BEAT_MS = 2000;
 export const BEAT_STALE_MS = 6000;
 export const screenAlive = (now: number, lastBeat: number) => lastBeat > 0 && now - lastBeat < BEAT_STALE_MS;

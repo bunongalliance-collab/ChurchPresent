@@ -6,8 +6,9 @@ import { isItemBoundary } from "../lib/servicePresentation";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { BEAT_MS, getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor } from "../lib/remote";
-import { LIVE_KEY, liveChannel, readLocalService } from "../lib/liveService";
+import { BEAT_MS, getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor, stateKey } from "../lib/remote";
+import { listenSlideInput } from "../lib/slideInput";
+import { joinLiveChannel, LIVE_KEY, readLocalService } from "../lib/liveService";
 import { drawHoldCard } from "../lib/recorder/holdCards";
 
 // The running service's title and date, sent to the Live page with each slide (empty when none is running here)
@@ -302,8 +303,8 @@ export default function Projector() {
   const lockedRef = useRef(false);
   lockedRef.current = locked;
   latest.current = { index, blackout, waiting, logo, clear, locked };
-  // The newest phone tap acted on, and the phones heard lately (by their id) for the count in the presenter view
-  const lastCmdId = useRef(0);
+  // The newest tap acted on from each phone (their clocks can differ), and the phones heard lately (by their id) for the count in the presenter view
+  const lastCmdId = useRef(new Map<string, number>());
   const phoneSeen = useRef(new Map<string, number>());
   const [phones, setPhones] = useState(0);
   const phoneCountNow = () => {
@@ -337,7 +338,7 @@ export default function Projector() {
     if (!deck || replaced) return;
     const total = deck.slides.length;
     // Moving to a slide brings the words back and leaves any special screen
-    const show = () => { setBlackout(false); setLogo(false); setClear(false); };
+    const show = () => { setBlackout(false); setWaiting(false); setLogo(false); setClear(false); };
     const act = (cmd: string, arg?: number) => {
       switch (cmd) {
         case "goto": { const to = Math.max(0, Math.min(total - 1, arg ?? 0)); jumpTo(to); setIndex(to); show(); break; }
@@ -386,11 +387,6 @@ export default function Projector() {
         (ch as BroadcastChannel & { _cleanup?: () => void })._cleanup = cleanupTimer;
       }
     }
-    const commandFor: Record<string, string> = {
-      ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next", Enter: "next",
-      ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev", Backspace: "prev",
-      Home: "first", End: "last", b: "blackout", B: "blackout", ".": "blackout", w: "waiting", W: "waiting", l: "logo", L: "logo", c: "clear", C: "clear",
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "f" || e.key === "F") {
         if (document.fullscreenElement) document.exitFullscreen();
@@ -406,30 +402,15 @@ export default function Projector() {
         if (!presenter) window.open(`${import.meta.env.BASE_URL}#projector:presenter`, "_blank");
         return;
       }
-      const cmd = commandFor[e.key];
-      if (!cmd) return;
-      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    const stopInput = listenSlideInput((cmd) => {
       // The presenter sends nothing while no screen window is answering: its keys wait like its buttons
       if (presenter) { if (connectedRef.current) ch?.postMessage({ type: "cmd", cmd }); }
       else act(cmd);
-    };
-    document.addEventListener("keydown", onKey);
-    // Scroll wheel: down for the next slide, up for the previous one. One step per gesture, so a
-    // trackpad's long swipe does not run through many slides. Lists in the presenter still scroll.
-    let wheelAt = 0;
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 4) return;
-      if (presenter && (e.target as HTMLElement | null)?.closest(".prv-side, .prv-thumbs-wrap")) return;
-      const t = Date.now();
-      if (t - wheelAt < 600) return;
-      wheelAt = t;
-      const cmd = e.deltaY > 0 ? "next" : "prev";
-      if (presenter) { if (connectedRef.current) ch?.postMessage({ type: "cmd", cmd }); }
-      else act(cmd);
-    };
-    window.addEventListener("wheel", onWheel, { passive: true });
+    });
     return () => {
-      window.removeEventListener("wheel", onWheel);
+      stopInput();
       document.removeEventListener("keydown", onKey);
       (ch as (BroadcastChannel & { _cleanup?: () => void }) | null)?._cleanup?.();
       ch?.close();
@@ -456,10 +437,11 @@ export default function Projector() {
     const t = window.setInterval(() => setPhones(phoneCountNow()), 2000);
     return () => window.clearInterval(t);
   }, [presenter]);
-  // A beat every 2 seconds: a presenter on another computer knows this screen is still answering
+  // A beat every 2 seconds: phones, other computers and the Live page know this screen is still answering, and where it is
+  const beat = (ch: RealtimeChannel | null) => void ch?.send({ type: "broadcast", event: "beat", payload: { key: stateKey(latest.current) } });
   useEffect(() => {
     if (presenter || !deck) return;
-    const t = window.setInterval(() => { void remoteRef.current?.send({ type: "broadcast", event: "beat", payload: { index: latest.current.index } }); }, BEAT_MS);
+    const t = window.setInterval(() => { beat(remoteRef.current); beat(liveRef.current); }, BEAT_MS);
     return () => window.clearInterval(t);
   }, [presenter, deck]);
   useEffect(() => {
@@ -479,15 +461,15 @@ export default function Projector() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   useEffect(() => {
-    const sb = supabase;
-    if (presenter || !deck || !sb || replaced || !liveChurch) return;
-    const lc = sb.channel(liveChannel(liveChurch), { config: { broadcast: { self: false } } });
-    const sendState = () => void lc.send({ type: "broadcast", event: "state", payload: { ...stateFor(deck, latest.current), ...serviceFields() } });
-    // A Live page that joins asks for the current state, and gets it at once
-    lc.on("broadcast", { event: "hello" }, () => sendState());
-    lc.subscribe((status) => { if (status === "SUBSCRIBED") sendState(); });
-    liveRef.current = lc;
-    return () => { liveRef.current = null; void sb.removeChannel(lc); };
+    if (presenter || !deck || replaced || !liveChurch) return;
+    const sendState = (lc: RealtimeChannel) => void lc.send({ type: "broadcast", event: "state", payload: { ...stateFor(deck, latest.current), ...serviceFields() } });
+    const leave = joinLiveChannel(
+      liveChurch,
+      // A Live page that joins asks for the current state, and gets it at once. One that has it only needs a beat.
+      (lc) => { lc.on("broadcast", { event: "hello" }, ({ payload }) => ((payload as { have?: boolean } | undefined)?.have ? beat(lc) : sendState(lc))); },
+      (lc) => { liveRef.current = lc; sendState(lc); },
+    );
+    return () => { liveRef.current = null; leave(); };
   }, [deck, presenter, replaced, liveChurch]);
 
   // A new pairing code made in the presenter window reaches this window through storage
@@ -505,31 +487,35 @@ export default function Projector() {
     const rc = sb.channel(remoteChannel(remoteCode), { config: { broadcast: { self: false } } });
     const sendState = () => void rc.send({ type: "broadcast", event: "state", payload: stateFor(deck, latest.current) });
     rc.on("broadcast", { event: "cmd" }, ({ payload }) => {
-      setPhoneAt(Date.now());
-      const p = payload as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean };
-      if (p.phone) phoneSeen.current.set(p.phone, Date.now());
+      const p = payload as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean; role?: string };
+      if (p.role !== "presenter") {
+        setPhoneAt(Date.now());
+        if (p.phone) phoneSeen.current.set(p.phone, Date.now());
+      }
       const id = typeof p.id === "number" ? p.id : 0;
       // The lock switch of a presenter on another computer (it is not a tap, so it works while the screen is locked)
       if (p.cmd === "lock") { setLocked(!!p.on); void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: !!p.on } }); return; }
       // Every tap is answered, even a repeat, so the phone knows it arrived. A locked screen answers "locked" and does nothing.
-      if (lockedRef.current) {
+      // The lock is for phones: a presenter on another computer keeps working.
+      if (lockedRef.current && p.role !== "presenter") {
         void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: true } });
         return;
       }
-      if (typeof p.cmd === "string" && (!id || isNewerCommand(id, lastCmdId.current))) {
-        if (id) lastCmdId.current = id;
+      if (typeof p.cmd === "string" && (!id || isNewerCommand(id, lastCmdId.current.get(p.phone ?? "") ?? 0))) {
+        if (id) lastCmdId.current.set(p.phone ?? "", id);
         actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
       }
       void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: false } });
     });
     // A Recorder or the OBS lower third ("follower") also says hello: answer it, but it is not a phone
     rc.on("broadcast", { event: "hello" }, ({ payload }) => {
-      const p = payload as { role?: string; phone?: string } | undefined;
+      const p = payload as { role?: string; phone?: string; have?: boolean } | undefined;
       if (p?.role !== "follower" && p?.role !== "presenter") {
         setPhoneAt(Date.now());
         if (p?.phone) phoneSeen.current.set(p.phone, Date.now());
       }
-      sendState();
+      // The full state goes to everyone, so it is sent only to a listener that does not have it yet
+      if (p?.have) beat(rc); else sendState();
     });
     rc.subscribe((status) => { if (status === "SUBSCRIBED") sendState(); });
     remoteRef.current = rc;

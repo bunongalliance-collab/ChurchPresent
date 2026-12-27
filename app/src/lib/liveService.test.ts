@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liveChannel, parseLocalService, programRefOf, sameService, serviceDateLabel } from "./liveService";
+import { liveChannel, refused, parseLocalService, programRefOf, sameService, serviceDateLabel } from "./liveService";
 
 describe("which service", () => {
   it("matches on date and title, ignoring case and spacing", () => {
@@ -49,5 +49,13 @@ describe("live service", () => {
 
   it("fills in missing title, date and start time", () => {
     expect(parseLocalService(JSON.stringify({ churchId: "c1" }))).toEqual({ churchId: "c1", title: "", serviceDate: "", startedAt: 0 });
+  });
+});
+
+describe("refused", () => {
+  it("is true only when the database says no, not when the connection drops", () => {
+    expect(refused('"Unauthorized: You do not have permissions to read from this Channel topic"')).toBe(true);
+    expect(refused("transport failure")).toBe(false);
+    expect(refused(undefined)).toBe(false);
   });
 });
