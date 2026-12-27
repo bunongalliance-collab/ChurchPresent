@@ -62,3 +62,16 @@ test('the Nau Mpro reader opens offline with saved songs', async ({ page, contex
   await page.locator('.nm-list .nm-row').first().click();
   await expect(page.locator('.nm-htitle')).toBeVisible();
 });
+
+// NauBrah Live is its own page too: offline it must open Live, not the team app
+test("NauBrah Live opens offline", async ({ page, context }) => {
+  test.setTimeout(120000);
+  await page.goto("/live/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+  await context.setOffline(true);
+  await page.goto("/live/", { waitUntil: "domcontentloaded" });
+  await expect(page).toHaveTitle("NauBrah Live");
+  await expect(page.locator(".rc-dock")).toBeVisible({ timeout: 15000 });
+});
