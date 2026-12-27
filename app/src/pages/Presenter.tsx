@@ -92,6 +92,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         <button type="button" className={`secondary small prv-phone-btn${phoneOn ? " on" : ""}`} aria-expanded={showPhone} onClick={() => setShowPhone((v) => !v)}>
           {phoneOn ? "Phone connected" : "Phone remote"}
         </button>
+        <button type="button" className="secondary small" title="Open the presenter view on another computer (enter the code from this screen)" onClick={() => window.open(`${window.location.origin}${import.meta.env.BASE_URL}#projector:remote:`, "_blank", "noopener")}>Presenter view</button>
         <button type="button" className={`secondary small prv-pastor-btn${pastorMode ? " on" : ""}`} aria-pressed={pastorMode} onClick={togglePastorMode} title="During a passage, show its reference and parts large, and fold the order of worship">
           Pastor mode
         </button>
