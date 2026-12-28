@@ -223,3 +223,47 @@ test("a video Facebook can't process says so", async () => {
   assert.match(first(p).error, /by hand/);
   assert.equal(first(p).canRetry, false);
 });
+
+// Runs prepare on a file made here, with extra ffmpeg arguments first
+const other = async (p, args, name, seconds) => {
+  const file = path.join(tmp, `other-${++n}-${name}`);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args, file]);
+  const data = await fs.readFile(file);
+  return p.take(Readable.from([data]), { church: CHURCH, name, title: "Other", seconds, size: data.length });
+};
+
+test("a picture that starts long after the sound is still prepared", async () => {
+  fb = freshFb();
+  const p = await helper();
+  await p.connect(CHURCH, TOKEN);
+  await other(p, ["-itsoffset", "8", "-f", "lavfi", "-i", "testsrc=s=320x180:d=2:r=15", "-f", "lavfi", "-i", "sine=d=10:r=48000", "-c:v", "libvpx", "-deadline", "realtime", "-c:a", "libopus"], "late.webm", 10);
+  await until(() => ["posted", "failed"].includes(first(p)?.state), "ended");
+  assert.equal(first(p).error, undefined);
+  assert.equal(first(p).state, "posted");
+});
+
+test("a file that is not a video fails with the reason, and Try again is offered", async () => {
+  fb = freshFb();
+  const p = await helper();
+  await p.connect(CHURCH, TOKEN);
+  const data = Buffer.from("not a video ".repeat(50));
+  await p.take(Readable.from([data]), { church: CHURCH, name: "x.webm", title: "x", seconds: 3, size: data.length });
+  await until(() => first(p)?.state === "failed", "failed");
+  assert.match(first(p).error, /could not be prepared\. The video tool said: .*Invalid data/);
+  assert.ok(!first(p).error.includes(tmp));
+  assert.equal(first(p).canRetry, true);
+});
+
+test("when repacking fails, the video is encoded again", async () => {
+  fb = freshFb();
+  const said = [];
+  // Stands in for ffmpeg: refuses to repack, does everything else
+  const fake = path.join(tmp, "no-copy.sh");
+  await fs.writeFile(fake, '#!/bin/sh\ncase " $* " in *" -c copy "*) echo "Non-monotonous DTS" >&2; exit 1;; esac\nexec ffmpeg "$@"\n', { mode: 0o755 });
+  const p = await helper({ ffmpeg: fake, log: (m) => said.push(m) });
+  await p.connect(CHURCH, TOKEN);
+  await give(p);
+  await until(() => ["posted", "failed"].includes(first(p)?.state), "ended");
+  assert.equal(first(p).state, "posted");
+  assert.ok(said.some((m) => m.includes("encoded again")));
+});

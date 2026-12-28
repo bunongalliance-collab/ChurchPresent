@@ -1,5 +1,7 @@
 // Pure rules for posting a finished recording to a Facebook Page: no files and no network, so they can be tested on their own.
 
+import { ffmpegReason } from "./reason.mjs";
+
 export const TITLE_LIMIT = 200;
 export const MAX_SECONDS = 4 * 3600;               // Facebook's reported limit for a Page video
 export const MAX_BYTES = 9.5e9;                    // Facebook's reported limit is 10 GB; stay a little under it
@@ -25,7 +27,9 @@ export const usualCodecs = (said) => /Video: h264\b/.test(said) && (!/Audio: /.t
 export function ffmpegArgs(plan, from, to) {
   const picture = plan.encode
     ? ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", String(plan.videoBps), "-bufsize", String(plan.videoBps * 2), "-pix_fmt", "yuv420p",
-      "-c:a", "aac", "-b:a", String(AUDIO_BPS)]
+      "-c:a", "aac", "-b:a", String(AUDIO_BPS),
+      // The picture may start, or freeze, seconds after the sound: ffmpeg gives up after 128 waiting pieces of sound otherwise
+      "-max_muxing_queue_size", "100000"]
     : ["-c", "copy"];
   return ["-y", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-i", from, ...picture, "-movflags", "+faststart", to];
 }
@@ -48,3 +52,15 @@ export function errorKind(status, fb) {
 }
 
 export const retryDelay = (tries) => Math.min(60_000, 2000 * 2 ** Math.min(tries, 5));
+
+// Why ffmpeg could not make the copy, in plain words where the cause is known, otherwise its own last lines without the
+// file paths. unusual: the cause may be in how the file is packed, so encoding it again is worth a try.
+export function prepReason(said, code, files = []) {
+  let text = String(said ?? "");
+  for (const f of files) text = text.split(f).join("the recording");
+  if (/No space left/i.test(text)) return { reason: "This computer's disk is full. Free some space, then press Try again.", unusual: false };
+  if (/Permission denied/i.test(text)) return { reason: "Windows did not let the helper save the copy. Allow ffmpeg.exe in the antivirus, then press Try again.", unusual: false };
+  if (/Cannot allocate memory|malloc/i.test(text)) return { reason: "This computer ran out of memory. Close other programs, then press Try again.", unusual: false };
+  const own = ffmpegReason(text.split(/[\r\n]+/)).replace(/\[(\S+) @ [0-9a-fx]+\] /gi, "").slice(-200);
+  return { reason: own ? `The video tool said: ${own}` : `The video tool stopped without a message (${code}).`, unusual: true };
+}

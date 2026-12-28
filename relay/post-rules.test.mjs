@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanPostTitle, errorKind, ffmpegArgs, MAX_BYTES, prepPlan, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
+import { cleanPostTitle, errorKind, ffmpegArgs, MAX_BYTES, prepPlan, prepReason, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
 
 test("a small MP4 is only repacked; a big one is made smaller", () => {
   assert.equal(prepPlan({ size: 3.6e9, seconds: 3600, name: "a.mp4" }).encode, false);
@@ -46,4 +46,14 @@ test("an MP4 with another picture or sound inside is encoded", () => {
   assert.equal(usualCodecs("Stream #0:0: Video: vp9 (Profile 0)\nStream #0:1: Audio: opus"), false);
   assert.equal(usualCodecs("Stream #0:0: Video: h264 (High)\nStream #0:1: Audio: opus"), false);
   assert.equal(prepPlan({ size: 1e8, seconds: 600, name: "a.mp4", usual: false }).encode, true);
+});
+
+test("a failed copy says why, without file paths", () => {
+  assert.match(prepReason("av_write: No space left on device", 1).reason, /disk is full/);
+  assert.match(prepReason("C:\\x\\a.mp4: Permission denied", 1).reason, /antivirus/);
+  assert.match(prepReason("malloc of size 9 failed", 1).reason, /memory/);
+  const own = prepReason("[mp4 @ 00007fffff4664c0] odd thing\r\nC:\\Users\\Ann\\a.source: Invalid data\r\n", 1, ["C:\\Users\\Ann\\a.source"]);
+  assert.equal(own.reason, "The video tool said: odd thing | the recording: Invalid data");
+  assert.equal(own.unusual, true);
+  assert.match(prepReason("", 3221225477).reason, /without a message \(3221225477\)/);
 });
