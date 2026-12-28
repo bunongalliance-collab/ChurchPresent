@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import { subKind, type Lines, rowsToLines } from "./orderLines";
 import { findSongOptions, loadSongOptions, matchSong } from "./recentSongs";
 import { buildServiceDeck, parseItems, SERVICE_SIZES, type Resources, type ServiceDeck, type SongData } from "./servicePresentation";
+import { birthdayBlock, type BirthdayPerson, type BirthdaysSkip } from "./birthdays";
 import { browserMeasure } from "./slides";
 import { flatten, type Item, type Settings } from "../pages/Builder";
 import { buildOutput } from "../pages/Scripture";
@@ -26,7 +27,7 @@ const FONT = SERVICE_FONT;
 const SETTINGS: Settings = { font: FONT, perSlide: 4, bg: BG, fg: FG, showLabels: true, removeRepeats: false };
 
 // The parts of a Program that the slides are built from
-export interface ProgramSource { church: string; coverKind: string; date: string; leader: string; announcements: string[]; lines?: Lines; rows: Row[]; lang?: "en" | "bn"; slideBetween?: boolean }
+export interface ProgramSource { church: string; coverKind: string; date: string; leader: string; announcements: string[]; lines?: Lines; rows: Row[]; lang?: "en" | "bn"; slideBetween?: boolean; birthdays?: boolean; birthdaysSkip?: BirthdaysSkip }
 
 export function linesOf(p: ProgramSource): Lines {
   return p.lines ?? rowsToLines(p.rows);
@@ -105,10 +106,11 @@ export async function loadServiceResources(lines: Lines): Promise<Resources> {
 
 
 
-// The whole service's slides and outline for the Program, with the resources already loaded
-export function resultFor(p: ProgramSource, res: Resources): ServiceDeck & { slideBetween: boolean } {
+// The whole service's slides and outline for the Program, with the resources already loaded.
+// people: the church's birthdays, for a program with the birthday slide on (empty when they can't be read)
+export function resultFor(p: ProgramSource, res: Resources, people: BirthdayPerson[] = []): ServiceDeck & { slideBetween: boolean } {
   const built = buildServiceDeck(
-    { church: p.church, service: p.coverKind, date: p.date, leader: p.leader, announcements: p.announcements, lines: linesOf(p), lang: p.lang },
+    { church: p.church, service: p.coverKind, date: p.date, leader: p.leader, announcements: p.announcements, lines: linesOf(p), lang: p.lang, birthdays: birthdayBlock(p, people) },
     res, { font: FONT, bg: BG, fg: FG, measureFor: browserMeasure },
   );
   return { ...built, slideBetween: p.slideBetween !== false };
@@ -122,7 +124,7 @@ export function toProjDeck(result: ServiceDeck & { slideBetween?: boolean }): Pr
 
 // Builds the deck from a Program: loads its songs, readings and studies, then lays out the slides.
 // If the resources cannot be loaded, the slides are built without them (the same as the Service Slides page does).
-export async function buildProgramDeck(p: ProgramSource): Promise<{ deck: ProjDeck | null; result: ServiceDeck }> {
+export async function buildProgramDeck(p: ProgramSource, people: BirthdayPerson[] = []): Promise<{ deck: ProjDeck | null; result: ServiceDeck }> {
   const lines = linesOf(p);
   let res: Resources;
   try {
@@ -130,6 +132,6 @@ export async function buildProgramDeck(p: ProgramSource): Promise<{ deck: ProjDe
   } catch {
     res = { songs: {}, songIdForLabel: () => undefined, readings: {}, studies: {} };
   }
-  const result = resultFor(p, res);
+  const result = resultFor(p, res, people);
   return { deck: result.slides.length ? toProjDeck(result) : null, result };
 }

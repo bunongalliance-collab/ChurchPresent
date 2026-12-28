@@ -6,6 +6,7 @@ import { PROJECTOR_KEY, renderStage, useItemSlide, type ProjDeck } from "./Proje
 import { loadDraft, normalizeDraft } from "./Program";
 import { loadProgramData, useProgramList, type ProgramChoice } from "../lib/programList";
 import { toast } from "../lib/toast";
+import { useBirthdays } from "../lib/useBirthdays";
 import { useRecheck } from "../lib/access";
 import { PROGRAM_DRAFT_KEY, rowsToLines } from "../lib/orderLines";
 import { STAGES } from "../lib/programPdf";
@@ -61,7 +62,10 @@ export default function ServicePresentation() {
     if (list.some((x) => x.id === pickedRef.current)) void show(pickedRef.current); else choose("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list]);
-  const refresh = useCallback(() => { void show(pickedRef.current); }, [show]);
+  // The week's birthdays, when the program has them on
+  const bdays = useBirthdays(!!program.birthdays);
+  const { reload: reloadBirthdays } = bdays;
+  const refresh = useCallback(() => { reloadBirthdays(); void show(pickedRef.current); }, [show, reloadBirthdays]);
   useEffect(() => {
     // Following the Program page: rebuild when it changed. A chosen program: read it again on coming back.
     const check = () => { if (pickedRef.current) { if (document.hasFocus()) refresh(); } else if ((readRaw() ?? "") !== seenRaw.current) refresh(); };
@@ -94,9 +98,10 @@ export default function ServicePresentation() {
   }, true);
 
   const result = useMemo(() => {
-    if (!res) return null;
-    return resultFor(program, res);
-  }, [res, program]);
+    if (!res || bdays.waiting) return null;
+    const made = resultFor(program, res, bdays.people);
+    return bdays.problem ? { ...made, warnings: [...made.warnings, `Birthdays: ${bdays.problem}`] } : made;
+  }, [res, program, bdays.waiting, bdays.people, bdays.problem]);
 
   const deck: ProjDeck | null = useMemo(() => (result ? toProjDeck(result) : null), [result]);
   const total = deck?.slides.length ?? 0;

@@ -38,7 +38,7 @@ export function useMembersAccess(): { ready: boolean; view: boolean; edit: boole
   return { ready: ready && (!active || edit || pastor.ready), view: edit || (active && pastor.isPastor), edit };
 }
 
-const friendly = (m: string) =>
+export const friendly = (m: string) =>
   /member_profiles|member-photos|bucket/i.test(m) && /exist|schema cache|not found/i.test(m) ? "Members are not set up yet. Run supabase/members.sql in the Supabase SQL editor."
   : /row-level|policy|permission/i.test(m) ? "Only this church's admins can change members."
   : /fetch|network|load failed/i.test(m) ? "Couldn't reach the database. Check your connection and try again." : m;

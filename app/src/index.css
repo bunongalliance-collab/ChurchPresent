@@ -2914,6 +2914,17 @@ button.tm-link { background: none; border: 0; padding: 0; color: var(--accent-te
 .pg-ordersec { margin: 4px 0 24px; }
 .pg-ordersec-head h2 { margin: 0; font: 600 1.15rem/1.3 var(--font-ui); color: var(--text); }
 .pg-ordersec-head p { margin: 2px 0 10px; color: var(--muted); font-size: 0.9rem; }
+/* The birthday slide's switch and the week's people */
+.pg-bday-on { display: flex; align-items: center; gap: 6px; min-height: 32px; width: fit-content; }
+.pg-bdays { margin: 2px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); max-width: 560px; }
+.pg-ordersec-head .pg-bdays p { margin: 0; }
+.pg-ordersec-head .pg-bdays .pg-bdays-err { color: var(--danger); margin-bottom: 8px; }
+.pg-bdays ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.pg-ordersec-head .pg-bdays label { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; }
+.pg-bdays input { flex: none; }
+.pg-bdays b { font-weight: 600; color: var(--text); }
+.pg-bdays small { color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 640px) { .pg-bday-on, .pg-ordersec-head .pg-bdays label { min-height: 44px; } }
 .ot { background: var(--panel); border-radius: 12px; padding: 4px 0 6px; font-family: var(--font-ui); color: var(--text); }
 .ot-head, .ot-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.9fr) 40px; gap: 8px; align-items: center; padding: 0 10px 0 6px; }
 .ot-head { padding-top: 8px; padding-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }

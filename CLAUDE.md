@@ -92,7 +92,7 @@ Commit and push only when the user asks, even after the plan is approved.
 - `#readings-v2`: Readings. `pages/ReadingsV2.tsx`
 - `#program`: Service program editor and PDF. `pages/Program.tsx`, `lib/programPdf.ts`. The Order of Worship is edited in a table above the brochure (`components/OrderTable.tsx`), and the brochure shows it as it prints.
 - `#scripture`: Scripture slides. `pages/Scripture.tsx`
-- `#service`: Service presentation. Slides for the whole service, built live from the Program's order (it stores nothing of its own). Preview, Present (uses the projector view), Print. `pages/ServicePresentation.tsx`, `lib/servicePresentation.ts`
+- `#service`: Service presentation. Slides for the whole service, built live from the Program's order (it stores nothing of its own). With "Birthday slide" on in the Program (off by default), a Birthdays entry after Announcements lists the members born in the 7 days ending on the program's date (`lib/birthdays.ts`, `lib/useBirthdays.ts`). Only admins and pastors can read birthdays; they are never saved in the program, and the lower third shows the dates, not the names. Preview, Present (uses the projector view), Print. `pages/ServicePresentation.tsx`, `lib/servicePresentation.ts`
 - `#builder`: Presentation Builder. `pages/Builder.tsx`
 - `#presentations`: Saved presentations list. `pages/Presentations.tsx`
 - `#projector`: Projector output. `pages/Projector.tsx`

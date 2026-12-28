@@ -7,7 +7,9 @@ import { itemLabel, subKind, type Line, type Lines } from "./orderLines";
 import type { ProjSlide } from "../pages/Projector";
 
 export interface SongData { id: string; title: string; number: string; lyrics: string; look?: { bg?: string; fg?: string; font?: string; customSize?: number } }
-export interface ProgramInput { church: string; service: string; date: string; leader: string; announcements: string[]; lines: Lines; lang?: "en" | "bn" }
+// The week's birthdays (lib/birthdays.ts): the dates for the order and the lower third, the people for the slide only
+export interface BirthdayBlock { range: string; people: { name: string; words: string }[] }
+export interface ProgramInput { church: string; service: string; date: string; leader: string; announcements: string[]; lines: Lines; lang?: "en" | "bn"; birthdays?: BirthdayBlock }
 export interface Resources {
   songs: Record<string, SongData>;                       // saved songs by id
   songIdForLabel: (label: string) => string | undefined; // a song typed by hand, matched to a saved song by "number. title"
@@ -50,7 +52,8 @@ export function parseItems(lines: Lines): ProgItem[] {
 
 // ---------- Plain slides (title, details, names) ----------
 type RowKind = "title" | "detail" | "name";
-interface Row { text: string; kind: RowKind }
+interface Row { text: string; kind: RowKind; extra?: string }   // extra: more words on the same line, in gold
+const fullText = (r: Row) => (r.extra ? `${r.text} \u00a0${r.extra}` : r.text);
 const LH = 1.2;
 // Each kind of line has its own size, as a share of the slide width. ref is the passage reference, bottom-right.
 export const SERVICE_SIZES = { item: 6.2, detail: 3.6, name: 1.6, ref: 1.6 };
@@ -74,15 +77,15 @@ export function textSlides(rows: Row[], o: BuildOptions): ProjSlide[] {
     }
     return n + (cur ? 1 : 0) || 1;
   };
-  const fits = (rs: Row[]) => rs.reduce((h, r) => h + rowsAt(r.text, ptOf(r)) * ptOf(r) * LH, 0) <= H;
+  const fits = (rs: Row[]) => rs.reduce((h, r) => h + rowsAt(fullText(r), ptOf(r)) * ptOf(r) * LH, 0) <= H;
   const make = (rs: Row[]): ProjSlide => ({
     label: "",
-    rows: rs.map((r) => r.text),
+    rows: rs.map(fullText),
     cats: rs.map((r) => CAT[r.kind]),
     segs: rs.map((r) => [{
       text: r.text,
       f: r.kind === "title" ? { bold: true } : r.kind === "name" ? { bold: false, color: NAME_COLOR } : { bold: false },
-    }]),
+    }, ...(r.extra ? [{ text: ` \u00a0${r.extra}`, f: { bold: false, color: NAME_COLOR } }] : [])]),
     lineH: LH, pad: LYRIC_PAD_CSS, align: "center",
   });
   if (fits(rows)) return [make(rows)];
@@ -94,11 +97,11 @@ export function textSlides(rows: Row[], o: BuildOptions): ProjSlide[] {
     if (fits([...cont, r])) return [r];
     const parts: Row[] = [];
     let cur = "";
-    for (const w of r.text.split(/\s+/).filter(Boolean)) {
+    for (const w of fullText(r).split(/\s+/).filter(Boolean)) {
       const next = cur ? `${cur} ${w}` : w;
-      if (cur && !fits([...cont, { ...r, text: next }])) { parts.push({ ...r, text: cur }); cur = w; } else cur = next;
+      if (cur && !fits([...cont, { text: next, kind: r.kind }])) { parts.push({ text: cur, kind: r.kind }); cur = w; } else cur = next;
     }
-    return [...parts, { ...r, text: cur }];
+    return [...parts, { text: cur, kind: r.kind }];
   });
   const out: ProjSlide[] = [];
   let chunk: Row[] = [];
@@ -202,7 +205,16 @@ export function buildServiceDeck(p: ProgramInput, r: Resources, o: BuildOptions)
   ];
   add(0, "Welcome", when, textSlides(opening, o), []);
 
-  for (const it of parseItems(p.lines)) {
+  // The week's birthdays: after the first Announcements item, else before the first Closing item, else last
+  const items = parseItems(p.lines);
+  const bdays = p.birthdays?.people.length ? p.birthdays : null;
+  const addBirthdays = (stage: number) => bdays && add(stage, "Birthdays", bdays.range,
+    textSlides([{ text: "Happy Birthday", kind: "title" }, ...bdays.people.map((b): Row => ({ text: b.name, extra: b.words, kind: "detail" }))], o), []);
+  const after = items.findIndex((it) => /announcement/i.test(it.name));
+  const before = after < 0 ? items.findIndex((it) => /^closing\b/i.test(it.name)) : -1;
+
+  for (const [at, it] of items.entries()) {
+    if (at === before) addBirthdays(it.stage);
     const warn: string[] = [];
     const kind = subKind(it.name);
     const name = itemLabel(it.name, p.lang ?? "en");
@@ -224,7 +236,9 @@ export function buildServiceDeck(p: ProgramInput, r: Resources, o: BuildOptions)
     }
     const detail = it.subs.map((s) => s.text).join(" · ");
     add(it.stage, it.name, detail, made, warn);
+    if (at === after) addBirthdays(it.stage);
   }
+  if (after < 0 && before < 0) addBirthdays(items.at(-1)?.stage ?? 0);
   return { slides, outline, warnings };
 }
 

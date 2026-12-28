@@ -11,6 +11,8 @@ import { loadReadingOptions, recentStudyIds, useSongOptions, type ReadingOption 
 import type { SetStateAction } from "react";
 import { publishService } from "../lib/publishedService";
 import { toast } from "../lib/toast";
+import { rangeWords, skippedIds, weekBirthdays, type BirthdaysSkip } from "../lib/birthdays";
+import { useBirthdays } from "../lib/useBirthdays";
 import { useSharedProgram } from "../lib/programs";
 import { loadSermonPlans, withSermonTitle } from "../lib/sermonPlan";
 import ProgramBar from "../components/ProgramBar";
@@ -48,6 +50,8 @@ export interface Draft {
   contactName: string; contactAddress: string; contactPhone: string; contactEmail: string; contactWeb: string;
   lang: "en" | "bn"; // the language of the item names in the order (builder setting)
   slideBetween?: boolean; // slide in when the projector reaches another order item (on when missing)
+  birthdays?: boolean; // a slide with the week's birthdays (off when missing)
+  birthdaysSkip?: BirthdaysSkip; // people left off it, for this date only
   lines?: Lines; // the Order of Worship as typed lines (the editor). rows are kept for older saves.
 }
 
@@ -115,6 +119,7 @@ export function normalizeDraft(data: unknown): Draft {
   const d: Draft = { ...DEFAULT, ...saved };
   d.lang = d.lang === "bn" ? "bn" : "en";
   d.slideBetween = d.slideBetween !== false;
+  d.birthdays = d.birthdays === true;
   // Drafts saved before the four sections: their rows carry the old stage numbers (no order of worship yet)
   const oldRows = !!saved.rows && !saved.lines;
   d.rows = d.rows.map((r) => ({ ...r, text: r.text ?? "", names: r.names ?? [], stage: oldRows && r.stage !== undefined ? STAGE_MIGRATE[r.stage] ?? 0 : r.stage ?? STAGE_OF[r.item] ?? 0 }));
@@ -189,8 +194,12 @@ export default function Program() {
   // A blank program: the church's own text kept (welcome, contact, prayer lists), the service itself emptied
   const blankFor = useCallback((date: string): Draft => normalizeDraft({
     ...d, date, rows: DEFAULT.rows.map((r) => ({ ...r, id: uid() })), lines: defaultLines(),
-    scriptureRef: "", scriptureText: "", scriptureCite: "", announcements: [""], leader: "",
+    scriptureRef: "", scriptureText: "", scriptureCite: "", announcements: [""], leader: "", birthdays: false,
   }), [d]);
+  const bdays = useBirthdays(!!d.birthdays);
+  const week = weekBirthdays(bdays.people, d.date);
+  const skipped = skippedIds(d);
+  const tickBirthday = (id: string, on: boolean) => set("birthdaysSkip", { date: d.date, ids: on ? skipped.filter((x) => x !== id) : [...skipped, id] });
 
   // The Order of Worship lines. Services saved in the older format are converted once, on first edit.
   const orderLines: Lines = d.lines ?? rowsToLines(d.rows);
@@ -373,7 +382,8 @@ export default function Program() {
     }
     void moveToOtherScreen(screen);
     setStarting(true);
-    const { deck } = await buildProgramDeck(d);
+    const born = await bdays.settle();
+    const { deck } = await buildProgramDeck(d, born.people);
     setStarting(false);
     if (!deck) {
       presenter.close(); screen.close();
@@ -386,10 +396,10 @@ export default function Program() {
     const started: LocalService | null = church ? { churchId: church, title: d.coverKind || "Service", serviceDate: d.date, startedAt: Date.now() } : null;
     writeLocalService(started);
     setLocal(started);
-    let note = "";
+    let note = born.problem ? ` No birthday slide: ${born.problem}` : "";
     if (church && userId) {
       const err = await startLiveRow(church, started!.title, d.date, userId);
-      if (err) note = ` The Live page could not be told (${err}); only church admins can do that.`;
+      if (err) note += ` The Live page could not be told (${err}); only church admins can do that.`;
     }
     presenter.location.href = `${import.meta.env.BASE_URL}#projector:presenter`;
     screen.location.href = `${import.meta.env.BASE_URL}#projector`;
@@ -478,6 +488,26 @@ export default function Program() {
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32 }}>
             <input type="checkbox" checked={d.slideBetween !== false} onChange={(e) => set("slideBetween", e.target.checked)} />Slide between items
           </label>
+          <label className="pg-bday-on">
+            <input type="checkbox" checked={!!d.birthdays} onChange={(e) => set("birthdays", e.target.checked)} />Birthday slide
+          </label>
+          {d.birthdays && (
+            <div className="pg-bdays" role="group" aria-label="Birthdays this week">
+              {bdays.state === "loading" ? <p role="status">Loading birthdays…</p>
+                : bdays.state === "error" ? <><p className="pg-bdays-err" role="alert">{bdays.problem}</p><button type="button" className="secondary" onClick={bdays.reload}>Try again</button></>
+                : bdays.state === "denied" ? <p>{bdays.problem}</p>
+                : !week.length ? <p>{rangeWords(d.date) ? `No birthdays ${rangeWords(d.date)}.` : "Set the program’s date to see its birthdays."}</p>
+                : <>
+                  <p>{rangeWords(d.date)}. Untick anyone to leave out.</p>
+                  <ul>{week.map((b) => (
+                    <li key={b.id}><label>
+                      <input type="checkbox" checked={!skipped.includes(b.id)} onChange={(e) => tickBirthday(b.id, e.target.checked)} />
+                      <span><b>{b.name}</b> <small>{b.words}</small></span>
+                    </label></li>
+                  ))}</ul>
+                </>}
+            </div>
+          )}
           <p>Songs, passages and readings come from your saved lists, and names from Saved people. The brochure below shows it as it prints.</p>
           <button type="button" className="pg-reset" onClick={() => { if (window.confirm("Replace this order of worship with the default sections? Names, songs and passages typed here will be removed.")) setOrderLines(defaultLines()); }}>Reset to default order</button>
         </div>

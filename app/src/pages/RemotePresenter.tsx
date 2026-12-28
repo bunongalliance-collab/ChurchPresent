@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import { useChurch } from "../lib/church";
 import { loadProgramData } from "../lib/programList";
 import { buildProgramDeck } from "../lib/serviceDeck";
+import { loadBirthdayPeople } from "../lib/birthdays";
 import { cleanCode } from "../lib/recorder/follow";
 import { sameOrder } from "../lib/remote";
 import { listenSlideInput } from "../lib/slideInput";
@@ -32,7 +33,10 @@ async function loadService(church: string): Promise<{ deck?: ProjDeck; problem?:
     if (!prog.data) return { problem: "This service's program is not in the church's list." };
     const draft = await loadProgramData(prog.data.id as string);
     if (!draft) return { problem: "The program could not be loaded. Check the connection and sign-in." };
-    const { deck } = await buildProgramDeck(normalizeDraft(draft));
+    const program = normalizeDraft(draft);
+    // Empty for an editor, who can't read birthdays: the notice about a different order then shows
+    const people = program.birthdays ? (await loadBirthdayPeople(church)).data : [];
+    const { deck } = await buildProgramDeck(program, people);
     if (!deck) return { problem: "The program has nothing to show yet." };
     return { deck };
   } catch {
