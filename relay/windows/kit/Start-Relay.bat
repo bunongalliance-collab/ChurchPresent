@@ -4,6 +4,7 @@ cd /d "%~dp0"
 REM Opened from inside the zip, or files removed: say so in plain words instead of failing below
 if not exist "%~dp0node.exe" goto missing
 if not exist "%~dp0ffmpeg.exe" goto missing
+if not exist "%~dp0ffmpeg-post.exe" goto missing
 if not exist "%~dp0relay\server.mjs" goto missing
 if not exist "%~dp0relay\.env" goto missing
 "%~dp0node.exe" --version >nul 2>nul
@@ -12,6 +13,7 @@ echo Starting the ChurchLive relay...
 REM Stop an old relay that is still holding the port
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
 set "FFMPEG_PATH=%~dp0ffmpeg.exe"
+set "POST_FFMPEG_PATH=%~dp0ffmpeg-post.exe"
 set "RELAY_CONFIG=%APPDATA%\ChurchLive\stream-config.json"
 cd /d "%~dp0relay"
 echo Keep this window open during the service.

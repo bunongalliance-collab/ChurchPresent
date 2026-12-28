@@ -28,6 +28,9 @@ const HOST = "127.0.0.1";
 const FB_URL = process.env.FB_RTMP_URL || "rtmps://live-api-s.facebook.com:443/rtmp/";
 // The Windows kit ships ffmpeg.exe next to the relay; otherwise use ffmpeg on PATH
 const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
+// Posting uses a newer ffmpeg: the kit's older one can't open an MP4 from a browser that has an empty stretch of sound or
+// picture ("error reading header"). Going live keeps the one it is known to work with.
+const POST_FFMPEG = process.env.POST_FFMPEG_PATH || FFMPEG;
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:5174")
@@ -176,7 +179,7 @@ server.requestTimeout = 0;
 const posts = createPosts({
   dir: path.join(path.dirname(CONFIG_FILE), "posts"),
   pagesFile: path.join(path.dirname(CONFIG_FILE), "facebook-pages.json"),
-  ffmpeg: FFMPEG,
+  ffmpeg: POST_FFMPEG,
   isLive: () => streamActive,
   ...(process.env.FB_GRAPH_URL ? { graph: process.env.FB_GRAPH_URL, graphVideo: process.env.FB_GRAPH_URL } : {}),
 });

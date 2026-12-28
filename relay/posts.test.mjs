@@ -267,3 +267,21 @@ test("when repacking fails, the video is encoded again", async () => {
   assert.equal(first(p).state, "posted");
   assert.ok(said.some((m) => m.includes("encoded again")));
 });
+
+test("an MP4 with an empty stretch in it is prepared", async () => {
+  fb = freshFb();
+  const p = await helper();
+  await p.connect(CHURCH, TOKEN);
+  // Puts a fragment whose tracks hold no samples before the second one. The 2018 ffmpeg stops at it with "error reading header".
+  const box = (type, body) => { const b = Buffer.alloc(8 + body.length); b.writeUInt32BE(b.length, 0); b.write(type, 4, "latin1"); body.copy(b, 8); return b; };
+  const boxes = (b, from = 0, to = b.length) => { const out = []; for (let o = from; o < to; o += b.readUInt32BE(o)) out.push({ at: o, type: b.toString("latin1", o + 4, o + 8), all: b.subarray(o, o + b.readUInt32BE(o)) }); return out; };
+  const data = await fs.readFile(clip);
+  const [moof] = boxes(data).filter((b) => b.type === "moof");
+  const empty = box("moof", Buffer.concat(boxes(moof.all, 8).map((b) => b.type !== "traf" ? b.all
+    : box("traf", Buffer.concat(boxes(b.all, 8).map((c) => c.type === "trun" ? box("trun", Buffer.alloc(8)) : c.all))))));
+  const file = Buffer.concat([data.subarray(0, moof.at), empty, box("mdat", Buffer.alloc(0)), data.subarray(moof.at)]);
+  await p.take(Readable.from([file]), { church: CHURCH, name: "gap.mp4", title: "Gap", seconds: 3, size: file.length });
+  await until(() => ["posted", "failed"].includes(first(p)?.state), "ended");
+  assert.equal(first(p).error, undefined);
+  assert.equal(first(p).state, "posted");
+});
