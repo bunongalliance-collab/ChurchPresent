@@ -45,6 +45,17 @@ The stream key goes into the app, not into the script (see Part 4).
 
 ## Part 3: Install and start on a new computer
 
+### The easy way: the zip from the app
+
+1. On the Live page, open **Settings > Live stream setup** and download the Windows setup.
+2. Right-click the zip and choose **Extract All**. It can't start from inside the zip.
+3. Open the new **ChurchLive** folder and double-click **Start-Relay.bat**.
+4. Keep the window open. It is working when it says **"Relay listening"**.
+
+Nothing else needs installing. The steps below are the other way, with the installer script.
+
+### The installer script
+
 1. Copy the folder (`Start-Relay.bat` and `setup-windows.ps1`) to the computer.
 2. Double-click **Start-Relay.bat**.
 3. If Windows asks for permission, click **Yes**. The script will install these if they are missing:
@@ -141,5 +152,7 @@ The person doing this needs full control of the Page.
 | "did not install. Restart this computer" | Restart, then double-click `Start-Relay.bat` again. |
 | App says "Sign in to go live" | Sign in to the app first. |
 | App says "Only church admins can go live" | The account is not an admin. Ask the church admin to add it. |
+| "The helper cannot start: some of its files are not here" | Right-click the zip, choose **Extract All**, and start it from the new folder. |
+| "Windows did not let node.exe run" | Use 64-bit Windows 10 or newer, and allow node.exe in the antivirus. |
 | App says the relay is not running | Keep `Start-Relay.bat` open and running. |
 | Stream key rejected | Copy a new stream key from Facebook and paste it again. |
