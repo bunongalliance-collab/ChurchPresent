@@ -18,7 +18,7 @@ import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lis
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { breakAt } from "../lib/slideBreak";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
-import { cleanLines, flowWords, LineKeeper } from "../lib/hardLines";
+import { cleanLines, flowWords, keptState, LineKeeper } from "../lib/hardLines";
 import { PICKER_PRESETS } from "../lib/slides";
 
 // Theme colours for the Readings page: the five shared picker presets. Saved slides keep their own colours.
@@ -455,6 +455,7 @@ export default function ReadingsV2() {
     onClear: clearFormat,
     lists: { active: activeListAt(boxText, sel.start, sel.end), onList: applyList },
     onReset: () => editContent(stripMarkers(boxText)),
+    keepLines: { state: keptState(content), onToggle: () => setContent(lineKeeper.toggle(content)) },
     // Break+: a blank line at the cursor starts a new slide (the auto-split still runs on each part)
     onBreak: () => {
       const at = liveSelection("rv2-content", boxText) ?? sel;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanLines, HARD as H, keepLines, LineKeeper } from "./hardLines";
-import { buildDeck, layoutPassage } from "./slides";
+import { cleanLines, HARD as H, keepAll, keepLines, keptState, LineKeeper } from "./hardLines";
+import { buildDeck, isLyricLabel, layoutPassage } from "./slides";
 import { flowWords } from "./hardLines";
 import { carryFormatting, groupParagraphs, paragraphEnds } from "./richtext";
 
@@ -75,5 +75,38 @@ describe("typed lines on slides", () => {
     const [slide] = layoutPassage(words, "Arial", 58, 900, 400).slides;
     expect(slide.map(cleanLines)).toEqual(["1 one two", "three four"]);
     expect(groupParagraphs(paragraphEnds(carryFormatting(["**a", `${H}b**`])))).toEqual([[0], [1]]);
+  });
+});
+
+describe("Keep lines button", () => {
+  const rows = (t: string) => lyric(t).slides.map((sl) => sl.map((l) => cleanLines(l)));
+  it("puts every line of an older song on its own line, and keeps every word", () => {
+    const old = "Verse 1\nOne\nTwo\n\nChorus\nThree\nFour";
+    expect(rows(old)).toEqual([["One Two"], ["Three Four"]]);
+    const kept = keepAll(old, isLyricLabel);
+    expect(rows(kept)).toEqual([["One", "Two"], ["Three", "Four"]]);
+    expect(cleanLines(kept)).toBe(old);
+  });
+  it("knows when it is on, off, or has nothing to do", () => {
+    expect(keptState("One")).toBe("none");
+    expect(keptState("One\n\nTwo")).toBe("none");
+    expect(keptState("Verse 1\nOne", isLyricLabel)).toBe("none");
+    expect(keptState("{li}One\n{li}Two")).toBe("none");
+    expect(keptState("One\nTwo")).toBe("off");
+    expect(keptState(`One\n${H}Two\nThree`)).toBe("off");
+    expect(keptState(type("", "One\nTwo"))).toBe("on");
+  });
+  it("pressed twice, it puts the lines back; after an edit, all of them flow", () => {
+    const k = new LineKeeper(), mixed = `One\n${H}Two\nThree`;
+    const on = k.toggle(mixed);
+    expect(on).toBe(`One\n${H}Two\n${H}Three`);
+    expect(k.toggle(on)).toBe(mixed);
+    const edited = k.edit(k.toggle(mixed), "One\nTwo\nThree more");
+    expect(edited).toBe(`One\n${H}Two\n${H}Three more`);
+    expect(k.toggle(edited)).toBe("One\nTwo\nThree more");
+  });
+  it("undoing a later edit keeps the choice", () => {
+    const k = new LineKeeper(), on = k.toggle("One\nTwo");
+    expect(k.edit(k.edit(on, "One\nTwo!"), "One\nTwo", true)).toBe(on);
   });
 });

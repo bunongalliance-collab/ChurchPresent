@@ -131,6 +131,84 @@ for (const [name, hash, box] of [["Readings", "#readings-v2", "#rv2-content"], [
   });
 }
 
+// The Keep lines button: on the row (desktop), or in the … menu (phone, closed again after each press)
+async function keepButton(page: Page, phone: boolean) {
+  if (!phone) return page.locator("button.fr-keep").filter({ visible: true });
+  await page.getByRole("button", { name: "More options" }).filter({ visible: true }).click();
+  const b = page.locator("button.fc-row", { hasText: "Keep lines" }).filter({ visible: true });
+  await b.scrollIntoViewIfNeeded();
+  return b;
+}
+const closeMenu = async (page: Page, phone: boolean) => { if (phone) await page.getByRole("button", { name: "More options" }).filter({ visible: true }).click(); };
+async function inView(page: Page, b: Awaited<ReturnType<typeof keepButton>>) {
+  const r = (await b.boundingBox())!, w = page.viewportSize()!;
+  expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(w.width); expect(r.y + r.height).toBeLessThanOrEqual(w.height);
+}
+
+test("Keep lines, Lyric: an older song follows the box, is saved that way, and goes back", async ({ page }, info) => {
+  const phone = info.project.name === "phone";
+  const { db, errors } = await start(page, "#lyrics-v2");
+  await loaded(page);
+  await openSong(page, "Silent Night");
+  await lyrics(page).click();
+  await expect.poll(async () => (await slides(page)).slice(1)).toEqual([["First Second"]]);
+  let b = await keepButton(page, phone);
+  await inView(page, b);
+  await expect(b).toHaveAttribute("aria-pressed", "false");
+  await b.click();
+  await expect.poll(async () => (await slides(page)).slice(1)).toEqual([["First", "Second"]]);
+  expect(await lyrics(page).inputValue()).toBe("First\nSecond");
+  b = await keepButton(page, phone);
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  await b.click();
+  await expect.poll(async () => (await slides(page)).slice(1)).toEqual([["First Second"]]);
+  await (await keepButton(page, phone)).click();
+  await save(page).click();
+  await expect.poll(() => db.patches.length).toBe(1);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await loaded(page);
+  await openSong(page, "Silent Night");
+  await expect.poll(async () => (await slides(page)).slice(1)).toEqual([["First", "Second"]]);
+  await lyrics(page).click();   // phone: back to the Words step
+  await lyrics(page).fill("Only one line");
+  await expect(await keepButton(page, phone)).toBeDisabled();
+  await closeMenu(page, phone);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+for (const [name, hash, box] of [["Readings", "#readings-v2", "#rv2-content"], ["Scripture", "#scripture", "#sc-text"]] as const) {
+  test(`Keep lines, ${name}: pasted text follows the box, and goes back`, async ({ page }, info) => {
+    const phone = info.project.name === "phone";
+    const { errors } = await start(page, hash);
+    const el = page.locator(box);
+    const deck = async () => {
+      await page.evaluate(() => { window.open = () => null; });
+      await page.getByRole("button", { name: "Present", exact: true }).first().dispatchEvent("click");
+      return page.evaluate(() => (JSON.parse(localStorage.getItem("lyricsDeck") || "{}").slides ?? []).map((s: { segs: { text: string }[][] }) => s.segs.map((l) => l.map((x) => x.text).join("").replace(/\uFEFF/g, ""))));
+    };
+    await el.click();
+    await el.evaluate((node) => { const data = new DataTransfer(); data.setData("text/plain", "Red\nGreen\n\nBlue"); node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })); });
+    await expect.poll(deck).toEqual([["Red Green"], ["Blue"]]);
+    let b = await keepButton(page, phone);
+    await inView(page, b);
+    await page.screenshot({ path: info.outputPath("off.png") });
+    await b.click();
+    await expect.poll(deck).toEqual([["Red", "Green"], ["Blue"]]);
+    b = await keepButton(page, phone);
+    await expect(b).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: info.outputPath("on.png") });
+    await b.click();
+    await expect.poll(deck).toEqual([["Red Green"], ["Blue"]]);
+    if (name === "Scripture") {   // a custom slide keeps its lines by itself, so it has no button
+      await page.getByRole("button", { name: "+ Custom" }).first().dispatchEvent("click");
+      await expect(page.locator("button.fr-keep")).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
 test("a reading's typed line shows in Service Slides and the PowerPoint", async ({ page }) => {
   await start(page, "#readings-v2");
   await page.locator("#rv2-content").click();

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
-import { cleanLines, flowWords, LineKeeper } from "../lib/hardLines";
+import { cleanLines, flowWords, keptState, LineKeeper } from "../lib/hardLines";
 import { QUEUED_NOTE, newId, saveRow, NOTHING_CHANGED } from "../lib/outbox";
 import { saveChurchId, useChurch } from "../lib/church";
 import { GONE_NOTE, lostAccess, shownInChurch, useRecheck } from "../lib/access";
@@ -996,6 +996,8 @@ export default function Scripture() {
     onReset: () => update(selected.id, { fmt: selected.fmt?.read ? { read: true } : undefined, text: markedText(stripMarkers(boxText)) }),
     lists: { active: activeListAt(boxText, sel.start, sel.end), onList: applyList },
     onBreak: breakSlide,
+    // Custom slides keep all their lines already
+    keepLines: selected.kind === "passage" ? { state: keptState(selected.text), onToggle: () => update(selected.id, { text: lineKeeper.toggle(selected.text) }) } : undefined,
   } : null;
 
   return (

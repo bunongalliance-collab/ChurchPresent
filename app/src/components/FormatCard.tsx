@@ -41,6 +41,7 @@ export type FormatCardProps = {
   onClear?: () => void;
   onReset?: () => void;
   onBreak?: () => void;                // Scripture: Break+ splits the slide at the cursor
+  keepLines?: { state: "none" | "on" | "off"; onToggle: () => void };  // Keep lines: every line in the box starts a new line on the slide
 
   lists?: { active: ListKind | null; onList: (k: ListKind) => void };  // bulleted and numbered list buttons
   barThemeSize?: boolean;              // Lyric: Theme and Size buttons on the bar, each opening its own tab
@@ -354,6 +355,7 @@ export default function FormatCard(p: FormatCardProps) {
               )}
               {p.onClear && <button type="button" className="fc-row" onMouseDown={keepSelection} onClick={() => { p.onClear!(); setOpen(null); }}>Clear formatting of selection</button>}
               {p.onBreak && <button type="button" className="fc-row" onMouseDown={keepSelection} onClick={() => { p.onBreak!(); setOpen(null); }}>Break+: new slide at the cursor</button>}
+              {p.keepLines && <button type="button" className="fc-row" aria-pressed={p.keepLines.state === "on"} disabled={p.keepLines.state === "none"} onMouseDown={keepSelection} onClick={() => { p.keepLines!.onToggle(); setOpen(null); }}>Keep lines: every line starts a new line</button>}
               {p.onReset && <button type="button" className="fc-row fc-danger" onClick={() => { p.onReset!(); setOpen(null); }}>Reset this slide</button>}
             </div>
           </div>

@@ -14,8 +14,7 @@ import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
 import {
-  browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, setSectionRead, takeMetaLines, type Slide,
-} from "../lib/slides";
+  browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, setSectionRead, takeMetaLines, type Slide, isLyricLabel } from "../lib/slides";
 import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "../lib/songOptions";
 import { placeText, type HAlign, type VAlign } from "../lib/slides";
 // Lyric has no Justify (its rules say left-aligned unless the deck chooses another position)
@@ -28,7 +27,7 @@ import { parseRows, songRowSchema } from "../lib/schemas";
 import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
 import { canEdit, saveChurchId, useChurch, useChurchNames } from "../lib/church";
 import { mayDiscard, songDirty, useUnsaved } from "../lib/unsaved";
-import { cleanLines, LineKeeper } from "../lib/hardLines";
+import { cleanLines, keptState, LineKeeper } from "../lib/hardLines";
 import { nextNumber, numberProblem } from "../lib/songNumber";
 
 // Theme colours for the Lyric page: the five shared slide presets from the picker. Saved slides keep their own colours.
@@ -533,6 +532,8 @@ export default function LyricsV2() {
     });
   }
 
+  const keepLinesButton = { state: keptState(lyrics, isLyricLabel), onToggle: () => setLyrics(lineKeeper.toggle(lyrics, isLyricLabel)) };
+
   // ---------- Output ----------
   async function downloadPptx() {
     if (!slides.length) return;
@@ -823,6 +824,7 @@ export default function LyricsV2() {
                 align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
                 valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
                 onBreak={breakLyrics}
+                keepLines={keepLinesButton}
               />
               <div className="lv2-lyrics-field">
                 <textarea
@@ -874,6 +876,7 @@ export default function LyricsV2() {
                 align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
                 valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
                 onBreak={breakLyrics}
+                keepLines={keepLinesButton}
               />}
             </section>
           </div>

@@ -5410,6 +5410,8 @@ html body .pg .ot { background: transparent !important; }
 html body .fr-core, html body .fr-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 html body .fr-core { flex: 1 1 100%; }
 html body .fr-tabs { display: flex; flex: 1 1 100%; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+/* Keep lines, on: clearly blue in both themes (the row's own pressed look is too faint in dark mode) */
+html body .ct-app .fr-row.fr-row.fr-row button.fr-btn.fr-keep[aria-pressed="true"]:not(.sc-card):not(.sc-preset) { background: var(--accent-soft) !important; border-color: var(--accent) !important; color: var(--text) !important; font-weight: 600; }
 html body .fr-row.fr-row button.fr-tab { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
 html body .fr-row.fr-row button.fr-tab:hover { background: var(--sunken); color: var(--text); }
 html body .fr-row.fr-row button.fr-tab[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--text); font-weight: 600; }

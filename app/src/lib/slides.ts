@@ -110,6 +110,9 @@ export function labelOf(line: string): string {
   return short + m[3];
 }
 
+// A line that only names or marks a section, and is not shown as lyrics
+export const isLyricLabel = (line: string) => !!labelOf(line) || isIgnoredMarker(line) || isReadMarker(line);
+
 // Break a pasted line into short phrases (about 8 words each, at most).
 const TARGET_WORDS = 8;
 const MIN_WORDS = 6;

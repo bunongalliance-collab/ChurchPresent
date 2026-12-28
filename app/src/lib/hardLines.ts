@@ -43,9 +43,32 @@ export function keepLines(before: string, after: string): string {
   }).join("\n");
 }
 
+// The lines the Keep lines button works on: those that follow another line of the same verse. The first line of a verse
+// already starts a slide, list items keep flowing, and a line under a label (isLabel) has nothing to join.
+const joins = (lines: string[], k: number, isLabel: (line: string) => boolean) =>
+  k > 0 && !!lines[k].trim() && !!lines[k - 1].trim() && !isList(lines[k]) && !isLabel(cleanLines(lines[k])) && !isLabel(cleanLines(lines[k - 1]));
+
+// "none": no line to keep. "on": every one starts its own line on the slide. "off": at least one still flows.
+export function keptState(text: string, isLabel: (line: string) => boolean = () => false): "none" | "on" | "off" {
+  const lines = text.split("\n");
+  const at = lines.map((_, k) => k).filter((k) => joins(lines, k, isLabel));
+  return !at.length ? "none" : at.every((k) => isHard(lines[k])) ? "on" : "off";
+}
+export const keepAll = (text: string, isLabel: (line: string) => boolean = () => false) =>
+  text.split("\n").map((line, k, lines) => (joins(lines, k, isLabel) && !isHard(line) ? HARD + line : line)).join("\n");
+
 // Edits to one text box. Undo and redo go back to the marks the text had at that point.
 export class LineKeeper {
   private seen = new Map<string, string>();
+  private pressed: { before: string; kept: string } | null = null;
+  // The Keep lines button. Off again puts back the marks from before the press; once the text has changed, all lines flow.
+  toggle(text: string, isLabel?: (line: string) => boolean): string {
+    let out: string;
+    if (keptState(text, isLabel) === "on") out = this.pressed?.kept === text ? this.pressed.before : cleanLines(text);
+    else { out = keepAll(text, isLabel); this.pressed = { before: text, kept: out }; }
+    this.seen.set(cleanLines(out), out);   // undoing a later edit comes back to this choice
+    return out;
+  }
   edit(before: string, after: string, undo = false): string {
     const out = (undo && this.seen.get(cleanLines(after))) || keepLines(before, after);
     for (const t of [before, out]) {
