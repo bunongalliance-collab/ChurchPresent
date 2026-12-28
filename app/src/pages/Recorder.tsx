@@ -5,6 +5,8 @@ import { cleanCode, hideCaption, useFollowPresenter, type FollowMode } from "../
 import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
+import { usePosts } from "../lib/recorder/posts";
+import { PostBar, PostRows, PostSettings } from "../components/RecordingPosts";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { churchName, useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
@@ -171,6 +173,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   // Recording
   const recRef = useRef<MediaRecorder | null>(null);
+  const recEndRef = useRef<number | null>(null);
+  const recTitleRef = useRef("");   // the post's title: the sermon title, or the passage, pastor and date
   const sinkRef = useRef<Sink | null>(null);
   const [rec, setRec] = useState<{ start: number; name: string; direct: boolean; ext: string } | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -182,11 +186,17 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const justAsked = () => performance.now() - askedAtRef.current < 400;   // the second tap of a double tap on Record is not an answer
   // After Stop: the file is being finished ("saving", for as long as the browser takes), then "Saved" for a few seconds
   const [saving, setSaving] = useState<{ since: number; done: string } | null>(null);
+  // The recording just saved, while it can still be posted to Facebook
+  const [offer, setOffer] = useState<{ name: string; title: string; seconds: number; file: () => Promise<Blob>; release: () => void } | null>(null);
+  const [postErr, setPostErr] = useState("");
+  const offerRef = useRef(offer); offerRef.current = offer;
+  const dropOffer = () => { offerRef.current?.release(); offerRef.current = null; setOffer(null); setPostErr(""); };
+  useEffect(() => () => offerRef.current?.release(), []);
   useEffect(() => {
-    if (!saving?.done) return;
+    if (!saving?.done || offer) return;   // with Post to Facebook on it, the message stays until it is answered
     const t = window.setTimeout(() => setSaving(null), 5000);
     return () => window.clearTimeout(t);
-  }, [saving]);
+  }, [saving, offer]);
 
   // Go Live: sends the picture to the church computer's relay, which sends it to Facebook
   const liveRef = useRef<LiveHandle | null>(null);
@@ -270,6 +280,22 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     void loadMemberNames(current.id).then((names) => { if (alive) setMemberNames(names); });
     return () => { alive = false; };
   }, [seesMembers, current?.id]);
+  // Posting recordings: on the computer that runs the helper program, never on a phone
+  const [canPostHere] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
+  const posts = usePosts(isAdmin && canPostHere, token, churchId, !!rec && !saving);
+  const postPage = posts.view?.page ?? null;
+  const postPageRef = useRef(postPage); postPageRef.current = postPage;
+  async function postRecording() {
+    const o = offer;
+    if (!o || posts.sending !== null) return;
+    setPostErr("");
+    let file: Blob;
+    try { file = await o.file(); } catch { setPostErr("The saved recording could not be opened. Was it moved or renamed?"); return; }
+    const no = await posts.send(file, { name: o.name, title: o.title, seconds: o.seconds });
+    if (no) { setPostErr(no); return; }
+    if (offerRef.current === o) { dropOffer(); setSaving(null); setSaved(""); }   // the row with the progress takes over
+    else o.release();
+  }
   const [relay, setRelay] = useState<RelaySettings | null>(null);
   const [relayErr, setRelayErr] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
@@ -538,10 +564,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // A second click while the save dialog is open must not open a second dialog
   const startingRef = useRef(false);
   async function start(slate: IntroSettings) {
-    if (startingRef.current || recRef.current) return;
+    if (startingRef.current || recRef.current || posts.sending !== null) return;
     startingRef.current = true;
     setAskSlate(false); setSaving(null);
     setIntro(slate);
+    dropOffer();
     try { await startRecording(slate); } finally { startingRef.current = false; }
   }
   async function startRecording(slate: IntroSettings) {
@@ -579,6 +606,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       sink.write(e.data).catch(() => setRecError("Writing to the file failed (is the drive full?). Stop and start a new recording."));
     };
     mr.onstop = async () => {
+      recEndRef.current = performance.now();
       setSaving((s) => s ?? { since: Date.now(), done: "" });   // also when the browser ended the recording by itself
       // Read the markers, poster and name now, before anything else can change them
       const markers = markersRef.current.slice();
@@ -588,6 +616,9 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       stream.getVideoTracks().forEach((t) => t.stop()); // the canvas track only; the camera and sound keep running
       try {
         await sink.close();
+        if (postPageRef.current) {
+          setOffer({ name: sink.name, title: recTitleRef.current, seconds: Math.max(1, Math.round(((recEndRef.current ?? performance.now()) - (recStartRef.current ?? 0)) / 1000)), file: sink.file, release: sink.keep() });
+        }
         const done = sink.direct ? `Saved as ${sink.name}.` : `${sink.name} was downloaded (check your Downloads folder).`;
         setSaved(done); setSaving((s) => ({ since: s?.since ?? Date.now(), done }));
       } catch { setSaving(null); setRecError("The file could not be finished. Part of the recording may be missing."); }
@@ -603,6 +634,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     recChurchRef.current = slateRef.current.church;
     recStartRef.current = performance.now();
     recStartedRef.current = new Date();
+    recTitleRef.current = title.trim() || (passage?.reference ? [passage.reference, pastor, slateDate(new Date())].filter(Boolean).join(" - ") : "");
     recBaseRef.current = base ?? sink.name.replace(/\.[^.]+$/, "");
     markersRef.current = []; setMarkerCount(0); posterRef.current = null;
     lastCaptionRef.current = live.current ? { title: live.current.title, subtitle: live.current.subtitle ?? "" } : null;
@@ -711,11 +743,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </span>
         </div>
       )}
-      {saved && !saving && <div className="rc-msg" role="status"><span>{saved}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setSaved("")}>×</button></div>}
+      <PostRows api={posts} />
+      {saved && !saving && <div className="rc-msg" role="status"><span>{saved}</span>{offer && <button type="button" className="st-btn st-accent rc-post-later" onClick={() => { setSaving({ since: Date.now(), done: saved }); void postRecording(); }}>Post to Facebook</button>}<button type="button" className="st-x" aria-label="Close message" onClick={() => { setSaved(""); dropOffer(); }}>×</button></div>}
       {mismatch && <div className="rc-msg rc-warn" role="status"><span>Presenter is showing <b>{svcLabel(mismatch.presenter)}</b>; your open program is <b>{svcLabel(mismatch.openProgram)}</b> (lower third still follows presenter).</span></div>}
     </>
   );
-  const hasMessages = !!recError || (!!saved && !saving) || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
+  const hasMessages = !!recError || (!!saved && !saving) || !!posts.view?.posts.length || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
 
   const helpDialog = helpOpen && (
     <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
@@ -825,7 +858,20 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             {saving && (
               <div className="rc-saving" role="status">
                 <strong>{saving.done ? "Recording saved" : "Saving your recording…"}</strong>
-                {saving.done ? <p>{saving.done}</p> : <>
+                {saving.done ? <>
+                  <p>{saving.done}</p>
+                  {posts.sending !== null ? <>
+                    <PostBar value={Math.round(posts.sending * 100)} label="Handing the video over" />
+                    <p>Handing the video over: {Math.round(posts.sending * 100)}%. Keep this page open for a moment.</p>
+                  </> : offer ? <>
+                    {postErr && <p role="alert">{postErr}</p>}
+                    <span className="rc-post-ask">
+                      <button type="button" className="st-btn st-accent" onClick={() => void postRecording()}>{postErr ? "Try again" : "Post to Facebook"}</button>
+                      <button type="button" className="st-btn" onClick={() => setSaving(null)}>Not now</button>
+                    </span>
+                    {postPage && <p>One tap makes it public on {postPage.name}.</p>}
+                  </> : isAdmin && canPostHere && !postPage && <p>{posts.problem ? "To post recordings to Facebook, start the helper program on this computer." : "To post recordings to Facebook, connect your Page in Settings."}</p>}
+                </> : <>
                   <span className="rc-saving-bar" aria-hidden="true"><i /></span>
                   <p>Keep this page open. A long video can take a while.</p>
                   <p className="rc-saving-n" aria-live="off">{size(bytes)} · {clock(Math.max(0, now - saving.since))}</p>
@@ -1058,6 +1104,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </>
         )}
       </section>
+      {canPostHere && <PostSettings api={posts} isAdmin={isAdmin} />}
       <section className="st-card" aria-label="Live stream setup">
         <h2 className="st-label">Live stream setup</h2>
         <p className="st-hint">The relay on the church computer sends the picture to Facebook. <a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>

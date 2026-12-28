@@ -2,3 +2,6 @@
 stream-config.json
 stream-config.json.tmp
 node_modules/
+posts/
+facebook-pages.json
+facebook-pages.json.tmp
