@@ -406,7 +406,7 @@ button.small { padding: 2px 6px; font-size: 12px; }
 .sc-item.sc-under { margin-left: 18px; border: 1px solid var(--sc-line); border-radius: 8px; }
 .sc-pick { flex: 1; display: flex; gap: 8px; align-items: center; border: 0 !important; background: transparent !important; text-align: left; padding: 6px !important; }
 .sc-num { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--sc-line); font-size: 12px; font-weight: 600; }
-.sc-item.selected .sc-num { background: var(--sc-accent); color: #fff; }
+.sc-item.selected .sc-num { background: var(--accent-hover); color: #fff; }
 .sc-pick-text { display: grid; min-width: 0; }
 .sc-pick-text strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc-pick-text small { color: var(--sc-muted); font-size: 12px; }
@@ -4281,7 +4281,7 @@ html body .ct-app .sc.rl .sc-col .lv2-step-head.sc-preview-head { border: 0 !imp
 html body .ct-app .sc.rl .sc-col :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
   border: 0 !important; background: var(--sunken) !important; border-radius: 8px !important; box-shadow: none !important; color: var(--text);
 }
-html body .ct-app .sc.rl .sc-col :is(input, select, textarea):focus { outline: none !important; box-shadow: 0 0 0 2px var(--accent-soft) !important; }
+html body .ct-app .sc.rl .sc-col :is(input, select, textarea):focus { outline: 2px solid var(--accent) !important; outline-offset: 0; box-shadow: none !important; }
 html body .ct-app .sc.rl .sc-col button.primary { border: 0 !important; border-radius: 8px !important; box-shadow: none !important; }
 html body .ct-app .sc.rl .sc-col button.secondary:not(.sc-preset) { border: 0 !important; border-radius: 8px !important; background: var(--sunken) !important; color: var(--text) !important; box-shadow: none !important; }
 html body .ct-app .sc.rl .sc-col details > summary { border: 0 !important; background: none !important; box-shadow: none !important; padding: 4px 0 !important; color: var(--text-2); font-weight: 600; }
@@ -5458,3 +5458,14 @@ html body .ct-app button.adh.adh-chip:focus-visible, html body .ct-app .adh butt
   html body .ct-app .adh.adh.adh.adh.adh.adh.adh { min-height: 40px !important; font-size: 13px; }
   html body .ct-app .adh button.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo { min-height: 38px; font-size: 13px; padding: 0 8px; }
 }
+
+/* Scripture on phones: the side format bar is the one set of tools, and Sign in is in the page menu (as on Lyric and Readings) */
+@media (max-width: 720px) {
+  html body .sc .fr-row, html body .ct-app .sc.rl.lv2.lf.ref .sc-signin { display: none; }
+}
+/* Lyric and Readings on wide screens: Present and Download PowerPoint are in the top bar, so the preview does not repeat them */
+@media (min-width: 768px) {
+  html body .ct-app .lv2.lf.ref .lf-s3 .lv2-preview-actions { display: none; }
+}
+/* The theme in use has a ring (the app-wide button look was cancelling the older box-shadow one) */
+html body .fr-row.fr-row button.fr-swatch[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

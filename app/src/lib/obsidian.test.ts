@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isObsidian, OBSIDIAN_BG, OBSIDIAN_GRADIENT, OBSIDIAN_SOLID, slideBackground, solidColor } from "./background";
+import { isObsidian, OBSIDIAN_BG, OBSIDIAN_FG, OBSIDIAN_GRADIENT, OBSIDIAN_SOLID, slideBackground, solidColor, startLook } from "./background";
 import { COLOR_PRESETS } from "./slides";
 import { contrastText } from "./richtext";
 
@@ -24,6 +24,15 @@ describe("Obsidian default slide background", () => {
       expect(isObsidian(t)).toBe(true);
       expect(solidColor(t)).toMatch(/^#[0-9a-f]{6}$/i);
     });
+  });
+  it("turns the old default colours into Obsidian, and keeps colours someone picked", () => {
+    const obsidian = { font: "Georgia", bg: OBSIDIAN_BG, fg: OBSIDIAN_FG };
+    expect(startLook({ font: "Georgia", bg: "#213648", fg: "#f5f2ea" })).toEqual(obsidian);
+    expect(startLook({ font: "Georgia", bg: OBSIDIAN_BG, fg: "#f5f2ea" })).toEqual(obsidian);
+    for (const picked of [{ bg: "#213648", fg: "#F5F2EA" }, { bg: "#5C1A1B", fg: "#F7F3EA" }, { bg: "obsidian-ember", fg: "#FDE7C8" }]) expect(startLook(picked)).toBe(picked);
+  });
+  it("starts every page on the first theme in the picker", () => {
+    expect(COLOR_PRESETS[0]).toMatchObject({ bg: OBSIDIAN_BG, fg: OBSIDIAN_FG });
   });
   it("keeps the default theme's gradient exactly", () => {
     expect(OBSIDIAN_GRADIENT).toContain("radial-gradient(circle at 20% 18%, #14264a 0%, #091124 68%, #050811 100%)");

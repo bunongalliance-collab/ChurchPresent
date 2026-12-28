@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StepPill, useCarousel } from "../components/StepPill";
 import PptxGenJS from "pptxgenjs";
-import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground, solidColor } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, OBSIDIAN_FG, slideBackground, solidColor, startLook } from "../lib/background";
 import { applyPhotoBackground, preparePhoto } from "../lib/pptx";
 import { photoTextColour } from "../lib/background";
 import type { Session } from "@supabase/supabase-js";
@@ -93,7 +93,12 @@ export default function LyricsV2() {
   // Form
   // The unsaved song and its formatting are kept for this browser tab, so moving to another page keeps them
   const draft = useMemo(() => {
-    try { return JSON.parse(sessionStorage.getItem(LYRICS_DRAFT) || "null"); } catch { return null; }
+    try {
+      const d = JSON.parse(sessionStorage.getItem(LYRICS_DRAFT) || "null");
+      if (!d || d.selectedId) return d;   // a saved song keeps its own colours
+      const c = startLook({ bg: d.colorBg, fg: d.colorText });
+      return { ...d, colorBg: c.bg, colorText: c.fg };
+    } catch { return null; }
   }, []);
   const [selectedId, setSelectedId] = useState<string>(draft?.selectedId ?? "");
   const [songTitle, setSongTitle] = useState<string>(draft?.songTitle ?? "");
@@ -105,7 +110,7 @@ export default function LyricsV2() {
   const [perSlide, setPerSlide] = useState<number>(draft?.perSlide ?? 4);
   const [customSize, setCustomSize] = useState<string>(draft?.customSize ?? "");
   const [colorBg, setColorBg] = useState<string>(draft?.colorBg ?? OBSIDIAN_BG);
-  const [colorText, setColorText] = useState<string>(draft?.colorText ?? "#f5f2ea");
+  const [colorText, setColorText] = useState<string>(draft?.colorText ?? OBSIDIAN_FG);
   // A background photo (none by default) and its dark layer (lib/background.ts)
   const [photo, setPhoto] = useState<string | null>(draft?.photo ?? null);
   const [scrim, setScrim] = useState<number>(typeof draft?.scrim === "number" ? draft.scrim : DEFAULT_SCRIM);
@@ -318,7 +323,8 @@ export default function LyricsV2() {
     setSongCategory(song?.category ?? "");
     setSongLanguage(song?.language ?? "");
     setLyrics(song?.lyrics ?? "");
-    // A song brings back its own formatting; a new song keeps the current settings
+    // A song brings back its own formatting; a new song keeps the current settings (the old default colours become Obsidian)
+    if (!song) { const c = startLook({ bg: colorBg, fg: colorText }); setColorBg(c.bg); setColorText(c.fg); }
     if (song?.look && Object.keys(song.look).length) {
       const l = song.look;
       if (l.font) setFont(l.font);
