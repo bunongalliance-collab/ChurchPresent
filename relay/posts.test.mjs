@@ -257,13 +257,27 @@ test("when repacking fails, the video is encoded again", async () => {
   const said = [];
   // Stands in for ffmpeg: refuses to repack, does everything else
   const fake = path.join(tmp, "no-copy.sh");
-  await fs.writeFile(fake, '#!/bin/sh\ncase " $* " in *" -c copy "*) echo "Non-monotonous DTS" >&2; exit 1;; esac\nexec ffmpeg "$@"\n', { mode: 0o755 });
+  await fs.writeFile(fake, '#!/bin/sh\ncase " $* " in *" -c:v copy "*) echo "Non-monotonous DTS" >&2; exit 1;; esac\nexec ffmpeg "$@"\n', { mode: 0o755 });
   const p = await helper({ ffmpeg: fake, log: (m) => said.push(m) });
   await p.connect(CHURCH, TOKEN);
   await give(p);
   await until(() => ["posted", "failed"].includes(first(p)?.state), "ended");
   assert.equal(first(p).state, "posted");
   assert.ok(said.some((m) => m.includes("encoded again")));
+});
+
+test("a stretch without sound is filled, so the sound after it stays with the picture", async () => {
+  fb = freshFb();
+  const p = await helper();
+  await p.connect(CHURCH, TOKEN);
+  await other(p, ["-i", clip, "-c", "copy", "-bsf:a", "noise=drop='between(n,40,80)'"], "hole.mp4", 3);   // about a second of sound missing
+  await until(() => ["posted", "failed"].includes(first(p)?.state), "ended");
+  assert.equal(first(p).state, "posted");
+  const file = path.join(tmp, "posted.mp4");
+  await fs.writeFile(file, fb.video);
+  const at = execFileSync("ffprobe", ["-v", "error", "-select_streams", "a", "-show_entries", "packet=pts_time", "-of", "csv=p=0", file]).toString().split("\n").map(parseFloat).filter(Number.isFinite);
+  assert.ok(at.length > 100);
+  assert.ok(Math.max(...at.slice(1).map((t, i) => t - at[i])) < 0.05, "no jump in the sound");
 });
 
 test("an MP4 with an empty stretch in it is prepared", async () => {
