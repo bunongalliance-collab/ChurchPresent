@@ -1,6 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter, useDraggable, useDroppable, type DragEndEvent } from "@dnd-kit/core";
 import { STAGES } from "../lib/programPdf";
+import { loadCounts } from "../lib/adaptive";
+import { suggest, tidyKey } from "../lib/adaptive/rules";
+import { useChurch } from "../lib/church";
 import { ITEMS, ITEM_BUNONG, STAGE_BUNONG, groupEnd, hasBunong, subKind, type Line, type Lines } from "../lib/orderLines";
 // A suggestion: date sorts newest first; id is the saved song, reading or study; recent puts it under "Recent"
 export type Option = { value: string; label?: string; date?: string; id?: string; recent?: boolean };
@@ -102,6 +105,18 @@ export default function OrderTable({ lang = "en", lines, setLines, songOptions =
   const [adding, setAdding] = useState<number | null>(null);    // the stage whose Add item picker is open
   const [focusId, setFocusId] = useState<string | null>(null);  // a new line to focus
   const root = useRef<HTMLDivElement>(null);
+  // Who usually leads each item, first in the Who list (lib/adaptive, learned when a program is published)
+  const church = useChurch().current?.id;
+  const [counts, setCounts] = useState<Awaited<ReturnType<typeof loadCounts>>>(null);
+  useEffect(() => {
+    let live = true;
+    void loadCounts("program.who").then((c) => { if (live) setCounts(c); });
+    return () => { live = false; };
+  }, [church]);
+  const whoOptions = (item: string): Option[] => {
+    const usual = counts && suggest("program.who", tidyKey(item), counts.arms, counts.events, (v) => personOptions.some((o) => o.value === v))?.value;
+    return usual ? personOptions.map((o) => (o.value === usual ? { ...o, recent: true } : o)) : personOptions;
+  };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
 
   useEffect(() => {
@@ -257,7 +272,7 @@ export default function OrderTable({ lang = "en", lines, setLines, songOptions =
                         onChange={(v) => setSub(r, v)} onPick={(o) => setSub(r, o.value, { kind, id: o.id })} />
                     </span>
                     <span role="cell">
-                      <Cell value={who} placeholder="Who" label={`${item.text || "Item"}: who leads`} options={personOptions}
+                      <Cell value={who} placeholder="Who" label={`${item.text || "Item"}: who leads`} options={whoOptions(item.text)} groups={["Usually", "Everyone"]}
                         onChange={(v) => setWho(r, v)} onPick={(o) => { const parts = who.split(","); parts[parts.length - 1] = parts.length > 1 ? ` ${o.value}` : o.value; setWho(r, parts.join(",")); }} />
                     </span>
                     <span role="cell" className="ot-morecell">

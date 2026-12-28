@@ -10,6 +10,8 @@ import { toast } from "../lib/toast";
 import VisSwitch from "../components/VisSwitch";
 import { addTitleToProgram, loadSermonPlans, saveSermonPlan, upcomingSundays, type SermonPlan } from "../lib/sermonPlan";
 import { cacheGet, cacheSet } from "../lib/pastorCache";
+import AdaptiveHint from "../components/AdaptiveHint";
+import { useAdaptiveField } from "../lib/adaptive/useAdaptiveField";
 
 // Pastor page (#pastor), for members marked Pastor on the Team page (supabase/pastors.sql). One calm feed of glass cards
 // with a floating bottom menu: This Sunday (the sermon, and the prayer requests open on the Prayer page), My work, Plan.
@@ -132,6 +134,12 @@ export default function Pastor() {
     return () => { live = false; };
   }, [view, cid, pastor.isPastor]);
 
+  // The series being preached lately, offered as a button on a Sunday that has none (lib/adaptive)
+  const savedSeries = (plans ?? []).find((x) => x.service_date === planDate)?.series ?? "";
+  const seriesHint = useAdaptiveField("sermon.series", plans && !planErr && !savedSeries ? "any" : null, {
+    value: draft.series, setValue: (series) => setDraft((d) => ({ ...d, series })), form: planDate,
+  });
+
   function pickPlan(date: string) {
     const pl = (plans ?? []).find((x) => x.service_date === date);
     setPlanDate(date);
@@ -145,6 +153,7 @@ export default function Pastor() {
     const err = await saveSermonPlan(cid, plan, me);
     setPlanSaving(false);
     if (err) { setPlanMsg(err); toast(`Could not save the plan: ${err}`, true); return; }
+    if (plan.series !== savedSeries) seriesHint.record(plan.series);
     const nextPlans = [...(plans ?? []).filter((x) => x.service_date !== planDate), plan];
     setPlans(nextPlans);
     cacheSet(`plans|${cid}`, nextPlans);
@@ -258,6 +267,7 @@ export default function Pastor() {
                   <input id="pl-passage" className="ps-field" value={draft.passage} maxLength={200} placeholder="Book chapter:verses" onChange={(e) => setDraft({ ...draft, passage: e.target.value })} />
                   <label className="ps-lab" htmlFor="pl-series">Series</label>
                   <input id="pl-series" className="ps-field" value={draft.series} maxLength={200} placeholder="Series name, if any" onChange={(e) => setDraft({ ...draft, series: e.target.value })} />
+                  {seriesHint.mode && <div className="adh-row"><AdaptiveHint field={seriesHint} name="series" /></div>}
                   <label className="ps-lab" htmlFor="pl-notes">Notes</label>
                   <textarea id="pl-notes" className="ps-field ps-area" value={draft.notes} maxLength={4000} placeholder="Ideas, illustrations, things to follow up" onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
                   <ul className="ps-check" aria-label="Before Sunday">

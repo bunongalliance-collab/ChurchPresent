@@ -131,6 +131,9 @@ Commit and push only when the user asks, even after the plan is approved.
 ### English / Vietnamese (Nau Mpro and the Bible reader)
 - The app words (buttons, tabs, menus, messages) of the Nau Mpro App and Nau Brah Ndu Ngơi are in English or Vietnamese: `lib/i18n.ts` (`useLang`, `t("English text")`, `rich` for **bold** parts) and `lib/vi.ts` (the Vietnamese, keyed by the English text, plus Vietnamese Bible book names). The phone's language picks the first choice; it is kept on the phone (`appLang`). Switch: the EN/VI button in Nau Mpro's top bar, and Settings > Language in the Bible reader. Songs and Bible text are not translated. Add every new word in those apps to `lib/vi.ts`. The team app stays English.
 
+### Form suggestions (no AI, only counting)
+- Song language and category, reading category, sermon series and who leads an item are suggested from what the church usually picks. `lib/adaptive/` (`rules.ts` has the limits and the off switch `ADAPTIVE_ON`), `components/AdaptiveHint.tsx`, `supabase/adaptive.sql`. A sure value fills an empty field on a new song or reading, with Undo; a less sure one is a button; otherwise nothing. Outcomes are recorded after the save, never awaited, and every error is swallowed. Who leads is learned on the first Publish of a date. The half-lives are in both `rules.ts` and the SQL: change both.
+
 ### Browser storage and accounts
 - Work the app keeps in the browser (slideshow list, recent items, drafts, favourites, notes, projector deck) belongs to one account. `lib/accountData.ts` sets it aside when a different account (or nobody) signs in on the same browser and brings it back on that account's next sign-in. Add any new browser key that holds account work to its `KEYS` list.
 - The Program page only turns its browser draft into a program for the account and church that made it (`programDraftOwner`).

@@ -29,6 +29,9 @@ import { canEdit, saveChurchId, useChurch, useChurchNames } from "../lib/church"
 import { mayDiscard, songDirty, useUnsaved } from "../lib/unsaved";
 import { cleanLines, keptState, LineKeeper } from "../lib/hardLines";
 import { nextNumber, numberProblem } from "../lib/songNumber";
+import AdaptiveHint from "../components/AdaptiveHint";
+import { lettersKey, tidyKey } from "../lib/adaptive/rules";
+import { useAdaptiveField } from "../lib/adaptive/useAdaptiveField";
 
 // Theme colours for the Lyric page: the five shared slide presets from the picker. Saved slides keep their own colours.
 const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
@@ -293,7 +296,20 @@ export default function LyricsV2() {
     setFavorites((cur) => (cur.includes(selectedId) ? cur.filter((x) => x !== selectedId) : [...cur, selectedId]));
   }
 
+  // Language and category suggested from what the church usually picks (lib/adaptive). Filled in on a new song only.
+  const maySuggest = !selectedId || !!(opened && canEdit(opened));
+  const lyricsKey = useMemo(() => lettersKey(cleanLines(lyrics)), [lyrics]);
+  const languageHint = useAdaptiveField("song.language", maySuggest ? lyricsKey : null, {
+    value: songLanguage, setValue: (v) => void setSongMeta("language", v), form: selectedId || "new", mayFill: !selectedId,
+    allowed: (v) => SONG_LANGUAGES.some((x) => x === v),
+  });
+  const categoryHint = useAdaptiveField("song.category", maySuggest && lyrics.trim() && songLanguage ? tidyKey(songLanguage) : null, {
+    value: songCategory, setValue: (v) => void setSongMeta("category", v), form: selectedId || "new", mayFill: !selectedId,
+    allowed: (v) => SONG_CATEGORIES.some((x) => x === v),
+  });
+
   function fillForm(song: SavedSong | null) {
+    languageHint.reset(); categoryHint.reset();
     if (song) setRecent((cur) => [song.id, ...cur.filter((x) => x !== song.id)].slice(0, 8));
     setSelectedId(song?.id ?? "");
     setConfirmDel(false);
@@ -336,6 +352,7 @@ export default function LyricsV2() {
       const r = await saveRow({ table: "lyric_songs", op: "update", id: song.id, data: { [field]: value } });
       if (r.status === "error") { say("Could not save " + field + ": " + r.message, true); return; }
       if (r.status === "queued") { setSongs((cur) => cur.map((x) => (x.id === song.id ? { ...x, [field]: value } : x))); say(QUEUED_NOTE); return; }
+      (field === "category" ? categoryHint : languageHint).record(value);
     } else {
       storeLocal(loadLocal().map((x) => (x.id === song.id ? { ...x, [field]: value } : x)));
     }
@@ -385,6 +402,12 @@ export default function LyricsV2() {
         : await saveRow({ table: "lyric_songs", op: "insert", id, data: { ...row, owner_id: user.id, church_id: saveChurchId() } });
       if (r.status === "error") { say("Could not save: " + r.message, true); return null; }
       if (r.status === "queued") say(QUEUED_NOTE);
+      if (r.status === "sent" && !copy) {
+        // Only a choice made now: a new song, or a value that differs from the saved one
+        const before = songs.find((s) => s.id === selectedId);
+        if (!before || (before.language ?? "") !== songLanguage) languageHint.record(songLanguage);
+        if (!before || (before.category ?? "") !== songCategory) categoryHint.record(songCategory);
+      }
       const saved: SavedSong = { id, title: row.title, number: row.song_number, lyrics, look, category: row.category, language: row.language,
         owner: existing ? existing.owner : user.id, church: existing ? existing.church : (saveChurchId() ?? undefined) };
       // Update just this song in the list (no reload of the whole list)
@@ -789,6 +812,12 @@ export default function LyricsV2() {
                   <option value="">No language</option>
                   {SONG_LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
+                {(languageHint.mode || categoryHint.mode) && (
+                  <span className="adh-row">
+                    <AdaptiveHint field={categoryHint} name="category" />
+                    <AdaptiveHint field={languageHint} name="language" />
+                  </span>
+                )}
                 {selectedInPresentation && <span className="lv2-chip">In presentation</span>}
                 {/* A song from the hymn book or another church: copy it to your church to change it there */}
                 {copyable && (
