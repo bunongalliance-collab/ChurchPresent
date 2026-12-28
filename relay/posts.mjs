@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { cleanPostTitle, errorKind, ffmpegArgs, prepPlan, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
+import { cleanPostTitle, errorKind, ffmpegArgs, prepPlan, prepReason, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
 
 const GRAPH_VERSION = "v26.0";
 const ENDED = ["posted", "failed"];
@@ -183,6 +183,15 @@ export function createPosts({
   async function prepare(job, signal) {
     const plan = prepPlan({ ...job, usual: usualCodecs(await describe(source(job))) });
     if (signal.aborted) throw new Stopped();
+    try { return await make(job, plan, signal); }
+    catch (e) {
+      if (plan.encode || !e.unusual) throw e;
+      // Repacking failed on something in the file: making the picture again usually gets past it
+      log("Repacking failed, so the video is encoded again.");
+      return make(job, prepPlan({ ...job, usual: false }), signal);
+    }
+  }
+  function make(job, plan, signal) {
     return new Promise((done, fail) => {
       const ff = spawn(ffmpeg, ffmpegArgs(plan, source(job), ready(job)), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here */ }
@@ -195,15 +204,16 @@ export function createPosts({
         const at = [...String(d).matchAll(/out_time_(?:us|ms)=(\d+)/g)].pop();
         if (at) set(job, { done: Math.min(job.seconds, Number(at[1]) / 1e6), total: job.seconds });
       });
-      ff.stderr.on("data", (d) => { said = (said + d).slice(-600); });
+      ff.stderr.on("data", (d) => { said = (said + d).slice(-2000); });
       const finish = (f) => { clearInterval(watch); signal.removeEventListener("abort", stop); f(); };
       ff.on("error", () => finish(() => fail(new Error("The video tool (ffmpeg) is missing on this computer."))));
-      ff.on("close", (code) => finish(() => {
+      ff.on("close", (code, killed) => finish(() => {
         if (signal.aborted) return fail(new Stopped());
         if (interrupted) return done(false);
         if (code === 0) return done(true);
-        log(`ffmpeg: ${said.trim()}`);
-        fail(new Error("This recording could not be prepared. Post the saved file on Facebook by hand."));
+        log(`ffmpeg (${killed ?? code}): ${said.trim() || "no message"}`);
+        const { reason, unusual } = prepReason(said, killed ?? code, [source(job), ready(job)]);
+        fail(Object.assign(new Error(`This recording could not be prepared. ${reason}`), { unusual }));
       }));
     });
   }
