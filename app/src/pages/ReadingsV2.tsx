@@ -28,6 +28,9 @@ import { downloadDeckPptx } from "../lib/pptx";
 import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground } from "../lib/background";
 import type { ProjDeck, ProjSlide } from "./Projector";
 import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
+import AdaptiveHint from "../components/AdaptiveHint";
+import { readingKey } from "../lib/adaptive/rules";
+import { useAdaptiveField } from "../lib/adaptive/useAdaptiveField";
 
 // Readings V2: the Readings page in the Lyric V2 layout (find | edit | check). Same data and storage as Readings.
 // Readings: non-song passages (Scripture readings, responsive readings, prayers, declarations...).
@@ -230,8 +233,16 @@ export default function ReadingsV2() {
   const favs = visible.filter((r) => favorites.includes(r.id));
   const recents = recent.map((id) => visible.find((r) => r.id === id)).filter((r): r is Reading => !!r);
 
+  // Category suggested from what the church usually picks for that Bible book (lib/adaptive). Filled in on a new reading only.
+  const open = readings.find((r) => r.id === selectedId);
+  const categoryHint = useAdaptiveField("reading.category", categories.length && (!selectedId || (open && canEdit(open))) ? readingKey(content, subtitle) : null, {
+    value: categoryId, setValue: setCategoryId, form: selectedId || "new", mayFill: !selectedId,
+    allowed: (v) => categories.some((c) => c.id === v),
+  });
+
   // The form and the selected reading
   function fillForm(r: Reading | null) {
+    categoryHint.reset();
     if (r) setRecent((cur) => [r.id, ...cur.filter((x) => x !== r.id)].slice(0, 8));
     setSelectedId(r?.id ?? "");
     setTitle(r?.title ?? "");
@@ -266,6 +277,8 @@ export default function ReadingsV2() {
         ? await saveRow({ table: "readings", op: "update", id, data: row })
         : await saveRow({ table: "readings", op: "insert", id, data: { ...row, owner_id: user.id, church_id: saveChurchId() } });
       if (r.status === "error") { say("Could not save: " + r.message, true); return null; }
+      // Only a choice made now: a new reading, or a category that differs from the saved one
+      if (r.status === "sent" && !copy && (!selected || (selected.categoryId ?? "") !== categoryId)) categoryHint.record(categoryId);
       const saved: Reading = { id, number: row.number, title: row.title, subtitle: row.subtitle, categoryId: row.category_id, content, look,
         owner: existing ? existing.owner : user.id, church: existing ? existing.church : (saveChurchId() ?? undefined) };
       if (r.status === "queued") {
@@ -540,6 +553,10 @@ export default function ReadingsV2() {
             <select aria-label="Category" value={categoryId || otherId} onChange={(e) => setCategoryId(e.target.value)}>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            {/* An empty category already shows as Other, so Other is never suggested in words */}
+            {categoryHint.mode && categoryHint.value !== otherId && (
+              <span className="adh-row"><AdaptiveHint field={categoryHint} name="category" label={categories.find((c) => c.id === categoryHint.value)?.name ?? ""} /></span>
+            )}
           </div>
 
           {pendingUpdate && (

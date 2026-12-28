@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { canEdit, saveChurchId, useChurch } from "../lib/church";
 import { shownInChurch, useRecheck } from "../lib/access";
@@ -11,6 +11,8 @@ import { loadReadingOptions, recentStudyIds, useSongOptions, type ReadingOption 
 import type { SetStateAction } from "react";
 import { publishService } from "../lib/publishedService";
 import { toast } from "../lib/toast";
+import { recordOutcomes } from "../lib/adaptive";
+import { whoLed } from "../lib/adaptive/whoLed";
 import { rangeWords, skippedIds, weekBirthdays, type BirthdaysSkip } from "../lib/birthdays";
 import { useBirthdays } from "../lib/useBirthdays";
 import { useSharedProgram } from "../lib/programs";
@@ -416,6 +418,9 @@ export default function Program() {
     }
     setStatus(`Service ended.${note}`);
   }
+  // Names for the Who column, as Saved people shows them
+  const personOptions = people.map((p) => ({ value: capitaliseName(p.name), date: p.created }));
+  const publishedHere = useRef(new Set<string>());
   async function publishToReader() {
     if (!userId) { setStatus("Sign in to publish the order of worship to the Nau Mpro App."); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) { setStatus("Set the service date first."); return; }
@@ -427,6 +432,12 @@ export default function Program() {
     if (err) { setStatus(`Could not publish: ${err}`); toast(`Could not publish: ${err}`, true); return; }
     setStatus(`Published. The Nau Mpro App now shows this order for ${dateLabel}. Publish again after changes.`);
     toast(`Published for ${dateLabel}.`);
+    // Learn who led each item (lib/adaptive), once per date: publishing the same Sunday again after a change counts nothing
+    const once = `${saveChurchId()}|${d.date}`;
+    if (shared.active && !shared.published.has(d.date) && !publishedHere.current.has(once)) {
+      recordOutcomes(whoLed(orderLines, personOptions.map((o) => o.value)).map((x) => ({ scope: "program.who", contextKey: x.item, shown: null, final: x.who })));
+    }
+    publishedHere.current.add(once);
   }
 
   const startButton = (
@@ -518,7 +529,7 @@ export default function Program() {
           songOptions={songOptions}
           passageOptions={passageOptions}
           readingOptions={readingOptions}
-          personOptions={people.map((p) => ({ value: capitaliseName(p.name), date: p.created }))}
+          personOptions={personOptions}
         />
       </section>
 
