@@ -80,6 +80,16 @@
 .rc-saving-n { font-variant-numeric: tabular-nums; }
 .rc-saving-bar { width: min(240px, 70%); height: 6px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
 .rc-saving-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent); animation: rc-saving 1.4s ease-in-out infinite alternate; }
+/* Posting to Facebook: the buttons on the Saved message, and a row for each video with its progress */
+.rc-post-ask { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rc-post-bar { display: block; width: min(240px, 100%); height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, currentColor 22%, transparent); }
+.rc-post-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s linear; }
+.studio .rc-post-text { flex: 1; display: grid; gap: 3px; }
+.rc-post-text .rc-post-bar { width: 100%; }
+.studio .rc-post-hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+.studio .rc-post .st-row, .studio .rc-post-later { flex: none; }
+.studio:not(#x) .st-card > p { margin: 0; }
+.studio .rc-post a { color: var(--accent-text); }
 @keyframes rc-saving { from { transform: translateX(0); } to { transform: translateX(150%); } }
 @media (prefers-reduced-motion: reduce) { .rc-saving-bar i { width: 100%; animation: none; opacity: 0.6; } }
 .rc-camoff p { margin: 0; max-width: 46ch; }

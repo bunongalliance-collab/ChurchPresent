@@ -5,6 +5,8 @@
 // admins of an accepted church can save settings or go live: the browser sends its Supabase sign-in token, and this
 // relay asks Supabase who it belongs to and which churches it administers.
 //
+// It also posts finished recordings to the church's Facebook Page (posts.mjs).
+//
 // Run:  cd relay && npm install && node --env-file=.env server.mjs
 // Needs ffmpeg installed and on PATH.
 
@@ -15,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { ffmpegReason } from "./reason.mjs";
+import { createPosts } from "./posts.mjs";
 import { applyPatch, backlogFull, keyUsable, normalize } from "./rules.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -74,18 +77,32 @@ async function verifyAdmin(token, churchId) {
   const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` };
   try {
     const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers });
-    if (!who.ok) return false;
+    if (!who.ok) return who.status >= 500 ? null : false;
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/my_churches`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: "{}",
     });
-    if (!res.ok) return false;
+    if (!res.ok) return res.status >= 500 ? null : false;
     const list = await res.json();
     return Array.isArray(list) && list.some((c) => c.id === churchId && c.role === "admin" && c.status === "active");
   } catch {
-    return false;
+    return null; // Supabase could not be reached: not a yes, and not a no
   }
+}
+
+// The Live page asks about its uploads every few seconds, and also while the internet is down. So a yes is remembered
+// for a minute, and for the rest of the service when Supabase can't be reached. A clear no is never overruled.
+const yes = new Map();
+async function knownAdmin(token, churchId) {
+  const id = `${churchId} ${token}`;
+  const at = yes.get(id) ?? 0;
+  if (Date.now() - at < 60_000) return true;
+  const ok = await verifyAdmin(token, churchId);
+  if (ok) yes.set(id, Date.now());
+  else if (ok === false) yes.delete(id);
+  for (const [k, t] of yes) if (Date.now() - t > 12 * 3600_000) yes.delete(k);
+  return ok ?? yes.has(id);
 }
 
 const bearer = (req) => {
@@ -119,6 +136,7 @@ const server = http.createServer(async (req, res) => {
   };
 
   const url = new URL(req.url, `http://${HOST}`);
+  if (url.pathname === "/posts" || url.pathname.startsWith("/posts/")) return handlePosts(req, url, send);
   if (url.pathname !== "/settings") return send(404, { error: "Not found" });
 
   const church = url.searchParams.get("church") || "";
@@ -150,6 +168,59 @@ const server = http.createServer(async (req, res) => {
 
   send(405, { error: "Method not allowed" });
 });
+
+// A long recording can take more than Node's five minutes to arrive
+server.requestTimeout = 0;
+
+// ---------- HTTP: posting recordings ----------
+const posts = createPosts({
+  dir: path.join(path.dirname(CONFIG_FILE), "posts"),
+  pagesFile: path.join(path.dirname(CONFIG_FILE), "facebook-pages.json"),
+  ffmpeg: FFMPEG,
+  isLive: () => streamActive,
+  ...(process.env.FB_GRAPH_URL ? { graph: process.env.FB_GRAPH_URL, graphVideo: process.env.FB_GRAPH_URL } : {}),
+});
+
+async function handlePosts(req, url, send) {
+  const church = url.searchParams.get("church") || "";
+  if (!(await knownAdmin(bearer(req), church))) return send(403, { error: "Sign in as an admin of this church to post recordings." });
+  const answer = () => send(200, posts.view(church));
+  if (req.method === "GET" && url.pathname === "/posts") return answer();
+  if (req.method !== "POST") return send(405, { error: "Method not allowed" });
+
+  if (url.pathname === "/posts") {
+    const r = await posts.take(req, {
+      church, size: Number(req.headers["content-length"]), seconds: Number(url.searchParams.get("seconds")),
+      name: path.basename(url.searchParams.get("name") || "Recording.mp4"), title: url.searchParams.get("title") || "",
+    });
+    return r.ok ? answer() : send(400, { error: r.error });
+  }
+
+  let body = "";
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 10_000) return send(413, { error: "Too large" });
+  }
+  let data;
+  try { data = JSON.parse(body || "{}"); } catch { return send(400, { error: "Bad request" }); }
+  const id = String(data?.id ?? "");
+  switch (url.pathname) {
+    case "/posts/page": {
+      if (data.remove === true) { await posts.disconnect(church); return answer(); }
+      const r = await posts.connect(church, data.key);
+      return r.ok ? answer() : send(400, { error: r.error });
+    }
+    case "/posts/check": {
+      const no = await posts.check({ church, name: String(data.name ?? ""), seconds: Number(data.seconds), size: Number(data.size) });
+      return no ? send(400, { error: no }) : answer();
+    }
+    case "/posts/recording": posts.recording(data.on === true); return answer();
+    case "/posts/cancel": await posts.cancel(church, id); return answer();
+    case "/posts/retry": await posts.retry(church, id); return answer();
+    case "/posts/dismiss": await posts.dismiss(church, id); return answer();
+    default: return send(404, { error: "Not found" });
+  }
+}
 
 // ---------- WebSocket: going live ----------
 const wss = new WebSocketServer({ noServer: true });
@@ -252,6 +323,7 @@ async function startStream(ws, keyId) {
   console.log("Stream started");
 }
 
+await posts.start();
 server.listen(PORT, HOST, () => {
   console.log(`Relay listening on http://${HOST}:${PORT} (origins: ${ORIGINS.join(", ")})`);
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) console.warn("SUPABASE_URL and SUPABASE_ANON_KEY are not set: nobody can save settings or go live.");

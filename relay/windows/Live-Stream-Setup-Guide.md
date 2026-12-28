@@ -82,7 +82,37 @@ To stop, press **Stop** in the Recorder. The stream ends.
 
 ---
 
-## Part 5: Rules and limits
+## Part 5: Post recordings to the Facebook Page
+
+After Stop, a church admin taps **Post to Facebook** once. The helper program on this computer makes a smaller copy, uploads it and shows the progress on the Live page. The saved recording is never changed.
+
+**Status:** These Facebook steps follow Meta's guide but have not been tried yet. Do them once with a short test video.
+
+### Connect the Page (once for each church and computer)
+
+The person doing this needs full control of the Page.
+
+1. Go to developers.facebook.com and create an app of the **Business** type for the church. Choose the business portfolio that holds the Page.
+2. In the app, add the use case **Manage everything on your Page**, with the permissions `pages_show_list`, `pages_read_engagement` and `pages_manage_posts`.
+3. Switch the app to **Live**. In Development mode, only people with a role on the app can see the videos it posts.
+4. In Business settings, open **System users** and add one. Assign it the app, and the Page with permission to create content.
+5. Click **Generate token**. Choose the app, the longest expiry offered, and the three permissions above. Copy the key. Treat it like a password.
+6. On the Live page, open **Settings > Post recordings**, paste the key and click **Connect Page**. The Page's name appears.
+7. Record one minute, press Stop and tap **Post to Facebook**. Ask someone with no role on the app to check that they can see the video, then delete it on Facebook.
+
+### Good to know
+
+- Double-click the newest `Start-Relay.bat` first. A helper from before December 2026 can't post recordings.
+- Keep the computer awake until the row says **Posted**. The page itself can be closed.
+- If the internet drops or the computer restarts, the upload continues once the helper runs again.
+- You can record again while a video uploads. Making the smaller copy waits until the recording stops, and everything waits while the church is live.
+- Facebook takes videos up to 4 hours. It may mute music it recognises.
+- Copies being uploaded are kept in the `posts` folder beside the saved settings, and removed after posting.
+- To switch it off, click **Disconnect Page** in Settings.
+
+---
+
+## Part 6: Rules and limits
 
 - Only signed-in church admins can go live. Other users see a message.
 - The stream key must be entered on each computer. It is not shared between computers.
@@ -92,7 +122,7 @@ To stop, press **Stop** in the Recorder. The stream ends.
 
 ---
 
-## Part 6: Quick checklist
+## Part 7: Quick checklist
 
 - [ ] Facebook stream key ready for this computer
 - [ ] `Start-Relay.bat` double-clicked; "Relay starting" is showing

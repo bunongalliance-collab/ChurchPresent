@@ -76,10 +76,12 @@ export function pickFormat(): { mime: string; ext: string } {
 
 // Where the recording goes. Chrome and Edge write each second straight to the chosen file, so a long service
 // does not fill memory and a crash keeps what was already saved. Other browsers download the file at Stop.
-export interface Sink { write(chunk: Blob): Promise<void>; close(): Promise<void>; name: string; direct: boolean }
+// file(): the finished recording, after close(). keep(): the page still needs it (to post it), so a temporary copy is
+// not removed until the function it returns is called.
+export interface Sink { write(chunk: Blob): Promise<void>; close(): Promise<void>; name: string; direct: boolean; file(): Promise<Blob>; keep(): () => void }
 
 type Picker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) =>
-  Promise<{ name: string; createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }>;
+  Promise<{ name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }>;
 
 export const canSaveDirect = () => typeof (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker === "function";
 
@@ -97,6 +99,7 @@ export async function openSink(name: string, mime: string, ext: string): Promise
         name: handle.name, direct: true,
         write: (b) => (queue = queue.then(() => out.write(b))),
         close: async () => { await queue; await out.close(); },
+        file: () => handle.getFile(), keep: () => () => undefined,
       };
     } catch (e) {
       if ((e as DOMException)?.name === "AbortError") return null;
@@ -115,19 +118,24 @@ export async function openSink(name: string, mime: string, ext: string): Promise
   const storage = (navigator as unknown as { storage?: { getDirectory?: () => Promise<FsDir> } }).storage;
   const dir = await storage?.getDirectory?.().catch(() => undefined);
   if (dir) {
+    await dropOldCopies(dir);
     try {
       const tmpName = `recording-${Date.now()}.${ext}`;
       const fh = await dir.getFileHandle(tmpName, { create: true });
       const out = await fh.createWritable();
       let queue = Promise.resolve();
+      let kept = false, due = false;
+      const drop = () => { dir.removeEntry(tmpName).catch(() => undefined); };
       return {
         name, direct: false,
+        file: () => fh.getFile(),
+        keep: () => { kept = true; return () => { kept = false; if (due) drop(); }; },
         write: (b) => (queue = queue.then(() => out.write(b))),
         close: async () => {
           await queue;
           await out.close();
           download(await fh.getFile());
-          setTimeout(() => { dir.removeEntry(tmpName).catch(() => undefined); }, 120_000);
+          setTimeout(() => { due = true; if (!kept) drop(); }, 120_000);
         },
       };
     } catch { /* no private storage here: keep the pieces in memory below */ }
@@ -137,13 +145,25 @@ export async function openSink(name: string, mime: string, ext: string): Promise
     name, direct: false,
     write: async (b) => { parts.push(b); },
     close: async () => download(new Blob(parts, { type: base })),
+    file: async () => new Blob(parts, { type: base }), keep: () => () => undefined,
   };
+}
+
+// Temporary copies left when the page was closed before they were removed. A day old: never one still being recorded.
+async function dropOldCopies(dir: FsDir) {
+  try {
+    for await (const name of dir.keys?.() ?? []) {
+      const at = /^recording-(\d+)\./.exec(name);
+      if (at && Date.now() - Number(at[1]) > 86_400_000) await dir.removeEntry(name).catch(() => undefined);
+    }
+  } catch { /* not listed: they stay */ }
 }
 
 // The parts of the private file system used above (not in every TypeScript library)
 interface FsDir {
   getFileHandle(name: string, o: { create: boolean }): Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }>; getFile(): Promise<File> }>;
   removeEntry(name: string): Promise<void>;
+  keys?(): AsyncIterable<string>;
 }
 
 export function fileName(ext: string, d = new Date()): string {
