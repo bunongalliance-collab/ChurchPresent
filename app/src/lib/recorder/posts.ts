@@ -48,6 +48,20 @@ function sendFile(token: string, church: string, file: Blob, info: { name: strin
   });
 }
 
+// A saved video's length in seconds, or null when this browser can't read the file as a video
+export function videoSeconds(file: Blob): Promise<number | null> {
+  return new Promise((done) => {
+    const v = document.createElement("video"), url = URL.createObjectURL(file);
+    const end = (s: number | null) => { window.clearTimeout(t); v.onloadedmetadata = v.ondurationchange = v.onerror = null; v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); done(s); };
+    const t = window.setTimeout(() => end(null), 20_000);
+    const look = () => { if (Number.isFinite(v.duration) && v.duration > 0) end(Math.max(1, Math.round(v.duration))); };
+    // A recording made in pieces has no length written in it: going to the far end makes the browser work it out
+    v.onloadedmetadata = () => { if (v.duration === Infinity) { v.ondurationchange = look; v.currentTime = 1e7; } else look(); };
+    v.onerror = () => end(null);
+    v.preload = "metadata"; v.muted = true; v.src = url;
+  });
+}
+
 // ---------- What the rows say ----------
 export const percent = (p: Pick<Post, "done" | "total">) => (p.total > 0 ? Math.min(100, Math.floor((p.done / p.total) * 100)) : 0);
 const amount = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
@@ -82,6 +96,8 @@ export interface PostsApi {
   view: PostsView | null;
   problem: string;                       // why recordings can't be posted from here, or ""
   sending: number | null;                // part of the file handed over (0 to 1) while that runs
+  sendError: string;                     // why the last hand-over failed, until it is closed
+  clearSendError(): void;
   left: Record<string, number>;          // time left for each upload, in ms, once it is known
   send(file: Blob, info: { name: string; title: string; seconds: number }): Promise<string>;   // "" when handed over
   act(what: "cancel" | "retry" | "dismiss", id: string): Promise<void>;
@@ -93,6 +109,7 @@ export function usePosts(enabled: boolean, token: string, church: string, record
   const [view, setView] = useState<PostsView | null>(null);
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState<number | null>(null);
+  const [sendError, setSendError] = useState("");
   const [left, setLeft] = useState<Record<string, number>>({});
   const seen = useRef<Record<string, { at: number; done: number }>>({});
   const tokenRef = useRef(token); tokenRef.current = token;      // the sign-in renews itself; that must not restart anything
@@ -153,17 +170,21 @@ export function usePosts(enabled: boolean, token: string, church: string, record
     if (r.ok || r.offline) apply(r, church);
     return r.ok ? "" : r.message;
   };
+  const handOver = async (file: Blob, info: { name: string; title: string; seconds: number }): Promise<string> => {
+    const no = await run("/posts/check", { name: info.name, seconds: info.seconds, size: file.size });
+    if (no) return no;
+    const r = await sendFile(tokenRef.current, church, file, info, setSending);
+    if (r.ok) apply(r, church);
+    return r.ok ? "" : r.message;
+  };
   return {
-    view, problem, sending, left,
+    view, problem, sending, sendError, left,
+    clearSendError: () => setSendError(""),
     async send(file, info) {
-      setSending(0);
-      try {
-        const no = await run("/posts/check", { name: info.name, seconds: info.seconds, size: file.size });
-        if (no) return no;
-        const r = await sendFile(tokenRef.current, church, file, info, setSending);
-        if (r.ok) apply(r, church);
-        return r.ok ? "" : r.message;
-      } finally { setSending(null); }
+      setSending(0); setSendError("");
+      const no = await handOver(file, info);
+      setSending(null); setSendError(no);
+      return no;
     },
     async act(what, id) { await run(`/posts/${what}`, { id }); },
     connect: (key) => run("/posts/page", { key }),

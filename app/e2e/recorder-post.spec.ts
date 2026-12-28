@@ -137,6 +137,60 @@ test.describe("on the church computer", () => {
     await expect(box.getByRole("button", { name: "Connect Page" })).toBeVisible();
   });
 
+  for (const theme of ["light", "dark"]) test(`a recording saved earlier is posted from Settings (${theme})`, async ({ page }) => {
+    // A real recording from this page, taken from the download, as it would be on the computer
+    const h = newHelper();
+    await open(page, h, theme);
+    await page.waitForResponse(/8787\/posts/);
+    const saved = page.waitForEvent("download");
+    await record(page);
+    const path = test.info().outputPath("John 3-16 - Pastor.mp4");
+    await (await saved).saveAs(path);
+    await page.getByRole("button", { name: "Not now" }).click();
+    await page.reload();                                   // the offer after Stop is gone now
+    await expect(page.getByRole("button", { name: "Post to Facebook" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const box = page.getByRole("region", { name: "Post recordings" });
+    await expect(box.getByRole("button", { name: "Post a saved recording" })).toBeVisible();
+    await box.getByLabel("Saved recording").setInputFiles({ name: "notes.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video") });
+    await box.getByRole("button", { name: "Post to Facebook" }).click();
+    await expect(box.getByRole("alert")).toContainText("could not be read as a video");
+    expect(h.files).toHaveLength(0);
+
+    await box.getByLabel("Saved recording").setInputFiles(path);
+    await expect(box.getByLabel("Title on Facebook")).toHaveValue("John 3-16 - Pastor");
+    await box.getByLabel("Title on Facebook").fill("John 3:16");
+    await box.screenshot({ path: test.info().outputPath("saved-recording.png") });
+    expect(h.files).toHaveLength(0);                       // picking a file posts nothing
+    await box.getByRole("button", { name: "Post to Facebook" }).click();
+    await expect(box.getByText("On its way.")).toBeVisible();
+    expect(h.files).toHaveLength(1);
+    expect(h.files[0].url.searchParams.get("title")).toBe("John 3:16");
+    const seconds = Number(h.files[0].url.searchParams.get("seconds"));
+    expect(seconds).toBeGreaterThanOrEqual(1); expect(seconds).toBeLessThan(15);
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Waiting its turn.")).toBeVisible();
+  });
+
+  test("a refused saved recording also says why on the Live page", async ({ page }) => {
+    const h = newHelper({ refuse: "Not enough space on this computer to prepare the video." });
+    await open(page, h);
+    await page.waitForResponse(/8787\/posts/);
+    const saved = page.waitForEvent("download");
+    await record(page);
+    const path = test.info().outputPath("a.mp4");
+    await (await saved).saveAs(path);
+    await page.getByRole("button", { name: "Not now" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const box = page.getByRole("region", { name: "Post recordings" });
+    await box.getByLabel("Saved recording").setInputFiles(path);
+    await box.getByRole("button", { name: "Post to Facebook" }).click();
+    await expect(box.getByRole("alert")).toContainText("Not enough space");
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(".st-msgs").getByText("Not enough space")).toBeVisible();
+  });
+
   test("without the helper program, or for an editor, recording works as before", async ({ page }) => {
     await open(page, newHelper({ down: true }));
     await record(page);
