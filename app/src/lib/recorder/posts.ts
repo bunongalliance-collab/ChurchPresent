@@ -6,7 +6,7 @@ import { RELAY_HTTP } from "./relay";
 export type PostState = "waiting" | "preparing" | "uploading" | "processing" | "posted" | "failed";
 export interface Post {
   id: string; title: string; page: string; state: PostState;
-  note: "" | "live" | "recording" | "offline" | "facebook" | "auth";
+  note: "" | "live" | "offline" | "facebook" | "auth";
   done: number; total: number; url?: string; error?: string; canCancel: boolean; canRetry: boolean;
 }
 export interface PostsView { page: { name: string; expires: number | null } | null; posts: Post[] }
@@ -84,7 +84,6 @@ export function postStatus(p: Post, leftMs: number | null): string {
       return p.note === "offline" ? "Waiting for the internet. It continues by itself."
         : p.note === "facebook" ? "Facebook is busy. It continues by itself."
         : p.note === "live" ? "Waiting until the live ends, so the live picture is not slowed."
-        : p.note === "recording" ? "Waiting until the recording stops."
         : "Waiting its turn.";
   }
 }
@@ -105,7 +104,7 @@ export interface PostsApi {
   disconnect(): Promise<string>;
 }
 
-export function usePosts(enabled: boolean, token: string, church: string, recording: boolean): PostsApi {
+export function usePosts(enabled: boolean, token: string, church: string): PostsApi {
   const [view, setView] = useState<PostsView | null>(null);
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState<number | null>(null);
@@ -145,16 +144,6 @@ export function usePosts(enabled: boolean, token: string, church: string, record
     void look();
     return () => { on = false; window.clearTimeout(t); };
   }, [enabled, church, busy, apply]);
-
-  // The helper leaves the computer free while a recording runs
-  const connected = !!view?.page;
-  useEffect(() => {
-    if (!enabled || !connected || !recording) return;
-    const say = (on: boolean) => void call("/posts/recording", tokenRef.current, church, { on });
-    say(true);
-    const t = window.setInterval(() => say(true), 10_000);
-    return () => { window.clearInterval(t); say(false); };
-  }, [enabled, connected, recording, church]);
 
   // Closing the page during the hand-over would lose it (the recording itself is already saved)
   const handing = sending !== null;

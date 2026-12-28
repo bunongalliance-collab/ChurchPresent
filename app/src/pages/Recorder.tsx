@@ -282,7 +282,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   }, [seesMembers, current?.id]);
   // Posting recordings: on the computer that runs the helper program, never on a phone
   const [canPostHere] = useState(() => !window.matchMedia("(pointer: coarse)").matches);
-  const posts = usePosts(isAdmin && canPostHere, token, churchId, !!rec && !saving);
+  const posts = usePosts(isAdmin && canPostHere, token, churchId);
   const postPage = posts.view?.page ?? null;
   const postPageRef = useRef(postPage); postPageRef.current = postPage;
   async function postRecording() {
@@ -1104,7 +1104,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </>
         )}
       </section>
-      {canPostHere && <PostSettings api={posts} isAdmin={isAdmin} recording={!!rec} />}
+      {canPostHere && <PostSettings api={posts} isAdmin={isAdmin} />}
       <section className="st-card" aria-label="Live stream setup">
         <h2 className="st-label">Live stream setup</h2>
         <p className="st-hint">The relay on the church computer sends the picture to Facebook. <a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>

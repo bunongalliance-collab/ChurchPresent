@@ -2,8 +2,8 @@
 // does the work, so the page can be closed. Each video goes through: preparing (a clean, smaller copy), uploading
 // (in pieces, so a dropped connection continues where it stopped) and Facebook's own processing.
 //
-// The list is saved after every step, so a restart continues it. One video goes up at a time, and nothing is prepared
-// or sent while this computer is live. The Page keys stay in a file here and are never sent back to the browser.
+// The list is saved after every step, so a restart continues it. One video goes up at a time. Recording and posting never
+// wait for each other; nothing is prepared or sent while this computer is live. The Page keys stay in a file here and are never sent back to the browser.
 
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -17,7 +17,6 @@ import { cleanPostTitle, errorKind, ffmpegArgs, prepPlan, prepReason, refuse, re
 
 const GRAPH_VERSION = "v26.0";
 const ENDED = ["posted", "failed"];
-const RECORDING_FOR = 25_000;      // the browser says "still recording" every 10 seconds
 const PROCESSING_FOR = 60 * 60_000; // stop asking Facebook about a video after this long
 const REQUEST_FOR = 10 * 60_000;
 
@@ -34,7 +33,6 @@ export function createPosts({
   const listFile = path.join(dir, "posts.json");
   let jobs = [];
   let pages = {};
-  let recordingUntil = 0;
   let running = null;      // { id, stop(): void } for the video being worked on
   let pumping = false;
   const wakers = new Set();
@@ -170,9 +168,8 @@ export function createPosts({
     if (signal.aborted) throw new Stopped();
   };
   const live = () => (isLive() ? "live" : "");
-  const busy = () => live() || (Date.now() < recordingUntil ? "recording" : "");
 
-  // Makes the copy to upload. Resolves false when a recording or a live stream started: it is made again afterwards.
+  // Makes the copy to upload. Resolves false when a live stream started: it is made again afterwards.
   const describe = (file) => new Promise((done) => {
     const ff = spawn(ffmpeg, ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     let said = "";
@@ -193,10 +190,11 @@ export function createPosts({
   }
   function make(job, plan, signal) {
     return new Promise((done, fail) => {
-      const ff = spawn(ffmpeg, ffmpegArgs(plan, source(job), ready(job)), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-      try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here */ }
+      const ff = spawn(ffmpeg, ffmpegArgs(plan, source(job), ready(job), os.availableParallelism()), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      // Last in line for the processor, so a recording running at the same time gets what it needs first
+      try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch { /* not allowed here */ }
       let said = "", interrupted = false;
-      const watch = setInterval(() => { if (busy()) { interrupted = true; ff.kill("SIGKILL"); } }, tick);
+      const watch = setInterval(() => { if (live()) { interrupted = true; ff.kill("SIGKILL"); } }, tick);
       const stop = () => ff.kill("SIGKILL");
       signal.addEventListener("abort", stop, { once: true });
       // Both names hold microseconds (older ffmpeg only has out_time_ms)
@@ -254,7 +252,7 @@ export function createPosts({
   async function work(job, signal) {
     if (!job.prepared) {
       for (let made = false; !made;) {
-        await hold(job, busy, signal);
+        await hold(job, live, signal);
         set(job, { state: "preparing", note: "", done: 0, total: job.seconds });
         made = await prepare(job, signal);
       }
@@ -348,7 +346,6 @@ export function createPosts({
 
   return {
     start, check, take, connect, disconnect, cancel, retry, dismiss,
-    recording: (on) => { recordingUntil = on ? Date.now() + RECORDING_FOR : 0; wake(); },
     // What the browser may see: never a key
     view: (church) => ({
       page: pages[church] ? { name: pages[church].name, expires: pages[church].expires ?? null } : null,

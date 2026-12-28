@@ -11,12 +11,12 @@ const SPARE_BYTES = 500e6;                         // never fill the disk comple
 
 export const cleanPostTitle = (s) => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, TITLE_LIMIT);
 
-// A recording that is already small enough is only repacked, with the same picture. A bigger one, or one that is
+// An MP4 that Facebook takes as it is, is only repacked: quick, light, and the same picture. One over Facebook's size, or
 // not MP4 with the usual H.264 picture and AAC sound (some browsers put others in an .mp4), is encoded again. Returns { encode, videoBps, bytes } with the size to expect.
 export function prepPlan({ size, seconds, name, usual = true }) {
   const secs = Math.max(1, seconds);
   const mp4 = /\.mp4$/i.test(name);
-  if (mp4 && usual && size <= MAX_BYTES && (size * 8) / secs <= TARGET_BPS * 1.15) return { encode: false, videoBps: 0, bytes: size };
+  if (mp4 && usual && size <= MAX_BYTES) return { encode: false, videoBps: 0, bytes: size };
   const videoBps = Math.floor(Math.min(TARGET_BPS, (MAX_BYTES * 8 * 0.95) / secs - AUDIO_BPS));
   return { encode: true, videoBps, bytes: Math.ceil(((videoBps + AUDIO_BPS) * secs) / 8) };
 }
@@ -24,14 +24,17 @@ export function prepPlan({ size, seconds, name, usual = true }) {
 // Reads ffmpeg's description of a file: H.264 picture, and AAC sound if there is any
 export const usualCodecs = (said) => /Video: h264\b/.test(said) && (!/Audio: /.test(said) || /Audio: aac\b/.test(said));
 
-export function ffmpegArgs(plan, from, to) {
+// A recording may be running at the same time, so encoding uses half the processor at most, and repacking reads the file
+// at 20 times its playing speed (an hour in 3 minutes) instead of taking the whole disk
+export function ffmpegArgs(plan, from, to, cores = 2) {
+  const threads = ["-threads", String(Math.max(1, Math.floor(cores / 2)))];
   const picture = plan.encode
     ? ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", String(plan.videoBps), "-bufsize", String(plan.videoBps * 2), "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", String(AUDIO_BPS),
       // The picture may start, or freeze, seconds after the sound: ffmpeg gives up after 128 waiting pieces of sound otherwise
       "-max_muxing_queue_size", "100000"]
     : ["-c", "copy"];
-  return ["-y", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-i", from, ...picture, "-movflags", "+faststart", to];
+  return ["-y", "-loglevel", "error", "-nostats", "-progress", "pipe:1", ...(plan.encode ? threads : ["-readrate", "20"]), "-i", from, ...picture, ...(plan.encode ? threads : []), "-movflags", "+faststart", to];
 }
 
 // Why a file can't be taken, or "" when it can

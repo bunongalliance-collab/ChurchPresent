@@ -161,15 +161,13 @@ test("cancel stops the upload, removes the copies, and the next video goes up", 
   assert.deepEqual(await videos(p), []);
 });
 
-test("nothing is prepared while recording, and nothing is sent while live", async () => {
+test("nothing is prepared or sent while live", async () => {
   fb = freshFb();
   let live = false;
   const p = await helper({ isLive: () => live });
   await p.connect(CHURCH, TOKEN);
-  p.recording(true);
+  live = true;
   await give(p);
-  await until(() => first(p).note === "recording", "waits for the recording");
-  live = true; p.recording(false);
   await until(() => first(p).note === "live", "waits for the live");
   assert.equal(fb.starts, 0);
   live = false;

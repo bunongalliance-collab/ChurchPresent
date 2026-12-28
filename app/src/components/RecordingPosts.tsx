@@ -44,7 +44,7 @@ export function PostRows({ api, handing }: { api: PostsApi; handing: boolean }) 
 }
 
 // Any recording saved on this computer, on any day: pick the file, check the title, post
-function PostSaved({ api, page, recording }: { api: PostsApi; page: string; recording: boolean }) {
+function PostSaved({ api, page }: { api: PostsApi; page: string }) {
   const pick = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -70,16 +70,15 @@ function PostSaved({ api, page, recording }: { api: PostsApi; page: string; reco
       <p className="st-hint">{file.name}</p>
       <label htmlFor="rc-savedtitle">Title on Facebook</label>
       <input id="rc-savedtitle" type="text" maxLength={200} value={title} disabled={handing || reading} onChange={(e) => setTitle(e.target.value)} />
-      <button type="button" className="st-btn st-accent" disabled={handing || reading || recording} onClick={() => void post()}>{handing ? `Handing over: ${Math.round((api.sending ?? 0) * 100)}%` : reading ? "Checking the video…" : "Post to Facebook"}</button>
+      <button type="button" className="st-btn st-accent" disabled={handing || reading} onClick={() => void post()}>{handing ? `Handing over: ${Math.round((api.sending ?? 0) * 100)}%` : reading ? "Checking the video…" : "Post to Facebook"}</button>
       <p className="st-hint">This makes it public on {page}.</p>
     </>}
-    <button type="button" className="st-btn" disabled={handing || reading || recording} onClick={() => pick.current?.click()}>{file ? "Pick another recording" : "Post a saved recording"}</button>
-    {recording && <p className="st-hint">You can post a saved recording after this one stops.</p>}
+    <button type="button" className="st-btn" disabled={handing || reading} onClick={() => pick.current?.click()}>{file ? "Pick another recording" : "Post a saved recording"}</button>
     {note && <p className={`st-hint${note.bad ? " st-warn" : ""}`} role={note.bad ? "alert" : "status"}>{note.text}</p>}
   </>;
 }
 
-export function PostSettings({ api, isAdmin, recording }: { api: PostsApi; isAdmin: boolean; recording: boolean }) {
+export function PostSettings({ api, isAdmin }: { api: PostsApi; isAdmin: boolean }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -98,7 +97,7 @@ export function PostSettings({ api, isAdmin, recording }: { api: PostsApi; isAdm
           <p>Connected to <b>{page.name}</b></p>
           <p className="st-hint">After Stop, one tap posts the recording there.</p>
           {page.expires !== null && <p className="st-hint st-warn">This key stops working on {new Date(page.expires).toLocaleDateString()}. Paste a new one before then.</p>}
-          <PostSaved api={api} page={page.name} recording={recording} />
+          <PostSaved api={api} page={page.name} />
         </> : <p className="st-hint">After Stop, one tap posts the recording to your Facebook Page.</p>}
         <label htmlFor="rc-pagekey">{page ? "New Page access key" : "Page access key"}</label>
         <input id="rc-pagekey" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste the access key" />

@@ -71,7 +71,6 @@ test.describe("on the church computer", () => {
     expect(h.files).toHaveLength(1);
     expect(h.files[0].url.searchParams.get("title")).toBe("Faith in the storm");
     expect(Number(h.files[0].url.searchParams.get("seconds"))).toBeGreaterThan(0);
-    expect(h.calls).toContain("/posts/recording");         // the helper knew a recording was running
 
     h.posts = [post({ state: "uploading", done: 1.2e9, total: 4e9 })];
     await expect(page.getByText("Step 2 of 3: Uploading, 30% (1.2 GB of 4.0 GB)")).toBeVisible();
@@ -171,6 +170,35 @@ test.describe("on the church computer", () => {
     expect(seconds).toBeGreaterThanOrEqual(1); expect(seconds).toBeLessThan(15);
     await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
     await expect(page.getByText("Waiting its turn.")).toBeVisible();
+  });
+
+  test("a saved recording is posted while another one records, and the recording runs on", async ({ page }) => {
+    const h = newHelper();
+    await open(page, h);
+    await page.waitForResponse(/8787\/posts/);
+    const saved = page.waitForEvent("download");
+    await record(page);
+    const path = test.info().outputPath("earlier.mp4");
+    await (await saved).saveAs(path);
+    await page.getByRole("button", { name: "Not now" }).click();
+
+    await page.getByRole("button", { name: "Start recording" }).first().click();
+    await pickSlate(page, "No slate");
+    await expect(page.getByRole("button", { name: "Stop recording" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const box = page.getByRole("region", { name: "Post recordings" });
+    await expect(box.getByRole("button", { name: "Post a saved recording" })).toBeEnabled();
+    await box.getByLabel("Saved recording").setInputFiles(path);
+    await box.getByRole("button", { name: "Post to Facebook" }).click();
+    await expect.poll(() => h.files.length).toBe(1);
+    h.posts = [post({ state: "preparing", done: 30, total: 120 })];
+    await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Step 1 of 3: Getting the video ready, 25%")).toBeVisible();   // both at once
+    await page.screenshot({ path: test.info().outputPath("both.png") });
+    const second = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Stop recording" }).first().click();
+    expect((await second).suggestedFilename()).toMatch(/\.(mp4|webm)$/);
+    await expect(page.getByText("Recording saved")).toBeVisible();
   });
 
   test("a refused saved recording also says why on the Live page", async ({ page }) => {
