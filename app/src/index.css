@@ -1016,6 +1016,11 @@ button:disabled { opacity: 0.4; cursor: default; }
 .lv2-meta-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lv2-meta-row select { flex: 1 1 140px; width: auto; min-width: 0; }
 .lv2-chip { background: rgb(var(--accent-rgb) / 0.15); color: var(--on-soft); border-radius: 999px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+/* Why a song number can't be used, with the next free one */
+.lv2-numnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 0; color: var(--danger); font-size: 0.88rem; line-height: 1.35; }
+.lv2-numnote span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.lv2-numnote button { flex: 0 0 auto; }
+html .lf input.lv2-number[aria-invalid="true"] { border-color: var(--danger); }
 .lv2-approve, .lv2-confirm { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; font-size: 0.86rem; }
 .lv2-approve { background: var(--gold); color: #1B2A41; }
 .lv2-approve button.secondary { color: #1B2A41; border-color: #1B2A41; background: rgba(255, 255, 255, 0.5); }

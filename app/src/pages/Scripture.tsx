@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
+import { cleanLines, flowWords, LineKeeper } from "../lib/hardLines";
 import { QUEUED_NOTE, newId, saveRow, NOTHING_CHANGED } from "../lib/outbox";
 import { saveChurchId, useChurch } from "../lib/church";
 import { GONE_NOTE, lostAccess, shownInChurch, useRecheck } from "../lib/access";
@@ -213,14 +214,14 @@ export function buildOutput(slideList: StudySlide[], look: Look): { size: number
       }
       // One font size for the whole passage. Words wrap at word boundaries; the space decides how many lines fit.
       const marked = lines.map((l) => markVerses(l, look.verseNumbers));
-      const words = marked.join(" ").split(/\s+/).filter(Boolean);
+      const words = flowWords(marked);
       const manual = sl.fmt?.size || look.customSize;
       const measure = browserMeasure(look.font);
       const size = manual > 0 ? manual : passageAutoSize(words, look.font, RECOMMENDED_PT, measure);
       const laidSlides: string[][] = [];
       const tooWide: string[] = [];
       for (let g = 0; g <= group; g++) {
-        const groupWords = marked.filter((_, i) => groupOf[i] === g).join(" ").split(/\s+/).filter(Boolean);
+        const groupWords = flowWords(marked.filter((_, i) => groupOf[i] === g));
         if (!groupWords.length) continue;
         const part = layoutPassage(groupWords, look.font, size, SCRIPTURE_BOX_W, SCRIPTURE_BOX_H, measure);
         laidSlides.push(...part.slides);
@@ -391,8 +392,8 @@ export default function Scripture() {
   const activeNow = () => {
     if (!selected) return NO_FMT;
     let at = sel.start;
-    if (sel.end > sel.start) while (at < sel.end && tokenLenAt(selected.text, at)) at += tokenLenAt(selected.text, at);
-    return fmtAt(selected.text, at);
+    if (sel.end > sel.start) while (at < sel.end && tokenLenAt(boxText, at)) at += tokenLenAt(boxText, at);
+    return fmtAt(boxText, at);
   };
 
   // Applies a text colour or a highlight to the selected text only. Choosing the colour that is
@@ -400,21 +401,21 @@ export default function Scripture() {
   function applyColorHex(hex: string, kind: "text" | "highlight") {
     if (!selected) return;
     // The selection as it is now in the box (so a long selection is not cut short)
-    const live = liveSelection("sc-text", selected.text);
+    const live = liveSelection("sc-text", boxText);
     const { start: a, end: b } = live ?? sel;
     if (a === b) { say("Select the text in the text box first, then choose a colour.", true); return; }
     // Pressing the colour the selection already has removes it
     const lo = hex.replace("#", "").toLowerCase();
     let first = a;
-    while (first < b && tokenLenAt(selected.text, first)) first += tokenLenAt(selected.text, first);
-    const cur = fmtAt(selected.text, first)[kind === "text" ? "c" : "h"]?.replace("#", "").toLowerCase();
+    while (first < b && tokenLenAt(boxText, first)) first += tokenLenAt(boxText, first);
+    const cur = fmtAt(boxText, first)[kind === "text" ? "c" : "h"]?.replace("#", "").toLowerCase();
     const off = cur === lo;
     // A highlight comes with a text colour that reads clearly on it
     const r = kind === "text"
-      ? setColors(selected.text, a, b, { c: off ? null : hex })
-      : setColors(selected.text, a, b, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
+      ? setColors(boxText, a, b, { c: off ? null : hex })
+      : setColors(boxText, a, b, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
     if (!r) return;
-    update(selected.id, { text: r.text });
+    editText(r.text);
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
   // Removes the formatting markers from the selected text (or from all of it when nothing is selected)
@@ -422,42 +423,48 @@ export default function Scripture() {
     if (!selected) return;
     const hasSel = sel.start !== sel.end;
     const from = hasSel ? sel.start : 0;
-    const to = hasSel ? sel.end : selected.text.length;
-    update(selected.id, { text: selected.text.slice(0, from) + stripMarkers(selected.text.slice(from, to)) + selected.text.slice(to) });
+    const to = hasSel ? sel.end : boxText.length;
+    editText(boxText.slice(0, from) + stripMarkers(boxText.slice(from, to)) + boxText.slice(to));
   }
   // Bold, italic or underline only the selected text; the button shows whether it is on
   function applyMarker(token: string) {
     if (!selected) return;
     if (sel.start === sel.end) { say("Select the text in the text box first, then press B, I or U.", true); return; }
-    const t = toggleMarker(selected.text, sel.start, sel.end, token);
+    const t = toggleMarker(boxText, sel.start, sel.end, token);
     if (!t) return;
     // a selection over several lines: each line gets its own markers, so the text box shows them all
     const text = carryLines(t.text);
     const r = { text, start: visibleToMarker(text, markerToVisible(t.text, t.start)), end: visibleToMarker(text, markerToVisible(t.text, t.end)) };
-    update(selected.id, { text: r.text });
+    editText(r.text);
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
   // Normal text / Match verse number on the selected text; pressing it again goes back to automatic
   function applyVerseMode(mode: "v" | "n") {
     if (!selected) return;
     if (sel.start === sel.end) { say("Select the text in the text box first.", true); return; }
-    const r = setVerseMode(selected.text, sel.start, sel.end, mode);
+    const r = setVerseMode(boxText, sel.start, sel.end, mode);
     if (!r) return;
-    update(selected.id, { text: r.text });
+    editText(r.text);
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
   // Bulleted or numbered list on the selected lines; pressing the same list again turns it off
   function applyList(kind: ListKind) {
     if (!selected) return;
-    const at = liveSelection("sc-text", selected.text) ?? sel;
-    const r = toggleList(selected.text, at.start, at.end, kind);
-    update(selected.id, { text: r.text });
+    const at = liveSelection("sc-text", boxText) ?? sel;
+    const r = toggleList(boxText, at.start, at.end, kind);
+    editText(r.text);
     requestAnimationFrame(() => { const el = document.getElementById("sc-text"); if (el) setTextSelection(el, r.text, r.start, r.end); });
   }
   const user = session?.user ?? null;
   // Share to Facebook: the passage slide being posted, and the post once it's made
   const [fbShare, setFbShare] = useState<{ id: string; done?: { page: string; url: string } } | null>(null);
   const selected = slides.find((s) => s.id === selectedId) ?? null;
+  // The text box shows the slide's text without the typed-Return marks (see lib/hardLines.ts); every edit goes through
+  // editText, which puts them back. Custom slides keep all their line breaks, so they need no marks.
+  const boxText = cleanLines(selected?.text ?? "");
+  const lineKeeper = useMemo(() => new LineKeeper(), [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markedText = (text: string, undo = false) => (selected?.kind === "passage" ? lineKeeper.edit(selected.text, text, undo) : text);
+  const editText = (text: string, undo = false) => { if (selected) update(selected.id, { text: markedText(text, undo) }); };
 
   // Versions to choose from: the Bibles in our own database first, then the YouVersion list (editable)
   const versions = [...DB_BIBLES, ...bibles];
@@ -795,9 +802,9 @@ export default function Scripture() {
   // Refuses when a half would be empty, or when the cut would leave a bold / italic / underline / colour mark open.
   function breakSlide() {
     if (!selected) return;
-    const at = liveSelection("sc-text", selected.text) ?? sel;
-    const before = selected.text.slice(0, at.start).replace(/\s+$/, "");
-    const after = selected.text.slice(at.start).replace(/^\s+/, "");
+    const at = liveSelection("sc-text", boxText) ?? sel;
+    const before = boxText.slice(0, at.start).replace(/\s+$/, "");
+    const after = boxText.slice(at.start).replace(/^\s+/, "");
     if (!before.trim() || !after.trim()) { say("Put the cursor between two words or lines in the text, then press Break+.", true); return; }
     const open = ["**", "~~", "__"].some((tok) => before.split(tok).length % 2 === 0);
     if (open) { say("Move the cursor out of the bold, italic or underlined text, then press Break+.", true); return; }
@@ -805,8 +812,8 @@ export default function Scripture() {
     setSlides((cur) => {
       const i = cur.findIndex((s) => s.id === selected.id);
       if (i < 0) return cur;
-      const first = { ...cur[i], text: before };
-      const second = { ...cur[i], id, text: after };
+      const first = { ...cur[i], text: markedText(before) };
+      const second = { ...cur[i], id, text: markedText(after) };
       return [...cur.slice(0, i), first, second, ...cur.slice(i + 1)];
     });
     setSelectedId(id);
@@ -926,7 +933,7 @@ export default function Scripture() {
       const jEnds = s.align === "justify" ? paragraphEnds(s.rows ?? []) : null;
       (s.segs ?? s.rows.map((r) => parseRich(r))).forEach((line, ri, all) => {
         line.forEach((seg) => {
-          seg.text.split(VERSE_SPLIT).forEach((part, k) => {
+          cleanLines(seg.text).split(VERSE_SPLIT).forEach((part, k) => {
             if (!part) return;
             const isNum = !!s.verse && k % 2 === 1;
             runs.push({
@@ -986,8 +993,8 @@ export default function Scripture() {
     align: { value: look.align, options: [{ v: "left", label: "Left", path: "" }, { v: "center", label: "Centre", path: "" }, { v: "right", label: "Right", path: "" }, { v: "justify", label: "Justify", path: "" }], onChange: (v) => setLook({ ...look, align: v as Look["align"] }) },
     valign: { value: look.valign, options: [{ v: "auto", label: "Auto", path: "" }, { v: "top", label: "Top", path: "" }, { v: "middle", label: "Middle", path: "" }, { v: "bottom", label: "Bottom", path: "" }], onChange: (v) => setLook({ ...look, valign: v as Look["valign"] }) },
     onClear: clearMarkers,
-    onReset: () => update(selected.id, { fmt: selected.fmt?.read ? { read: true } : undefined, text: stripMarkers(selected.text) }),
-    lists: { active: activeListAt(selected.text, sel.start, sel.end), onList: applyList },
+    onReset: () => update(selected.id, { fmt: selected.fmt?.read ? { read: true } : undefined, text: markedText(stripMarkers(boxText)) }),
+    lists: { active: activeListAt(boxText, sel.start, sel.end), onList: applyList },
     onBreak: breakSlide,
   } : null;
 
@@ -1202,7 +1209,7 @@ export default function Scripture() {
                   <div className="sc-field">
                     <label className="sr-only" htmlFor="sc-text">Text (one verse or line per row)</label>
                     {fmt && <FormatRow {...fmt} />}
-                    <VerseTextBox key={selected.id} id="sc-text" value={selected.text} onChange={(v) => update(selected.id, { text: v })} onSelect={onSelect} />
+                    <VerseTextBox key={selected.id} id="sc-text" value={boxText} onChange={editText} onSelect={onSelect} />
                     {selected.kind === "passage" && selected.text.trim() && (
                       <button type="button" className="secondary small fbp-open" onClick={() => setFbShare({ id: selected.id })}><FbMark />Share to Facebook</button>
                     )}

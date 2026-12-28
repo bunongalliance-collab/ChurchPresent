@@ -131,11 +131,19 @@ export function editorHtml(s: string, numbers = true): string {
 
 // Editor -> stored text: reads the formatting from each span and writes the markers back
 export function editorToText(root: HTMLElement): string {
-  const lines = Array.from(root.children);
-  if (!lines.length) return root.textContent ?? "";
-  return lines.map((div) => {
+  if (!root.children.length) return root.textContent ?? "";
+  // Each line is a block. In a box that was cleared, the browser puts the first line straight in the box with no
+  // block around it: such loose text is a line too, so no words are lost.
+  const lines: Node[][] = [];
+  let loose: Node[] | null = null;
+  root.childNodes.forEach((n) => {
+    if (n.nodeName === "DIV" || n.nodeName === "P") { lines.push([n]); loose = null; }
+    else if (loose) loose.push(n);
+    else lines.push((loose = [n]));
+  });
+  return lines.map((nodes) => {
     // A list item keeps its token at the start of the line
-    const listKind = (div as HTMLElement).dataset?.list;
+    const listKind = (nodes[0] as HTMLElement).dataset?.list;
     let out = listKind === "ul" || listKind === "ol" ? LIST_TOKEN[listKind] : "";
     let open: Fmt = { b: false, i: false, u: false };
     let mode = "";
@@ -166,7 +174,7 @@ export function editorToText(root: HTMLElement): string {
       if (node.nodeName === "BR") return;
       node.childNodes.forEach(walk);
     };
-    div.childNodes.forEach(walk);
+    nodes.forEach(walk);
     // close everything at the end of the line
     if (open.h) out += "{/h}";
     if (open.c) out += "{/}";

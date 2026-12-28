@@ -28,6 +28,8 @@ import { parseRows, songRowSchema } from "../lib/schemas";
 import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
 import { canEdit, saveChurchId, useChurch, useChurchNames } from "../lib/church";
 import { mayDiscard, songDirty, useUnsaved } from "../lib/unsaved";
+import { cleanLines, LineKeeper } from "../lib/hardLines";
+import { nextNumber, numberProblem } from "../lib/songNumber";
 
 // Theme colours for the Lyric page: the five shared slide presets from the picker. Saved slides keep their own colours.
 const LYRIC_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
@@ -343,14 +345,39 @@ export default function LyricsV2() {
   }
 
   // copy = true makes a new song and leaves the open one as it is
+  // Numbers for new songs only: 1 to 999 are the hymn book's, so new songs start at 1000 (lib/songNumber.ts)
+  const numberScope = { church: supabase ? saveChurchId() : null, user: user?.id ?? null, local: !supabase };
+  const numberCheck = (copy = false) => {
+    const open = songs.find((s) => s.id === selectedId) ?? null;
+    return numberProblem({ number: songNumber, songs, scope: numberScope, open, savesOver: !copy && !!open && (!supabase || canEdit(open)) });
+  };
+  const numberIssue = numberCheck();
+  // Shown after a short pause, so typing 1000 does not show a message for 1, 10 and 100 on the way
+  const [numberNote, setNumberNote] = useState("");
+  useEffect(() => {
+    if (!numberIssue) { setNumberNote(""); return; }
+    const t = window.setTimeout(() => setNumberNote(numberIssue), 500);
+    return () => window.clearTimeout(t);
+  }, [numberIssue]);
+  // Says why nothing was saved. True when the number stopped it (only when the song could be saved otherwise).
+  function numberStops(copy = false): boolean {
+    const issue = lyrics.trim() && (!supabase || user) ? numberCheck(copy) : null;
+    if (issue) { setNumberNote(copy ? "" : issue); say(`Not saved. ${issue} Try ${nextNumber(songs, numberScope)}.`, true); }
+    return !!issue;
+  }
+
   async function saveCurrent(copy = false): Promise<SavedSong | null> {
     if (!lyrics.trim()) return null;
     if (supabase && !user) { say("Sign in to save songs. Everyone can view them without signing in.", true); return null; }
+    if (numberStops(copy)) return null;
     let existing: SavedSong | null = copy ? null : songs.find((s) => s.id === selectedId) ?? null;
     // A song someone else saved can't be changed: saving makes your own copy
     if (supabase && existing && !canEdit(existing)) existing = null;
     const look = currentLook();
-    const row = { title: songTitle.trim(), song_number: songNumber.trim(), lyrics, look, category: songCategory, language: songLanguage };
+    // A new song saved without a number gets the next free one
+    const newNumber = !selectedId && !songNumber.trim() && (songs.length || !supabase) ? String(nextNumber(songs, numberScope)) : songNumber.trim();
+    if (newNumber !== songNumber.trim()) setSongNumber(newNumber);
+    const row = { title: songTitle.trim(), song_number: newNumber, lyrics, look, category: songCategory, language: songLanguage };
     if (supabase && user) {
       // New songs get their id here, so a save made offline can be sent later with the same id
       const id = existing ? existing.id : newId();
@@ -416,6 +443,7 @@ export default function LyricsV2() {
   // Save the song, then open the Presentation Builder, where it is at the top of Recent songs
   // Stays on this page: confirms the song was saved and listed for the Presentation Builder
   async function onAddToPresentation() {
+    if (numberStops()) return;
     const saved = await saveCurrent();
     if (!saved) { say("Not added. Paste lyrics and sign in first, so the song can be saved.", true); return; }
     setAddedNow((cur) => [...cur.filter((x) => x.id !== saved.id), { id: saved.id, title: saved.title || "(untitled)", number: saved.number }]);
@@ -432,6 +460,7 @@ export default function LyricsV2() {
   }
 
   async function onNext() {
+    if (numberStops()) return;
     if (!(await saveCurrent()) && !(await mayLeave())) return;   // not saved (signed out, no words): don't lose it
     fillForm(null);
     say("Ready for the next song.");
@@ -484,17 +513,20 @@ export default function LyricsV2() {
   // Break+: a blank line at the cursor starts a new slide (the lyrics auto-split still runs on each part)
   function breakLyrics() {
     const ta = lyricsRef.current;
-    const r = breakAt(lyrics, ta?.selectionStart ?? lyrics.length);
+    const r = breakAt(boxText, ta?.selectionStart ?? boxText.length);
     if ("error" in r) { showToast(r.error, true); return; }
     onLyricsChange(r.text, r.caret);
   }
 
-  function onLyricsChange(text: string, caret: number) {
+  // The box shows the lyrics without the typed-Return marks (see lib/hardLines.ts); an edit puts them back
+  const boxText = cleanLines(lyrics);
+  const lineKeeper = useMemo(() => new LineKeeper(), [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  function onLyricsChange(text: string, caret: number, undo = false) {
     const expanded = expandShortcuts(text, caret);
     const taken = takeMetaLines(expanded.text, expanded.caret);
     if (taken.title) setSongTitle(taken.title);
     if (taken.number) setSongNumber(taken.number);
-    setLyrics(taken.text);
+    setLyrics(lineKeeper.edit(lyrics, taken.text, undo));
     requestAnimationFrame(() => {
       const ta = lyricsRef.current;
       if (ta) ta.selectionStart = ta.selectionEnd = taken.caret;
@@ -737,9 +769,16 @@ export default function LyricsV2() {
 
               <div className="lv2-title-row">
                 <input id="songTitle" className="lv2-title" aria-label="Song title" value={songTitle} placeholder="Song title" onChange={(e) => setSongTitle(e.target.value)} />
-                <input id="songNumber" className="lv2-number" aria-label="Number" value={songNumber} placeholder="No." onChange={(e) => setSongNumber(e.target.value)} />
+                <input id="songNumber" className="lv2-number" aria-label="Number" value={songNumber} placeholder="No." onChange={(e) => setSongNumber(e.target.value)}
+                  aria-invalid={!!numberNote} aria-describedby={numberNote ? "songNumberNote" : undefined} />
                 <button type="button" className={`lv2-star${isFavourite ? " on" : ""}`} onClick={toggleFavorite} disabled={!selectedId} aria-label="Favourite this song" aria-pressed={isFavourite} title={selectedId ? "Favourite" : "Save or choose a song to favourite it"}>★</button>
               </div>
+              {numberNote && (
+                <p className="lv2-numnote" id="songNumberNote" role="status">
+                  <span>{numberNote}</span>
+                  <button type="button" className="secondary small" onClick={() => setSongNumber(String(nextNumber(songs, numberScope)))}>Use {nextNumber(songs, numberScope)}</button>
+                </p>
+              )}
               <div className="lv2-meta-row">
                 <select id="songCategory" aria-label="Category" value={songCategory} onChange={(e) => setSongMeta("category", e.target.value)}>
                   <option value="">No category</option>
@@ -790,9 +829,9 @@ export default function LyricsV2() {
                   id="lyrics" aria-label="Lyrics"
                   ref={lyricsRef}
                   className="lv2-lyrics"
-                  value={lyrics}
+                  value={boxText}
                   placeholder=""
-                  onChange={(e) => onLyricsChange(e.target.value, e.target.selectionStart)}
+                  onChange={(e) => onLyricsChange(e.target.value, e.target.selectionStart, /^history/.test((e.nativeEvent as InputEvent).inputType ?? ""))}
                 />
                 {!lyrics && <span className="lv2-empty-hint" aria-hidden="true">Choose a song or paste your lyric here</span>}
               </div>
@@ -860,6 +899,7 @@ export default function LyricsV2() {
                     <li>Choose a song from the list, or paste the lyrics.</li>
                     <li>Check that every verse and chorus is correct.</li>
                     <li>Make any changes you like, the way you want them.</li>
+                    <li>Press Return for a new line. Leave an empty line for a new slide.</li>
                     <li>Save the song.</li>
                     <li>Click <strong>Add to Presentation</strong> to put your saved song in the slideshow.</li>
                   </ol>

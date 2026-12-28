@@ -1,5 +1,6 @@
 import { LYRIC_LABEL_INSET, LYRIC_LABEL_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD } from "../lib/slides";
 import { groupParagraphs, paragraphEnds, VERSE_SPLIT } from "../lib/richtext";
+import { isHard } from "../lib/hardLines";
 import { slideBackground } from "../lib/background";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isItemBoundary } from "../lib/servicePresentation";
@@ -168,7 +169,14 @@ const CHANNEL = "church-projector";
 export function renderStage(slide: ProjSlide, deck: ProjDeck, extraClass = "", onClick?: () => void) {
   const lines: Seg[][] = slide.segs ?? (slide.rows ?? []).map((r) => [{ text: r, f: null }]);
   // A wrapped block is one paragraph: its rows run together and the browser wraps them at word boundaries
-  const shownLines: Seg[][] = slide.wrap ? [lines.flatMap((l, i) => (i ? [{ text: " ", f: null }, ...l] : l))] : lines;
+  // (a line typed with Return starts a new one)
+  const shownLines: Seg[][] = slide.wrap
+    ? lines.reduce<Seg[][]>((out, l, i) => {
+        if (i && !isHard(l.map((s) => s.text).join(""))) out[out.length - 1].push({ text: " ", f: null }, ...l);
+        else out.push([...l]);
+        return out;
+      }, [])
+    : lines;
   const numColor = slide.verse ? (slide.numColor || deck.numColor || "#f2c14e") : null;
   const textStyle = { "--size": slide.size || deck.size, ...(slide.lineH ? { "--lh": slide.lineH } : {}), ...(slide.pad ? { "--pad": slide.pad } : {}) } as React.CSSProperties;
   const ends = paragraphEnds(lines.map((l) => l.map((s) => s.text).join("")));

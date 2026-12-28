@@ -71,7 +71,7 @@ export function setTextSelection(el: HTMLElement, text: string, start: number, e
 }
 
 // The formatted text editor. It shows the formatting and hides the markers; the stored text keeps them.
-export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: { id: string; value: string; onChange: (v: string) => void; onSelect: (start: number, end: number) => void; numbers?: boolean }) {
+export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: { id: string; value: string; onChange: (v: string, undo?: boolean) => void; onSelect: (start: number, end: number) => void; numbers?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const last = useRef<string>("\u0000");
   // Undo/redo history for this text box (typing and every formatting change). Typing within
@@ -96,7 +96,7 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
     to.push(h.cur);
     h.cur = v;
     h.at = 0;
-    onChange(v);
+    onChange(v, true);
   };
   // A caret to put back once the box has been redrawn (set by list keys and shortcuts). It is set in the same
   // render, so typing that follows lands in the right place.
@@ -125,6 +125,23 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
     document.addEventListener("selectionchange", onSel);
     return () => document.removeEventListener("selectionchange", onSel);
   }, [onSelect]);
+  // Reads the box after an edit. A paste is one edit, though the browser reports each pasted line on its own.
+  const pasting = useRef(false);
+  const read = () => {
+    const el = ref.current;
+    if (!el) return;
+    const t = editorToText(el);
+    last.current = t;
+    // "- " / "* " / "1. " at the start of a line starts a list (the box then redraws with the list)
+    const caret = liveSelection(id, t);
+    const started = caret ? markdownShortcut(t, caret.start) : null;
+    if (started) {
+      pendingCaret.current = { start: started.start, end: started.end };
+      onChange(started.text);
+      return;
+    }
+    onChange(t);
+  };
   return (
     <div
       id={id}
@@ -133,21 +150,7 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
       contentEditable
       suppressContentEditableWarning
       spellCheck={false}
-      onInput={() => {
-        const el = ref.current;
-        if (!el) return;
-        const t = editorToText(el);
-        last.current = t;
-        // "- " / "* " / "1. " at the start of a line starts a list (the box then redraws with the list)
-        const caret = liveSelection(id, t);
-        const started = caret ? markdownShortcut(t, caret.start) : null;
-        if (started) {
-          pendingCaret.current = { start: started.start, end: started.end };
-          onChange(started.text);
-          return;
-        }
-        onChange(t);
-      }}
+      onInput={() => { if (!pasting.current) read(); }}
       onKeyDown={(e) => {
         // Enter and Backspace in a list (see lib/lists.ts)
         if (!e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === "Enter" || e.key === "Backspace")) {
@@ -162,6 +165,8 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
             }
           }
         }
+        // Shift+Return does the same as Return (the browser's own line break would glue the two lines together)
+        if (e.key === "Enter" && e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); document.execCommand("insertParagraph"); return; }
         if (!(e.metaKey || e.ctrlKey)) return;
         const k = e.key.toLowerCase();
         if (k === "z") { e.preventDefault(); step(!e.shiftKey); }
@@ -169,7 +174,10 @@ export function VerseTextBox({ id, value, onChange, onSelect, numbers = true }: 
       }}
       onPaste={(e) => {
         e.preventDefault();
+        pasting.current = true;
         document.execCommand("insertText", false, numbers ? spaceVerseNumbers(e.clipboardData.getData("text/plain")) : e.clipboardData.getData("text/plain"));
+        pasting.current = false;
+        read();
       }}
     />
   );

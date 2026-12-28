@@ -1,4 +1,5 @@
 import { solidColor } from "./background";
+import { HARD, isHard } from "./hardLines";
 // Selected-text formatting for slide text. Markers stay in the text as typed:
 //   **bold**   ~~italic~~   __underline__   {#rrggbb}coloured{/}
 //   {v}styled like a verse number{/v}   {n}never styled as a verse number{/n}
@@ -274,7 +275,8 @@ export function carryFormatting(rows: string[]): string[] {
       k += tok.length;
     }
     const suffix = (st.u ? "__" : "") + (st.i ? "~~" : "") + (st.b ? "**" : "") + (st.h ? "{/h}" : "") + (st.c ? "{/}" : "");
-    return prefix + row + suffix;
+    // The typed-Return mark stays first, where the layout looks for it
+    return isHard(row) ? HARD + prefix + row.slice(1) + suffix : prefix + row + suffix;
   });
 }
 
@@ -336,9 +338,9 @@ export function carryLines(text: string): string {
 }
 
 // Justified text: a row is the end of a paragraph (and so is not stretched) when it is the last row
-// or the next row starts a new verse. Every other row fills the full width.
+// or the next row starts a new verse or a typed line. Every other row fills the full width.
 export function paragraphEnds(rows: string[]): boolean[] {
-  return rows.map((_, i) => i >= rows.length - 1 || rows[i + 1].startsWith("\u0001"));
+  return rows.map((_, i) => i >= rows.length - 1 || rows[i + 1].startsWith("\u0001") || isHard(rows[i + 1]));
 }
 
 // Groups consecutive rows into paragraphs: a paragraph ends at a row that paragraphEnds marks

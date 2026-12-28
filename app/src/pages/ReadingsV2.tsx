@@ -18,6 +18,7 @@ import { activeListAt, expandLists, toggleList, type ListKind } from "../lib/lis
 import { fmtAt, tokenLenAt } from "../lib/richeditor";
 import { breakAt } from "../lib/slideBreak";
 import { liveSelection, setTextSelection, VerseTextBox } from "../components/RichTextBox";
+import { cleanLines, flowWords, LineKeeper } from "../lib/hardLines";
 import { PICKER_PRESETS } from "../lib/slides";
 
 // Theme colours for the Readings page: the five shared picker presets. Saved slides keep their own colours.
@@ -73,14 +74,14 @@ function readParagraphs(content: string): { text: string; read: boolean; start: 
 
 export function readingSlides(content: string, look: ReadingLook): { rows: string[]; size: number; tooWide: string[]; read: boolean; start: number }[] {
   // List items show as "• " or "1. " on the slides
-  const paragraphs = readParagraphs(content).map((p) => ({ ...p, lines: expandLists(p.text).split("\n").map((l) => l.trim()).filter(Boolean) })).filter((p) => p.lines.length);
+  const paragraphs = readParagraphs(content).map((p) => ({ ...p, lines: expandLists(p.text).split("\n").filter((l) => l.trim()) })).filter((p) => p.lines.length);
   const all = paragraphs.flatMap((p) => p.lines);
   if (!all.length) return [];
   // One font size for the whole reading, measured in the browser; words wrap and each paragraph fills the slides it needs
   const measure = browserMeasure(look.font);
   const size = look.customSize > 0 ? look.customSize : passageAutoSize(all.join(" ").split(/\s+/).filter(Boolean), look.font, RECOMMENDED_PT, measure);
   return paragraphs.flatMap((p) => {
-    const words = p.lines.join(" ").split(/\s+/).filter(Boolean);
+    const words = flowWords(p.lines); // a line typed with Return starts a new line
     const laidOut = layoutPassage(words, look.font, size, SCRIPTURE_BOX_W, READING_BOX_H, measure);
     const tooWide = laidOut.tooWide;
     // Colours and bold/italic carry from one row to the next, so every row of a coloured run is coloured
@@ -304,14 +305,20 @@ export default function ReadingsV2() {
 
 
 
+  // The text box shows the reading without the typed-Return marks (see lib/hardLines.ts); every edit goes through
+  // editContent, which puts them back
+  const boxText = cleanLines(content);
+  const lineKeeper = useMemo(() => new LineKeeper(), [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const editContent = (text: string, undo = false) => setContent(lineKeeper.edit(content, text, undo));
+
   // ----- Formatting on the selected text (same behaviour as the Scripture text box) -----
   const active = () => {
     let at = sel.start;
-    if (sel.end > sel.start) while (at < sel.end && tokenLenAt(content, at)) at += tokenLenAt(content, at);
-    return fmtAt(content, at);
+    if (sel.end > sel.start) while (at < sel.end && tokenLenAt(boxText, at)) at += tokenLenAt(boxText, at);
+    return fmtAt(boxText, at);
   };
   function put(text: string, start: number, end: number) {
-    setContent(text);
+    editContent(text);
     requestAnimationFrame(() => { const el = document.getElementById("rv2-content"); if (el) setTextSelection(el, text, start, end); });
   }
   function needSelection() {
@@ -320,7 +327,7 @@ export default function ReadingsV2() {
   }
   function applyMarker(token: string) {
     if (needSelection()) return;
-    const r = toggleMarker(content, sel.start, sel.end, token);
+    const r = toggleMarker(boxText, sel.start, sel.end, token);
     if (!r) return;
     const text = carryLines(r.text);
     put(text, r.start, r.end);
@@ -330,29 +337,29 @@ export default function ReadingsV2() {
     if (needSelection()) return;
     const key = kind === "text" ? "c" : "h";
     let at = sel.start;
-    while (at < sel.end && tokenLenAt(content, at)) at += tokenLenAt(content, at);
-    const off = fmtAt(content, at)[key] === hex;
+    while (at < sel.end && tokenLenAt(boxText, at)) at += tokenLenAt(boxText, at);
+    const off = fmtAt(boxText, at)[key] === hex;
     const r = kind === "text"
-      ? setColors(content, sel.start, sel.end, { c: off ? null : hex })
-      : setColors(content, sel.start, sel.end, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
+      ? setColors(boxText, sel.start, sel.end, { c: off ? null : hex })
+      : setColors(boxText, sel.start, sel.end, off ? { h: null, c: null } : { h: hex, c: contrastText(hex) });
     if (r) put(r.text, r.start, r.end);
   }
   // Normal text / verse number on the selected text; pressing it again goes back to automatic
   function applyVerseMode(mode: "v" | "n") {
     if (sel.start === sel.end) { say("Select the text in the box first.", true); return; }
-    const r = setVerseMode(content, sel.start, sel.end, mode);
+    const r = setVerseMode(boxText, sel.start, sel.end, mode);
     if (r) put(r.text, r.start, r.end);
   }
   function clearFormat() {
     if (needSelection()) return;
     const from = sel.start, to = sel.end;
-    put(content.slice(0, from) + stripMarkers(content.slice(from, to)) + content.slice(to), from, from + stripMarkers(content.slice(from, to)).length);
+    put(boxText.slice(0, from) + stripMarkers(boxText.slice(from, to)) + boxText.slice(to), from, from + stripMarkers(boxText.slice(from, to)).length);
   }
 
   // Bulleted or numbered list on the selected lines; pressing the same list again turns it off
   function applyList(kind: ListKind) {
-    const at = liveSelection("rv2-content", content) ?? sel;
-    const r = toggleList(content, at.start, at.end, kind);
+    const at = liveSelection("rv2-content", boxText) ?? sel;
+    const r = toggleList(boxText, at.start, at.end, kind);
     put(r.text, r.start, r.end);
   }
 
@@ -446,12 +453,12 @@ export default function ReadingsV2() {
     marks: { b: !!active().b, i: !!active().i, u: !!active().u, onMark: (k) => applyMarker(k === "b" ? "**" : k === "i" ? "~~" : "__") },
     verse: { normal: !!active().n, verse: !!active().v, onVerse: (m) => applyVerseMode(m) },
     onClear: clearFormat,
-    lists: { active: activeListAt(content, sel.start, sel.end), onList: applyList },
-    onReset: () => setContent(stripMarkers(content)),
+    lists: { active: activeListAt(boxText, sel.start, sel.end), onList: applyList },
+    onReset: () => editContent(stripMarkers(boxText)),
     // Break+: a blank line at the cursor starts a new slide (the auto-split still runs on each part)
     onBreak: () => {
-      const at = liveSelection("rv2-content", content) ?? sel;
-      const r = breakAt(content, at.start);
+      const at = liveSelection("rv2-content", boxText) ?? sel;
+      const r = breakAt(boxText, at.start);
       if ("error" in r) say(r.error, true);
       else put(r.text, r.caret, r.caret);
     },
@@ -548,7 +555,7 @@ export default function ReadingsV2() {
           <div className="lv2-lyrics-field">
             <label className="lv2-field-label" htmlFor="rv2-content">Reading content</label>
             <FormatRow {...fmt} />
-            <VerseTextBox id="rv2-content" value={content} onChange={setContent} onSelect={(start, end) => setSel({ start, end })} numbers={false} />
+            <VerseTextBox id="rv2-content" value={boxText} onChange={editContent} onSelect={(start, end) => setSel({ start, end })} numbers={false} />
           </div>
 
 
@@ -597,7 +604,7 @@ export default function ReadingsV2() {
             <div className="lv2-stage lv2-guide" aria-label="How to start">
               <ol>
                 <li>Type or paste the reading, or import several readings.</li>
-                <li>Use a blank line to start a new slide.</li>
+                <li>Press Return for a new line. Leave an empty line for a new slide.</li>
                 <li>Choose the look in Slide Appearance.</li>
                 <li>Save the reading.</li>
                 <li>Click <strong>Add to Presentation</strong>.</li>

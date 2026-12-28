@@ -4,6 +4,7 @@ import { VERSE_SPLIT } from "./richtext";
 import PptxGenJS from "pptxgenjs";
 import { MARGIN_IN, SCRIPTURE_REF_BAND_PT, SLIDE_H_IN, SLIDE_PAD_PCT, SLIDE_W_IN, SLIDE_W_PT } from "./slides";
 import { paragraphEnds } from "./richtext";
+import { cleanLines } from "./hardLines";
 
 // Ends a row of text: a line break, or (for justified text) a space so the words run on as one paragraph
 export function breakRow(runs: { text: string; options: Record<string, unknown> }[], end: boolean) {
@@ -76,7 +77,7 @@ export async function downloadDeckPptx(deck: ProjDeck, title: string) {
     const runs: { text: string; options: Record<string, unknown> }[] = [];
     const ends = s.align === "justify" ? paragraphEnds(s.rows ?? []) : null;
     (s.rows ?? []).forEach((row, ri) => {
-      row.split(VERSE_SPLIT).forEach((part, k) => {
+      cleanLines(row).split(VERSE_SPLIT).forEach((part, k) => {
         if (!part) return;
         const isNum = !!s.verse && k % 2 === 1;
         runs.push({

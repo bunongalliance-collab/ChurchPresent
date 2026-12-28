@@ -1,3 +1,5 @@
+import { cleanLines, HARD, isHard } from "./hardLines";
+
 // Shared slide engine: turns lyrics text into slides. Pure functions, no DOM access.
 // Ported from lyrics.html so the Lyrics page, the scripture page and the builder can share one engine.
 
@@ -30,7 +32,7 @@ export const CHAR_W: Record<string, number> = { Arial: 0.487, Verdana: 0.58, Cal
 export const FONTS = Object.keys(CHAR_W).filter((f) => f !== "Cormorant Garamond");
 
 // Visible length of text: formatting markers (bold, colour, highlight, verse-number marks) take no space
-const MARKER_RE = /\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}|[\u0001-\u0003]/g;
+const MARKER_RE = /\*\*|~~|__|\{#[0-9a-fA-F]{6}\}|\{\/\}|\{h#[0-9a-fA-F]{6}\}|\{\/h\}|\{\/?[vn]\}|[\u0001-\u0003\uFEFF]/g;
 export const visLen = (t: string) => t.replace(MARKER_RE, "").length;
 
 
@@ -142,13 +144,13 @@ export function splitLine(line: string, keepWhole = false): string[] {
 // Remove repeated runs (6+ identical words in a row keep only the first copy).
 export function cleanRepeats(text: string, notes: Notes): string {
   const spaced = text.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2");
-  const tokens: { w: string; k: string; brk: number }[] = [];
+  const tokens: { w: string; k: string; brk: number; hard: boolean }[] = [];
   const re = /(\s*)(\S+)/gu;
   let m: RegExpExecArray | null;
   while ((m = re.exec(spaced))) {
     const breaks = (m[1].match(/\n/g) || []).length;
     const k = m[2].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-    tokens.push({ w: m[2], k, brk: tokens.length ? Math.min(breaks, 2) : 0 });
+    tokens.push({ w: m[2], k, brk: tokens.length ? Math.min(breaks, 2) : 0, hard: m[1].includes(HARD) });
   }
   const n = tokens.length;
   const same = (a: number, b: number, len: number) => {
@@ -169,7 +171,7 @@ export function cleanRepeats(text: string, notes: Notes): string {
     notes.repeats += reps - 1;
     i += reps * best;
   }
-  return out.map((t, k) => (k === 0 ? "" : t.brk ? "\n".repeat(t.brk) : " ") + t.w).join("");
+  return out.map((t, k) => (k === 0 ? "" : t.brk ? "\n".repeat(t.brk) + (t.hard ? HARD : "") : " ") + t.w).join("");
 }
 
 // Split lyrics into sections: blank lines and labels end a section.
@@ -216,7 +218,10 @@ export function buildSections(text: string, notes: Notes, keepWhole = false): Sl
       continue;
     }
     if (!cur.length) curStart = idx;
-    cur.push(...splitLine(line, keepWhole));
+    const phrases = splitLine(line, keepWhole);
+    // A typed Return: the line's first phrase carries the mark (see hardLines.ts), so the layout starts a new line there
+    if (cur.length && isHard(raw) && phrases.length) phrases[0] = HARD + phrases[0];
+    cur.push(...phrases);
   }
   flush();
   return sections;
@@ -285,7 +290,7 @@ export function packSection(sec: Slide, font: string, size: number, perSlide: nu
     const per = Math.ceil(sec.length / groups);
     const out: Slide[] = [];
     for (let i = 0; i < sec.length; i += per) {
-      const rows = sec.slice(i, i + per);
+      const rows = sec.slice(i, i + per).map(cleanLines);
       const lh = Math.min(LINE_H, SING_H_PT / (rows.length * size));
       const slide = Object.assign([...rows], { label: sec.label, lineH: Math.round(lh * 100) / 100 }) as Slide;
       out.push(slide);
@@ -295,6 +300,7 @@ export function packSection(sec: Slide, font: string, size: number, perSlide: nu
   const rows: string[] = [];
   let cur = "";
   for (const phrase of sec) {
+    if (cur && isHard(phrase)) { rows.push(cur); cur = ""; }
     for (const word of phrase.split(/\s+/).filter(Boolean)) {
       const next = cur ? `${cur} ${word}` : word;
       // With paragraph breaks on, every verse (a word marked as a verse number) starts a new row
@@ -404,6 +410,16 @@ export function splitRows(rows: { endsPhrase: boolean }[], cap: number): [number
   return use.slice(1).map((to, k) => [use[k], to] as [number, number]);
 }
 
+// The paragraphs of a verse: its lines flow together, and a typed Return starts a new paragraph on the same slide
+export function parasOf(sec: string[]): string[][] {
+  const out: string[][] = [];
+  for (const phrase of sec) {
+    if (!out.length || isHard(phrase)) out.push([]);
+    out[out.length - 1].push(cleanLines(phrase));
+  }
+  return out;
+}
+
 // paras: each paragraph is a list of lyric lines that flow together (a verse), or one line on its own (a title)
 export function lyricSlides(paras: string[][], font: string, size: number, measure?: Measure): { slides: Slide[]; tooWide: boolean } {
   const W = LYRIC_BOX_W;
@@ -448,7 +464,7 @@ export function lyricSlides(paras: string[][], font: string, size: number, measu
 export function fitLyricSize(opts: { lyrics: string; removeRepeats: boolean; font: string; measure?: Measure }): number {
   const sections = buildSections(opts.lyrics, { repeats: 0, removeRepeats: opts.removeRepeats }, true);
   for (let size = LYRIC_PT; size >= 36; size--) {
-    if (sections.every((sec) => lyricSlides([[...sec]], opts.font, size, opts.measure).slides.length <= 1)) return size;
+    if (sections.every((sec) => lyricSlides(parasOf(sec), opts.font, size, opts.measure).slides.length <= 1)) return size;
   }
   return 36;
 }
@@ -500,7 +516,7 @@ export function buildDeck(opts: {
       }) as Slide);
     };
     const titleFill: Slide[] = titleSlide.length ? run(titleLines.map((t) => [t])).map((sl) => Object.assign(sl, { titleOnly: true }) as Slide) : [];
-    const filled = sections.flatMap((sec) => run([[...sec]], sec));
+    const filled = sections.flatMap((sec) => run(parasOf(sec), sec));
     return { font: opts.font, size, slides: [...titleFill, ...filled], titleSlide: titleFill, title, number, notes, tooWide };
   }
   const all = [...titleSlide, ...sections];
@@ -659,6 +675,7 @@ export function passageAutoSize(words: string[], font: string, cap: number, meas
 }
 
 // Lay out words in order at one font size: whole words per line, as many lines per slide as the height allows.
+// A word with a typed-Return mark (flowWords in hardLines.ts) starts a new line, and its row keeps the mark.
 // Returns the lines of each slide. Words wider than the box are placed alone and listed in tooWide (a warning).
 export function layoutPassage(words: string[], font: string, size: number, boxW: number, boxH: number, measure?: Measure): { slides: string[][]; tooWide: string[] } {
   // The browser measures the real text when it can; the estimate is the fallback
@@ -673,8 +690,9 @@ export function layoutPassage(words: string[], font: string, size: number, boxW:
   const tooWide: string[] = [];
   let cur = "";
   for (const w of words) {
+    if (cur && isHard(w)) { lines.push(cur); cur = ""; }
     if (widthOf(w) > limit) {
-      tooWide.push(w);
+      tooWide.push(cleanLines(w));
       if (cur) { lines.push(cur); cur = ""; }
       lines.push(w);
       continue;
