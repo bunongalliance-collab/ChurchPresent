@@ -16,7 +16,7 @@ import VisSwitch from "../components/VisSwitch";
 import { buildDeck, PICKER_PRESETS, flowLines, layoutPassage, passageAutoSize, SCRIPTURE_BOX_H, SCRIPTURE_BOX_W, SCRIPTURE_REF_BAND_PT, browserMeasure, FONTS, MARGIN_IN, RECOMMENDED_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD, SLIDE_PAD_PCT, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT } from "../lib/slides";
 import { PROJECTOR_KEY, type ProjDeck, type SlideFmt } from "./Projector";
 import { applyPhotoBackground, breakRow, preparePhoto } from "../lib/pptx";
-import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground, solidColor } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, OBSIDIAN_FG, slideBackground, solidColor, startLook } from "../lib/background";
 import PhotoBackground from "../components/PhotoBackground";
 import { photoTextColour } from "../lib/background";
 import { groupParagraphs, paragraphEnds, carryFormatting, carryFormattingSlides, carryLines, setColors, markVerses, setVerseMode, VERSE_SPLIT, contrastText, HIGHLIGHT_OPTIONS, parseRich, stripMarkers, TEXT_COLOR_OPTIONS, toggleMarker, type RichSeg } from "../lib/richtext";
@@ -125,7 +125,7 @@ interface StudyData extends Look { slides: StudySlide[] }
 interface SavedStudy { id: string; title: string; reference: string; data: StudyData; owner?: string; church?: string; private?: boolean }   // private: Only me (supabase/plans-only-me.sql)
 
 const DEFAULT_LOOK: Look = {
-  font: "Arial", perSlide: 4, aspect: "16:9", bg: OBSIDIAN_BG, fg: "#F1F5F9", verseNumbers: true, showLabels: false, verseNewLines: false,
+  font: "Arial", perSlide: 4, aspect: "16:9", bg: OBSIDIAN_BG, fg: OBSIDIAN_FG, verseNumbers: true, showLabels: false, verseNewLines: false,
   numColor: "#f2c14e", labelColor: "#f2c14e", customSize: 0, align: "left", valign: "auto",
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -288,7 +288,10 @@ export default function Scripture() {
   const [slides, setSlides] = useState<StudySlide[]>(draft?.slides ?? []);
   // The look settings are remembered in this browser, so your colours become the defaults
   const [look, setLook] = useState<Look>(() => {
-    try { return { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem(LOOK_KEY) || "{}") }; } catch { return DEFAULT_LOOK; }
+    try {
+      const l: Look = { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem(LOOK_KEY) || "{}") };
+      return draft?.currentId ? l : startLook(l);   // a saved study keeps its own colours
+    } catch { return DEFAULT_LOOK; }
   });
   useEffect(() => {
     try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch { /* storage blocked */ }
@@ -733,7 +736,7 @@ export default function Scripture() {
     addingRef.current = false;
     releaseForSlides();
     setBusy(false);
-    if (fresh) { setCurrentId(""); setTitle("Scripture study"); setPreviewIndex(0); }
+    if (fresh) { setCurrentId(""); setTitle("Scripture study"); setPreviewIndex(0); setLook(startLook); }
     // An empty passage slide (the one a new study starts with) is replaced
     setSlides((cur) => [...(fresh ? [] : cur.filter((x) => !(x.kind === "passage" && !x.text.trim()))), ...made]);
     if (made[0]) { setSelectedId(made[0].id); setNewIds(made.map((x) => x.id)); }
@@ -745,7 +748,7 @@ export default function Scripture() {
     if (mayLeave()) resetStudy();
   }
   function resetStudy() {
-    setCurrentId(""); setTitle("Scripture study"); setSlides([]); setSelectedId(""); setPreviewIndex(0);
+    setCurrentId(""); setTitle("Scripture study"); setSlides([]); setSelectedId(""); setPreviewIndex(0); setLook(startLook);
     say("New study. Add a slide to start.");
   }
 
@@ -905,7 +908,7 @@ export default function Scripture() {
     pptx.title = title || "Scripture";
     const w = is43 ? 10 : SLIDE_W_IN;
     const h = is43 ? 7.5 : SLIDE_H_IN;
-    const hex = (c: string) => c.replace("#", "");
+    const hex = (c: string) => solidColor(c).replace("#", "");   // Obsidian themes export as their solid colour
     // Each slide's photo, cropped to this slide shape (4:3 or 16:9), replaces the slide colour; each photo is prepared once
     const photos = new Map<string, Promise<string | null>>();
     for (const s of output.slides) {
@@ -971,7 +974,7 @@ export default function Scripture() {
   const fmt: FormatCardProps | null = selected ? {
     label: "Format slide",
     themes: SCRIPTURE_THEMES,
-    theme: { bg: selected.fmt?.bg ?? "", fg: selected.fmt?.color ?? "" },
+    theme: { bg: selected.fmt?.bg ?? look.bg, fg: selected.fmt?.color ?? look.fg },   // what the slide shows now, its own or the page's
     // The slide's photo (same control as Readings and Lyric); a slide with no photo of its own shows the page's photo
     photo: selected.fmt?.photo !== undefined ? selected.fmt.photo || null : look.photo ?? null,
     scrim: selected.fmt?.scrim ?? look.scrim ?? DEFAULT_SCRIM,

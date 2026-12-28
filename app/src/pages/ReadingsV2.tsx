@@ -25,7 +25,7 @@ import { PICKER_PRESETS } from "../lib/slides";
 const READING_THEMES: { name: string; bg: string; fg: string }[] = [...PICKER_PRESETS];
 import { photoTextColour } from "../lib/background";
 import { downloadDeckPptx } from "../lib/pptx";
-import { DEFAULT_SCRIM, OBSIDIAN_BG, slideBackground } from "../lib/background";
+import { DEFAULT_SCRIM, OBSIDIAN_BG, OBSIDIAN_FG, slideBackground, startLook } from "../lib/background";
 import type { ProjDeck, ProjSlide } from "./Projector";
 import { mayDiscard, readingDirty, useUnsaved } from "../lib/unsaved";
 import AdaptiveHint from "../components/AdaptiveHint";
@@ -41,7 +41,7 @@ export interface Reading { id: string; number: string; title: string; subtitle: 
 export interface Category { id: string; name: string; sort: number }
 
 const SEED_CATEGORIES = ["Scripture", "Responsive Reading", "Prayer", "Declaration", "Church Orders", "Special Occasions", "Other"];
-const DEFAULT_LOOK: ReadingLook = { font: "Arial", perSlide: 4, customSize: 0, bg: OBSIDIAN_BG, fg: "#F1F5F9", align: "left", valign: "auto" };
+const DEFAULT_LOOK: ReadingLook = { font: "Arial", perSlide: 4, customSize: 0, bg: OBSIDIAN_BG, fg: OBSIDIAN_FG, align: "left", valign: "auto" };
 // Vertical position of the text block: Auto and Middle centre it, Top and Bottom anchor it
 const vOf = (v?: ReadingLook["valign"]): "flex-start" | "center" | "flex-end" => (v === "top" ? "flex-start" : v === "bottom" ? "flex-end" : "center");
 const PROJECTOR_KEY = "lyricsDeck";
@@ -117,7 +117,10 @@ export default function ReadingsV2() {
   const [subtitle, setSubtitle] = useState<string>(draft?.subtitle ?? "");
   const [categoryId, setCategoryId] = useState<string>(draft?.categoryId ?? "");
   const [content, setContent] = useState<string>(draft?.content ?? "");
-  const [look, setLook] = useState<ReadingLook>({ ...DEFAULT_LOOK, ...(draft?.look ?? {}) });
+  const [look, setLook] = useState<ReadingLook>(() => {
+    const l: ReadingLook = { ...DEFAULT_LOOK, ...(draft?.look ?? {}) };
+    return draft?.selectedId ? l : startLook(l);   // a saved reading keeps its own colours
+  });
 
   const [readings, setReadings] = useState<Reading[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -251,6 +254,7 @@ export default function ReadingsV2() {
     setCategoryId(r?.categoryId ?? "");
     setContent(r?.content ?? "");
     if (r?.look && Object.keys(r.look).length) setLook({ ...DEFAULT_LOOK, ...r.look });
+    else if (!r) setLook(startLook);
     say(r ? `Opened "${r.title || "(untitled)"}".` : "New reading. Type or paste the text.");
   }
   // Before the editor is replaced: ask when it holds changes that aren't saved

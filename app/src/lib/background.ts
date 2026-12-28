@@ -71,6 +71,14 @@ const OBSIDIAN_FILLS: Record<string, { css: string; solid: string }> = {
 };
 export const OBSIDIAN_GRADIENT = OBSIDIAN_FILLS.obsidian.css;
 export const OBSIDIAN_SOLID = "#091124";
+export const OBSIDIAN_FG = "#F1F5F9";
+// Before Obsidian, untouched slides started on this navy and cream. Browsers still remember that pair, so where a page
+// starts something new it becomes Obsidian; colours someone picked are kept. (The old "Navy and cream" theme was stored
+// as #F5F2EA in capitals, so the exact match tells a pick from the old default.) Never used on a saved song, reading or study.
+const OLD_BG = "#213648", OLD_FG = "#f5f2ea";
+export function startLook<T extends { bg?: string; fg?: string }>(look: T): T {
+  return look.fg === OLD_FG && (look.bg === OLD_BG || look.bg === OBSIDIAN_BG) ? { ...look, bg: OBSIDIAN_BG, fg: OBSIDIAN_FG } : look;
+}
 const fillOf = (c: string) => (Object.prototype.hasOwnProperty.call(OBSIDIAN_FILLS, c) ? OBSIDIAN_FILLS[c] : undefined);
 export const isObsidian = (c: string) => fillOf(c) !== undefined;
 export const solidColor = (c: string) => fillOf(c)?.solid ?? c;
