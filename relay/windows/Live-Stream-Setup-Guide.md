@@ -108,6 +108,7 @@ The person doing this needs full control of the Page.
 - You can record again while a video uploads. Making the smaller copy waits until the recording stops, and everything waits while the church is live.
 - Facebook takes videos up to 4 hours. It may mute music it recognises.
 - Copies being uploaded are kept in the `posts` folder beside the saved settings, and removed after posting.
+- To post a recording later, open **Settings > Post recordings**, click **Post a saved recording** and pick the file.
 - To switch it off, click **Disconnect Page** in Settings.
 
 ---

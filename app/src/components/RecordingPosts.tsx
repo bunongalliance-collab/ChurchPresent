@@ -1,6 +1,6 @@
 // The Live page's parts for posting recordings to Facebook: the rows with progress and status, and the Settings box.
-import { useState } from "react";
-import { hasBar, percent, postStatus, type Post, type PostsApi } from "../lib/recorder/posts";
+import { useRef, useState } from "react";
+import { hasBar, percent, postStatus, videoSeconds, type Post, type PostsApi } from "../lib/recorder/posts";
 
 export function PostBar({ value, label }: { value: number; label: string }) {
   return <span className="rc-post-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><i style={{ width: `${value}%` }} /></span>;
@@ -28,11 +28,58 @@ function Row({ post, api }: { post: Post; api: PostsApi }) {
   );
 }
 
-export function PostRows({ api }: { api: PostsApi }) {
-  return <>{api.view?.posts.map((p) => <Row key={p.id} post={p} api={api} />)}</>;
+// handing: also show the hand-over of the file (the Saved message shows its own)
+export function PostRows({ api, handing }: { api: PostsApi; handing: boolean }) {
+  const part = Math.round((api.sending ?? 0) * 100);
+  return <>
+    {handing && api.sending !== null && (
+      <div className="rc-msg rc-post" role="status"><span className="rc-post-text">
+        <span>Handing the video over: {part}%. Keep this page open for a moment.</span>
+        <PostBar value={part} label="Handing the video over" />
+      </span></div>
+    )}
+    {handing && api.sendError && <div className="rc-msg rc-error" role="alert"><span>{api.sendError}</span><button type="button" className="st-x" aria-label="Close message" onClick={api.clearSendError}>×</button></div>}
+    {api.view?.posts.map((p) => <Row key={p.id} post={p} api={api} />)}
+  </>;
 }
 
-export function PostSettings({ api, isAdmin }: { api: PostsApi; isAdmin: boolean }) {
+// Any recording saved on this computer, on any day: pick the file, check the title, post
+function PostSaved({ api, page, recording }: { api: PostsApi; page: string; recording: boolean }) {
+  const pick = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [reading, setReading] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const handing = api.sending !== null;
+  const post = async () => {
+    if (!file) return;
+    setNote(null); setReading(true);
+    const seconds = await videoSeconds(file);
+    setReading(false);
+    if (seconds === null) { setNote({ text: "This file could not be read as a video. Pick another one.", bad: true }); return; }
+    const no = await api.send(file, { name: file.name, title: title.trim(), seconds });
+    if (no) { setNote({ text: no, bad: true }); return; }
+    setFile(null); setNote({ text: "On its way. The Live page shows the progress.", bad: false });
+  };
+  return <>
+    <input ref={pick} type="file" accept="video/*" hidden aria-label="Saved recording" onChange={(e) => {
+      const f = e.target.files?.[0]; e.target.value = "";
+      if (f) { setFile(f); setTitle(f.name.replace(/\.[^.]+$/, "")); setNote(null); }
+    }} />
+    {file && <>
+      <p className="st-hint">{file.name}</p>
+      <label htmlFor="rc-savedtitle">Title on Facebook</label>
+      <input id="rc-savedtitle" type="text" maxLength={200} value={title} disabled={handing || reading} onChange={(e) => setTitle(e.target.value)} />
+      <button type="button" className="st-btn st-accent" disabled={handing || reading || recording} onClick={() => void post()}>{handing ? `Handing over: ${Math.round((api.sending ?? 0) * 100)}%` : reading ? "Checking the video…" : "Post to Facebook"}</button>
+      <p className="st-hint">This makes it public on {page}.</p>
+    </>}
+    <button type="button" className="st-btn" disabled={handing || reading || recording} onClick={() => pick.current?.click()}>{file ? "Pick another recording" : "Post a saved recording"}</button>
+    {recording && <p className="st-hint">You can post a saved recording after this one stops.</p>}
+    {note && <p className={`st-hint${note.bad ? " st-warn" : ""}`} role={note.bad ? "alert" : "status"}>{note.text}</p>}
+  </>;
+}
+
+export function PostSettings({ api, isAdmin, recording }: { api: PostsApi; isAdmin: boolean; recording: boolean }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +98,7 @@ export function PostSettings({ api, isAdmin }: { api: PostsApi; isAdmin: boolean
           <p>Connected to <b>{page.name}</b></p>
           <p className="st-hint">After Stop, one tap posts the recording there.</p>
           {page.expires !== null && <p className="st-hint st-warn">This key stops working on {new Date(page.expires).toLocaleDateString()}. Paste a new one before then.</p>}
+          <PostSaved api={api} page={page.name} recording={recording} />
         </> : <p className="st-hint">After Stop, one tap posts the recording to your Facebook Page.</p>}
         <label htmlFor="rc-pagekey">{page ? "New Page access key" : "Page access key"}</label>
         <input id="rc-pagekey" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste the access key" />

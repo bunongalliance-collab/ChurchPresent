@@ -743,12 +743,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </span>
         </div>
       )}
-      <PostRows api={posts} />
+      <PostRows api={posts} handing={!saving} />
       {saved && !saving && <div className="rc-msg" role="status"><span>{saved}</span>{offer && <button type="button" className="st-btn st-accent rc-post-later" onClick={() => { setSaving({ since: Date.now(), done: saved }); void postRecording(); }}>Post to Facebook</button>}<button type="button" className="st-x" aria-label="Close message" onClick={() => { setSaved(""); dropOffer(); }}>×</button></div>}
       {mismatch && <div className="rc-msg rc-warn" role="status"><span>Presenter is showing <b>{svcLabel(mismatch.presenter)}</b>; your open program is <b>{svcLabel(mismatch.openProgram)}</b> (lower third still follows presenter).</span></div>}
     </>
   );
-  const hasMessages = !!recError || (!!saved && !saving) || !!posts.view?.posts.length || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
+  const hasMessages = !!recError || (!!saved && !saving) || !!posts.view?.posts.length || (!saving && (posts.sending !== null || !!posts.sendError)) || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
 
   const helpDialog = helpOpen && (
     <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>
@@ -1104,7 +1104,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           </>
         )}
       </section>
-      {canPostHere && <PostSettings api={posts} isAdmin={isAdmin} />}
+      {canPostHere && <PostSettings api={posts} isAdmin={isAdmin} recording={!!rec} />}
       <section className="st-card" aria-label="Live stream setup">
         <h2 className="st-label">Live stream setup</h2>
         <p className="st-hint">The relay on the church computer sends the picture to Facebook. <a href="/downloads/ChurchLive-Windows-Setup.zip" download>Download the Windows setup (zip: installer and step-by-step guide)</a></p>
