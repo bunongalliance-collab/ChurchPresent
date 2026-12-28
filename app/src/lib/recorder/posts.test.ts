@@ -11,7 +11,6 @@ describe("posting status", () => {
   });
   it("says why it waits", () => {
     expect(postStatus(post({ note: "offline" }), null)).toMatch(/internet/);
-    expect(postStatus(post({ note: "recording" }), null)).toMatch(/recording stops/);
     expect(postStatus(post({}), null)).toBe("Waiting its turn.");
   });
   it("never divides by nothing or passes 100%", () => {

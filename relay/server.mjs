@@ -217,7 +217,7 @@ async function handlePosts(req, url, send) {
       const no = await posts.check({ church, name: String(data.name ?? ""), seconds: Number(data.seconds), size: Number(data.size) });
       return no ? send(400, { error: no }) : answer();
     }
-    case "/posts/recording": posts.recording(data.on === true); return answer();
+    case "/posts/recording": return answer();   // sent by pages opened before posting stopped waiting for a recording
     case "/posts/cancel": await posts.cancel(church, id); return answer();
     case "/posts/retry": await posts.retry(church, id); return answer();
     case "/posts/dismiss": await posts.dismiss(church, id); return answer();

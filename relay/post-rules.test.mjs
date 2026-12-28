@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanPostTitle, errorKind, ffmpegArgs, MAX_BYTES, prepPlan, prepReason, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
 
-test("a small MP4 is only repacked; a big one is made smaller", () => {
+test("an MP4 Facebook takes is only repacked, at any quality; one over the size limit is made smaller", () => {
   assert.equal(prepPlan({ size: 3.6e9, seconds: 3600, name: "a.mp4" }).encode, false);
+  assert.equal(prepPlan({ size: 5.7e9, seconds: 1800, name: "a.mp4" }).encode, false);   // half an hour at Highest
   const big = prepPlan({ size: 11.3e9, seconds: 3600, name: "a.mp4" });
   assert.equal(big.encode, true);
   assert.ok(big.bytes < 4e9);
@@ -41,10 +42,10 @@ test("the copy never writes over the source, and waits get longer up to a minute
   assert.ok(retryDelay(1) < retryDelay(3));
   assert.equal(retryDelay(50), 60_000);
 });
-test("an MP4 with another picture or sound inside is encoded", () => {
+test("an MP4 with another picture inside is encoded; another sound is not a reason", () => {
   assert.equal(usualCodecs("Stream #0:0: Video: h264 (High)\nStream #0:1: Audio: aac (LC)"), true);
   assert.equal(usualCodecs("Stream #0:0: Video: vp9 (Profile 0)\nStream #0:1: Audio: opus"), false);
-  assert.equal(usualCodecs("Stream #0:0: Video: h264 (High)\nStream #0:1: Audio: opus"), false);
+  assert.equal(usualCodecs("Stream #0:0: Video: h264 (High)\nStream #0:1: Audio: opus"), true);
   assert.equal(prepPlan({ size: 1e8, seconds: 600, name: "a.mp4", usual: false }).encode, true);
 });
 
@@ -56,4 +57,11 @@ test("a failed copy says why, without file paths", () => {
   assert.equal(own.reason, "The video tool said: odd thing | the recording: Invalid data");
   assert.equal(own.unusual, true);
   assert.match(prepReason("", 3221225477).reason, /without a message \(3221225477\)/);
+});
+
+test("encoding leaves half the processor free, and repacking leaves the disk time", () => {
+  const args = (encode, cores) => ffmpegArgs({ encode, videoBps: 8e6 }, "in", "out", cores).join(" ");
+  assert.equal(args(true, 8).match(/-threads 4/g).length, 2);   // reading and writing
+  assert.match(args(true, 1), /-threads 1/);
+  assert.match(args(false, 8), /-readrate 20 -i in -c:v copy/);
 });

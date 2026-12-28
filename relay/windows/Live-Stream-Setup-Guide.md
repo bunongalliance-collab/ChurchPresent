@@ -95,7 +95,7 @@ To stop, press **Stop** in the Recorder. The stream ends.
 
 ## Part 5: Post recordings to the Facebook Page
 
-After Stop, a church admin taps **Post to Facebook** once. The helper program on this computer makes a smaller copy, uploads it and shows the progress on the Live page. The saved recording is never changed.
+After Stop, a church admin taps **Post to Facebook** once. The helper program on this computer gets the video ready, uploads it and shows the progress on the Live page. The saved recording is never changed.
 
 **Status:** These Facebook steps follow Meta's guide but have not been tried yet. Do them once with a short test video.
 
@@ -116,7 +116,8 @@ The person doing this needs full control of the Page.
 - Double-click the newest `Start-Relay.bat` first. A helper from before December 2026 can't post recordings.
 - Keep the computer awake until the row says **Posted**. The page itself can be closed.
 - If the internet drops or the computer restarts, the upload continues once the helper runs again.
-- You can record again while a video uploads. Making the smaller copy waits until the recording stops, and everything waits while the church is live.
+- You can record and post at the same time. Neither one waits for the other. Posting waits only while the church is live.
+- Most videos go up as they were saved. Only a video over Facebook's size limit (about 50 minutes at Highest quality) is made smaller first, which can take longer than the video itself. It runs in the background, but on a slow computer it can make a recording less smooth. For long services, choose Standard quality to avoid it.
 - Facebook takes videos up to 4 hours. It may mute music it recognises.
 - Copies being uploaded are kept in the `posts` folder beside the saved settings, and removed after posting.
 - To post a recording later, open **Settings > Post recordings**, click **Post a saved recording** and pick the file.
