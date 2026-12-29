@@ -37,6 +37,6 @@ test("the slate and the recording name come from today's program", async ({ page
   await expect.poll(() => downloads.some((n) => n.endsWith(".mp4") || n.endsWith(".webm")), { timeout: 20000 }).toBe(true);
   const video = downloads.find((n) => /\.(mp4|webm)$/.test(n))!;
   expect(video).toContain("John 3-16 - Jordan Lee, Mary Tan - ");
-  expect(video).toMatch(/\d{4}-\d{2}-\d{2}\.(mp4|webm)$/);
+  expect(video).toMatch(/\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}\.(mp4|webm)$/);
   expect(errors).toEqual([]);
 });

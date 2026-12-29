@@ -3,6 +3,8 @@
 // Standard (saved as "simple"): church name and date only.
 // Stage 2a: the pure parts (first passage, fitting text, timing, layout numbers). The drawing comes next.
 
+import { fileTime } from "./media";
+
 export type SlateStyle = "broadcast" | "letterbox" | "split" | "glass";
 export type SlateType = "full" | "simple";
 
@@ -121,11 +123,12 @@ export function writeIntro(s: IntroSettings, storage: Pick<Storage, "setItem"> =
 const clampNum = (v: unknown, lo: number, hi: number, dflt: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
 
-// ---- File name: the passage reference, the pastor and the recording date ----
+// ---- File name: the passage reference, the pastor, the recording date and the start time ----
+// The time keeps two recordings of one day apart: the save window's Replace would erase the first one.
 // Characters that cannot be in a file name are replaced ("John 3:16" -> "John 3-16").
 export function introFileBase(passage: SlatePassage | null, pastor: string, d: Date): string | null {
   if (!passage || !passage.reference) return null;
   const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const clean = (s: string) => s.replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim();
-  return [clean(passage.reference), clean(pastor), iso].filter(Boolean).join(" - ");
+  return [clean(passage.reference), clean(pastor), `${iso} ${fileTime(d)}`].filter(Boolean).join(" - ");
 }

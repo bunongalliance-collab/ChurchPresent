@@ -229,7 +229,6 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [cardSolid, setCardSolid] = useState(false);
   // A screen waiting for a yes/no while live or recording
   const [askCard, setAskCard] = useState<{ kind: HoldKind; solid: boolean } | null>(null);
-  const fileBase = useMemo(() => fileName("x").replace(/\.x$/, ""), []);
   const cardRef = useRef<{ kind: HoldKind | null; since: number; solid: boolean; church: string; text?: WelcomeLines }>({ kind: null, since: 0, solid: false, church: "" });
   const logoImg = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
@@ -1191,7 +1190,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <h2 className="st-label">Recording</h2>
         <label htmlFor="rc-title">Recording file name</label>
         <input id="rc-title" type="text" value={title} maxLength={TITLE_MAX} placeholder="e.g. Faith in the storm" onChange={(e) => setTitle(e.target.value)} />
-        <p className="st-hint rc-file-name">{introFileBase(passage, pastor, new Date()) ?? titledFileName(fileBase, title)}</p>
+        <p className="st-hint rc-file-name">{introFileBase(passage, pastor, new Date()) ?? titledFileName(fileName("x").replace(/\.x$/, ""), title)}</p>
         <label htmlFor="rc-q">Quality</label>
         <select id="rc-q" value={q.id} onChange={(e) => setQualityId(e.target.value)} disabled={busy}>
           {QUALITIES.map((x) => <option key={x.id} value={x.id}>{x.label} · about {gbPerHour(x).toFixed(1)} GB per hour</option>)}
