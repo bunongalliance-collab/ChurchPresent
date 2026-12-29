@@ -159,6 +159,9 @@ async function dropOldCopies(dir: FsDir) {
   } catch { /* not listed: they stay */ }
 }
 
+// "10-32-05", for file names (no colons)
+export const fileTime = (d: Date) => [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join("-");
+
 // The parts of the private file system used above (not in every TypeScript library)
 interface FsDir {
   getFileHandle(name: string, o: { create: boolean }): Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }>; getFile(): Promise<File> }>;
@@ -166,7 +169,8 @@ interface FsDir {
   keys?(): AsyncIterable<string>;
 }
 
+// The start time, to the second: a second recording never gets the name of an earlier one
 export function fileName(ext: string, d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
-  return `Service ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}.${ext}`;
+  return `Service ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${fileTime(d)}.${ext}`;
 }

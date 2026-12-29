@@ -1,6 +1,7 @@
 // The Live page's parts for posting recordings to Facebook: the rows with progress and status, and the Settings box.
 import { useRef, useState } from "react";
 import { hasBar, percent, postStatus, videoSeconds, type Post, type PostsApi, type Writer } from "../lib/recorder/posts";
+import { titleFromFile } from "../lib/recorder/title";
 
 export function PostBar({ value, label }: { value: number; label: string }) {
   return <span className="rc-post-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><i style={{ width: `${value}%` }} /></span>;
@@ -64,7 +65,7 @@ function PostSaved({ api, page, recording }: { api: PostsApi; page: string; reco
   return <>
     <input ref={pick} type="file" accept="video/*" hidden aria-label="Saved recording" onChange={(e) => {
       const f = e.target.files?.[0]; e.target.value = "";
-      if (f) { setFile(f); setTitle(f.name.replace(/\.[^.]+$/, "")); setNote(null); }
+      if (f) { setFile(f); setTitle(titleFromFile(f.name)); setNote(null); }
     }} />
     {file && <>
       <p className="st-hint">{file.name}</p>
