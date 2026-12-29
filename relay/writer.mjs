@@ -80,12 +80,16 @@ export function createWriter({ file, url = "http://127.0.0.1:11434", busy = () =
       // Some models think aloud first, which takes minutes here: ask those not to
       const about = await ask("/api/show", { model: name }, all).catch((e) => { if (all.aborted) throw e; return {}; });
       const thinks = Array.isArray(about.capabilities) && about.capabilities.includes("thinking");
-      for (const strict of [false, true]) {
-        const r = await ask("/api/chat", chatBody(name, facts, { thinks, strict }), all);
-        const read = readDraft(r.message?.content), draft = read && givenPassages(read, facts);
+      // The last try goes without the whole service: a plain draft is better than none
+      const tries = facts.service.length ? [facts, facts, { ...facts, service: [] }] : [facts, facts];
+      let strict = "";
+      for (const told of tries) {
+        const r = await ask("/api/chat", chatBody(name, told, { thinks, strict }), all);
+        const read = readDraft(r.message?.content, r.done_reason !== "length"), draft = read && givenPassages(read, facts);
         const wrong = draft ? checkDraft(draft, facts) : "no draft";
         if (!wrong) return { ok: true, ...draft };
         log(`Draft not used: ${wrong}`);
+        strict = wrong === "no draft" ? "no title and invitation" : wrong;
       }
       return { ok: false, error: "The AI's draft added things that were not in the service, so it was not used. Type your own, or try again." };
     } catch (e) {

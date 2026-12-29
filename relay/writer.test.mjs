@@ -70,6 +70,15 @@ test("a bad draft is asked for once more, then given up", async () => {
   assert.equal(ai.asked.length, 2);
 });
 
+test("with the whole service, the last try goes without it, and each try says what was wrong", async () => {
+  ai = fresh(); ai.answers = [{ title: "T", invitation: "Hear Great Is Thy Faithfulness." }, { title: "T", invitation: "Join 500 friends." }, GOOD];
+  const w = await make();
+  assert.equal((await w.write({ ...FACTS, service: [{ name: "Song: Great Is Thy Faithfulness", words: "Morning by morning" }] })).ok, true);
+  assert.deepEqual(ai.asked.map((a) => /Morning by morning/.test(a.messages[1].content)), [true, true, false]);
+  assert.match(ai.asked[1].messages[0].content, /refused because it had something that is not in the video/);
+  assert.match(ai.asked[2].messages[0].content, /refused because it had a number/);
+});
+
 test("no Ollama, no model, and Ollama's own error are each said plainly", async () => {
   ai = fresh();
   const closed = await make({ url: "http://127.0.0.1:1" });

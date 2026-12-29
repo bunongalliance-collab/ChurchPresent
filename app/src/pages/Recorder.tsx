@@ -9,7 +9,7 @@ import { usePosts } from "../lib/recorder/posts";
 import { PostBar, PostRows, PostSettings } from "../components/RecordingPosts";
 import PostBox from "../components/PostBox";
 import { usePostDraft, type DraftSource } from "../lib/recorder/postDraft";
-import { postFacts, sameShown, shownNow, timedItems, videoList, type ShownAt } from "../lib/recorder/postFacts";
+import { deckService, joinService, postFacts, sameShown, shownNow, timedItems, videoList, type ServiceItem, type ShownAt } from "../lib/recorder/postFacts";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { churchName, useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
@@ -19,7 +19,7 @@ import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird"
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
 import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
-import { listProgramChoices, loadSlateSource, loadSourceForDay, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
+import { listProgramChoices, loadServiceForDay, loadSlateSource, loadSourceForDay, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
 import { overlayState } from "../lib/recorder/overlayState";
@@ -387,6 +387,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const at = recStartRef.current, last = shownRef.current[shownRef.current.length - 1];
     if (at !== null && last && !sameShown(last, shown)) shownRef.current.push({ ...shown, sec: (performance.now() - at) / 1000 });
   }, [shown]);
+  // Everything presented during the recording, and the day's Program: what the draft is about
+  const deck = useMemo(() => (connected ? deckService(outline, cues) : []), [connected, outline, cues]);
+  const deckRef = useRef(deck); deckRef.current = deck;
+  const presentedRef = useRef<ServiceItem[]>([]);
+  const planRef = useRef<ServiceItem[]>([]);
+  useEffect(() => { if (recStartRef.current !== null) presentedRef.current = joinService(presentedRef.current, deck); }, [deck]);
   const live = useRef(caption);
   live.current = caption;
   slateRef.current = { intro, preview, passage, pastor, church, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
@@ -662,7 +668,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           setOffer({ name: sink.name, title: recTitleRef.current, seconds, file: sink.file, release: sink.keep(), draft: {
             title: recTitleRef.current, list: videoList(items),
             facts: postFacts({ church: recChurchRef.current || slateRef.current.church, date: slateDate(startedAt), day: startedAt.toLocaleDateString("en-CA"),
-              sermon: recSermonRef.current, items, named: shownRef.current.some((s) => s.name), program: daySourceRef.current ?? sourceRef.current }),
+              sermon: recSermonRef.current, items, named: shownRef.current.some((s) => s.name), service: joinService(presentedRef.current, planRef.current), program: daySourceRef.current ?? sourceRef.current }),
           } });
         }
         const done = sink.direct ? `Saved as ${sink.name}.` : `${sink.name} was downloaded (check your Downloads folder).`;
@@ -686,6 +692,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (postPageRef.current && sourceRef.current?.date !== day) {
       const mine = recStartedRef.current;
       void loadSourceForDay(day).then((s) => { if (recStartedRef.current === mine) daySourceRef.current = s; }, () => { /* offline: the draft goes without the verse */ });
+    }
+    presentedRef.current = deckRef.current; planRef.current = [];
+    if (postPageRef.current) {
+      const mine = recStartedRef.current;
+      void loadServiceForDay(day).then((s) => { if (recStartedRef.current === mine) planRef.current = s; }, () => { /* offline: only what was presented */ });
     }
     shownRef.current = [{ ...shownNowRef.current, sec: 0 }];
     recTitleRef.current = title.trim() || (passage?.reference ? [passage.reference, pastor, slateDate(new Date())].filter(Boolean).join(" - ") : "");

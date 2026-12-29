@@ -2,6 +2,8 @@
 // pastor of one of them. The passage text comes from the saved study the verse line is linked to.
 import { supabase } from "../supabase";
 import { saveChurchId } from "../church";
+import type { Lines } from "../orderLines";
+import { programService, type ServiceItem } from "./postFacts";
 import { programVerse, passageTextOf } from "./programVerse";
 
 export interface ProgramChoice { id: string; date: string; title: string }
@@ -22,6 +24,16 @@ export async function listProgramChoices(): Promise<ProgramChoice[] | null> {
 export async function loadSourceForDay(day: string): Promise<SlateSource | null> {
   const mine = (await listProgramChoices())?.find((p) => p.date === day);
   return mine ? loadSlateSource(mine.id) : null;
+}
+
+// The songs, readings and sermon title of the day's program, also when it has no verse
+export async function loadServiceForDay(day: string): Promise<ServiceItem[]> {
+  if (!supabase) return [];
+  const churchId = saveChurchId();
+  let q = supabase.from("programs").select("data").eq("service_date", day).limit(1);
+  q = churchId ? q.eq("church_id", churchId) : q.is("church_id", null);
+  const { data } = await q;
+  return programService((data?.[0]?.data as { lines?: Lines } | null | undefined)?.lines);
 }
 
 // The verse and pastor of one program. Null when the program cannot be read or has no Today's Verse.

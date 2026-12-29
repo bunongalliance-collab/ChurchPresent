@@ -215,6 +215,7 @@ async function handlePosts(req, res, url, send) {
   }
 
   let body = "";
+  req.setEncoding("utf8");   // a letter cut in two between pieces stays whole
   for await (const chunk of req) {
     body += chunk;
     if (body.length > 20_000) return send(413, { error: "Too large" });

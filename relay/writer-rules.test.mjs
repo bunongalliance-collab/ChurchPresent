@@ -35,7 +35,7 @@ test("facts are cut and flattened, and unknown fields are dropped", () => {
 });
 
 test("the question holds the facts, and asks a thinking model not to think", () => {
-  const b = chatBody("m", facts, { thinks: true, strict: false });
+  const b = chatBody("m", facts, { thinks: true });
   assert.equal(b.think, false); assert.equal(b.stream, false); assert.match(b.messages[1].content, /Pastor: Jordan Lee/);
   assert.equal("think" in chatBody("m", facts, { thinks: false }), false);
 });
@@ -43,6 +43,10 @@ test("the question holds the facts, and asks a thinking model not to think", () 
 test("an answer that is not a draft is not used", () => {
   assert.equal(readDraft("Sure! Here"), null);
   assert.equal(readDraft('{"title":"x"}'), null);
+  // Stopped at a curly quote: the full stop comes back. Cut off for its length: not used.
+  assert.deepEqual(readDraft('{"title":"A | B",\n"invitation": "Watch with us. It is good'), { title: "A | B", invitation: "Watch with us. It is good." });
+  assert.equal(readDraft('{"title":"A","invitation":"Watch with', false), null);
+  assert.equal(readDraft('{"title":"A'), null);
   assert.deepEqual(readDraft('```json\n{"title":"A","invitation":"B  c"}\n```'), { title: "A", invitation: "B c" });
 });
 
@@ -61,7 +65,39 @@ test("the words of Today's Verse are background: told to the AI, never let throu
   assert.ok(!factLines(f).includes("surpasses"));
   const check = (invitation) => checkDraft({ title: "The peace of God", invitation }, f);
   assert.equal(check("A service about peace. The peace of God is for you."), "");
-  assert.equal(check("God\u2019s peace surpasses all understanding, will guard your hearts."), "the words of the Bible passage");
+  assert.equal(check("God\u2019s peace surpasses all understanding, will guard your hearts."), "the words of a verse or a song");
   assert.equal(check("See verse 7."), "");           // 7 is in the reference
   assert.equal(check("Join 12 friends."), "a number");
+});
+
+test("the whole service is background: read by the AI, never repeated, and only what is in the video is named", () => {
+  const f = cleanFacts({ sermon: "Faith in the Storm", items: ["Hymn: 45. Amazing Grace"], service: [
+    { name: "Hymn: 45. Amazing Grace", words: "Amazing grace! How sweet the sound that saved a wretch like me" },
+    { name: "Song: 12. Great Is Thy Faithfulness · 7. Holy", words: "Morning by morning new mercies I see" },
+    { name: "Reading: Psalm 46:1-3", words: "God is our refuge and strength" }, { name: "Message: Peace on the Sea" }, { name: "", words: "" }, null,
+  ] });
+  assert.equal(f.service.length, 4);
+  const b = chatBody("m", f, {});
+  assert.match(b.messages[0].content, /whole service/);
+  const [inside, other] = b.messages[1].content.split("not in the video");
+  assert.match(inside, /45\. Amazing Grace\. Words: Amazing grace!/); assert.match(inside, /Peace on the Sea/);
+  assert.match(other, /Faithfulness/); assert.match(other, /- A Bible reading\. Words: God is our refuge/); assert.ok(!other.includes("46:1"));
+  assert.equal(b.options.num_ctx, 8192);
+  assert.ok(!factLines(f).includes("Psalm"));
+  const check = (invitation) => checkDraft({ title: "Faith in the Storm", invitation }, f);
+  assert.equal(check("We sang Amazing Grace. A holy, faithful God is near in Peace on the Sea."), "");
+  assert.equal(check("Morning by morning, new mercies are here."), "the words of a verse or a song");
+  assert.equal(check("Hear Great Is Thy Faithfulness."), "something that is not in the video");
+  assert.equal(check("Hear 'Great Is Thy Faithfulness'."), "something that is not in the video");
+  assert.equal(check("Hear Psalm 46."), "a number");
+  assert.equal(givenPassages({ title: "Faith in the Storm | Psalm 46:1-3 | Test", invitation: "x" }, f).title, "Faith in the Storm | Test");
+  assert.equal(check("Hear Psalm 46:1-3."), "another Bible passage");
+});
+
+test("a long service is cut to the room there is, and an older page sends none", () => {
+  const f = cleanFacts({ service: Array(60).fill({ name: "Song: X", words: "a ".repeat(900) }) });
+  assert.equal(f.service.length, 40);
+  assert.ok(f.service.reduce((n, s) => n + s.words.length, 0) <= 6000);
+  assert.deepEqual(cleanFacts({}).service, []);
+  assert.ok(!chatBody("m", cleanFacts({}), {}).messages[0].content.includes("whole service"));
 });

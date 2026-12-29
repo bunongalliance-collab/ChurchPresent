@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockAt, postFacts, shownNow, timedItems, videoList, type ShownAt } from "./postFacts";
+import { clockAt, deckService, joinService, postFacts, programService, shownNow, timedItems, videoList, type ShownAt } from "./postFacts";
 
 const outline = [
   { title: "Welcome: Sunday", item: "Welcome", detail: "Sunday, December 27, 2026", first: 0, count: 1 },
@@ -71,5 +71,42 @@ describe("the facts for the AI", () => {
   it("another week's Program is never used", () => {
     expect(postFacts({ ...o, program: { ...o.program, date: "2026-12-20" } })).toMatchObject({ passage: "", verse: "", pastor: "" });
     expect(postFacts({ ...o, program: undefined }).pastor).toBe("");
+  });
+});
+
+describe("the whole service", () => {
+  const line = (level: number, text: string) => ({ id: text, level, text });
+  const lines = { 0: [line(0, "Opening Prayer"), line(1, "Mary Tan")], 1: [line(0, "Program Leader"), line(1, "Sam Lee"), line(0, "Opening Song"), line(1, "45. Amazing Grace"), line(2, "Ann Ray"), line(1, "12. Holy, Holy"), line(0, "Reading"), line(0, "Message"), line(1, "Faith in the Storm"), line(2, "Jordan Lee")] };
+  it("every song, reading and the sermon title, with the words on the slides; no notices", () => {
+    expect(deckService(outline, cues)).toEqual([
+      { item: "Hymn", detail: "45. Amazing Grace", words: "Amazing grace! How sweet the sound My chains are gone, I've been set free" },
+      { item: "Today's Verse", detail: "John 3:16", words: "For God so loved the world, that he gave his only Son." },
+      { item: "Sermon", detail: "Faith in the Storm", words: "" },
+    ]);
+  });
+  it("a repeated chorus counts once; a song on its own needs no order; plain slides are left out", () => {
+    const c = [{ label: "V1", text: "One" }, { label: "C", text: "Two" }, { label: "C", text: "Two" }, { text: "Call Mary" }];
+    expect(deckService(undefined, c)).toEqual([{ item: "", detail: "", words: "One Two" }]);
+    expect(deckService([{ title: "Holy", first: 0, count: 3 }, { title: "News", first: 3, count: 1 }], c)).toEqual([{ item: "Holy", detail: "", words: "One Two" }]);
+    expect(deckService(undefined, undefined)).toEqual([]);
+  });
+  it("the Program gives names of songs and the sermon, never people, prayers or empty items", () => {
+    expect(programService(lines)).toEqual([{ item: "Opening Song", detail: "45. Amazing Grace · 12. Holy, Holy", words: "" }, { item: "Message", detail: "Faith in the Storm", words: "" }]);
+    expect(programService(undefined)).toEqual([]);
+  });
+  it("two presentations and the Program are joined, each song once", () => {
+    const a = { item: "Amazing Grace", detail: "", words: "Amazing grace" }, b = { item: "Hymn", detail: "45. Amazing Grace", words: "" }, c = { item: "", detail: "", words: "Holy" };
+    expect(joinService([a], [b, c, c])).toEqual([a, c]);
+  });
+  it("the sermon title is used when none is typed, and a long service keeps a part of every song", () => {
+    const o = { church: "T", date: "d", day: "2026-12-27", items: [], named: false, program: null };
+    const service = [...Array.from({ length: 20 }, (_, i) => ({ item: "Song", detail: `S${i}`, words: "lời ".repeat(500) })), { item: "Message", detail: "Faith · Part 2", words: "" }];
+    expect(postFacts({ ...o, sermon: "", service }).sermon).toBe("Faith");
+    const f = postFacts({ ...o, sermon: "Typed", service });
+    expect(f.sermon).toBe("Typed");
+    expect(f.service).toHaveLength(21);
+    expect(f.service.reduce((n, s) => n + s.words.length, 0)).toBeLessThanOrEqual(6000);
+    expect(Math.min(...f.service.slice(0, 20).map((s) => s.words.length))).toBeGreaterThan(250);
+    expect(JSON.stringify(f).length).toBeLessThan(20_000);
   });
 });
