@@ -20,6 +20,7 @@ import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSour
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
 import { overlayState } from "../lib/recorder/overlayState";
+import { steadyTrack } from "../lib/recorder/steadySound";
 import { makeDuck, type Duck } from "../lib/recorder/audioDuck";
 import { captionMarker, manualMarker, markersJson, saveFile, saveText, type Marker } from "../lib/recorder/markers";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
@@ -588,11 +589,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     // Ducking runs only with an intro and the Duck option on. Otherwise the microphone tracks go in exactly as before.
     const duck = slate.on && slate.duck && audioStream.current ? makeDuck(audioStream.current) : null;
     duckRef.current = duck; duckedRef.current = false;
-    (duck ? duck.tracks : audioStream.current?.getAudioTracks() ?? []).forEach((t) => stream.addTrack(t));
+    // The sound's length is matched to real time, or it slips from the picture in a long recording (lib/recorder/steadySound.ts)
+    const sound = await Promise.all((duck ? duck.tracks : audioStream.current?.getAudioTracks() ?? []).map(steadyTrack));
+    sound.forEach((s) => stream.addTrack(s.track));
     let mr: MediaRecorder;
     try {
       mr = new MediaRecorder(stream, { ...(fmt.mime ? { mimeType: fmt.mime } : {}), videoBitsPerSecond: q.videoBps, audioBitsPerSecond: AUDIO_BPS });
     } catch {
+      sound.forEach((s) => s.close());
       duck?.close(); duckRef.current = null; // release the ducking audio context
       setRecError("This browser cannot record video. Use Chrome or Edge.");
       return;
@@ -614,6 +618,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       const base = recBaseRef.current;
       const startedAt = recStartedRef.current ?? new Date();
       stream.getVideoTracks().forEach((t) => t.stop()); // the canvas track only; the camera and sound keep running
+      sound.forEach((s) => s.close());
       try {
         await sink.close();
         if (postPageRef.current) {
