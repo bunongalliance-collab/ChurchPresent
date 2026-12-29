@@ -1,6 +1,6 @@
 // The Live page's parts for posting recordings to Facebook: the rows with progress and status, and the Settings box.
 import { useRef, useState } from "react";
-import { hasBar, percent, postStatus, videoSeconds, type Post, type PostsApi } from "../lib/recorder/posts";
+import { hasBar, percent, postStatus, videoSeconds, type Post, type PostsApi, type Writer } from "../lib/recorder/posts";
 
 export function PostBar({ value, label }: { value: number; label: string }) {
   return <span className="rc-post-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><i style={{ width: `${value}%` }} /></span>;
@@ -79,6 +79,21 @@ function PostSaved({ api, page, recording }: { api: PostsApi; page: string; reco
   </>;
 }
 
+// Which AI in Ollama drafts the words after Stop, or none
+function WriterPick({ api, writer, busy, run }: { api: PostsApi; writer: Writer; busy: boolean; run(work: () => Promise<string>): Promise<string> }) {
+  return <>
+    <label htmlFor="rc-writer">AI that writes the draft</label>
+    <select id="rc-writer" value={writer.state === "off" ? "off" : writer.model} disabled={busy} onChange={(e) => { const m = e.target.value === "off" ? "" : e.target.value; void run(() => api.pickWriter(m)); }}>
+      {writer.state !== "off" && !writer.model && <option value="" disabled hidden>None found</option>}
+      {writer.models.map((m) => <option key={m} value={m}>{m}</option>)}
+      <option value="off">Off</option>
+    </select>
+    {writer.state === "closed" ? <p className="st-hint st-warn">Ollama is not running on this computer. Open it to get drafts.</p>
+      : writer.state === "empty" ? <p className="st-hint st-warn">Ollama has no AI model yet. Download one there, such as qwen3.5:4b.</p>
+      : <p className="st-hint">Runs in Ollama on this computer. It writes after Stop, never while recording or live. Nothing is posted until you press Post.</p>}
+  </>;
+}
+
 export function PostSettings({ api, isAdmin, recording }: { api: PostsApi; isAdmin: boolean; recording: boolean }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,7 +103,7 @@ export function PostSettings({ api, isAdmin, recording }: { api: PostsApi; isAdm
     setBusy(true); setError("");
     const no = await work();
     setBusy(false); setError(no);
-    if (!no) setKey("");
+    return no;
   };
   return (
     <section className="st-card" aria-label="Post recordings">
@@ -96,13 +111,14 @@ export function PostSettings({ api, isAdmin, recording }: { api: PostsApi; isAdm
       {!isAdmin ? <p className="st-hint">Only this church's admins can post recordings to Facebook.</p> : <>
         {page ? <>
           <p>Connected to <b>{page.name}</b></p>
-          <p className="st-hint">After Stop, one tap posts the recording there.</p>
+          <p className="st-hint">{api.view?.writer && api.view.writer.state !== "off" ? "After Stop, Post to Facebook opens a draft you can edit." : "After Stop, one tap posts the recording there."}</p>
           {page.expires !== null && <p className="st-hint st-warn">This key stops working on {new Date(page.expires).toLocaleDateString()}. Paste a new one before then.</p>}
           <PostSaved api={api} page={page.name} recording={recording} />
+          {api.view?.writer && <WriterPick api={api} writer={api.view.writer} busy={busy} run={run} />}
         </> : <p className="st-hint">After Stop, one tap posts the recording to your Facebook Page.</p>}
         <label htmlFor="rc-pagekey">{page ? "New Page access key" : "Page access key"}</label>
         <input id="rc-pagekey" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="Paste the access key" />
-        <button type="button" className="st-btn st-accent" disabled={busy || !key.trim() || !api.view} onClick={() => void run(() => api.connect(key))}>{busy ? "Checking…" : page ? "Save new key" : "Connect Page"}</button>
+        <button type="button" className="st-btn st-accent" disabled={busy || !key.trim() || !api.view} onClick={() => void run(() => api.connect(key)).then((no) => { if (!no) setKey(""); })}>{busy ? "Checking…" : page ? "Save new key" : "Connect Page"}</button>
         {page && <button type="button" className="st-btn" disabled={busy} onClick={() => void run(api.disconnect)}>Disconnect Page</button>}
         {(error || api.problem) && <p className="st-hint st-warn" role="alert">{error || api.problem}</p>}
         <p className="st-hint">The key is kept only on this computer. It is never shown again.</p>

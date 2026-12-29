@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { cleanPostTitle, errorKind, ffmpegArgs, prepPlan, prepReason, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
+import { cleanPostText, cleanPostTitle, errorKind, ffmpegArgs, prepPlan, prepReason, refuse, retryDelay, usualCodecs } from "./post-rules.mjs";
 
 const GRAPH_VERSION = "v26.0";
 const ENDED = ["posted", "failed"];
@@ -137,11 +137,11 @@ export function createPosts({
     const disk = await fs.statfs(dir);
     return refuse({ size, seconds, name, free: disk.bavail * disk.bsize });
   }
-  async function take(req, { church, name, title, seconds, size }) {
+  async function take(req, { church, name, title, text, seconds, size }) {
     const no = await check({ church, name, seconds, size });
     if (no) return { ok: false, error: no };
     const job = {
-      id: randomUUID().slice(0, 8), church, name, title: cleanPostTitle(title) || cleanPostTitle(name.replace(/\.[^.]+$/, "")), seconds, size,
+      id: randomUUID().slice(0, 8), church, name, title: cleanPostTitle(title) || cleanPostTitle(name.replace(/\.[^.]+$/, "")), text: cleanPostText(text), seconds, size,
       state: "waiting", note: "", done: 0, total: 0, pageId: pages[church].id, page: pages[church].name, prepared: false, created: Date.now(),
     };
     let got = 0;
@@ -247,7 +247,7 @@ export function createPosts({
       }
       job.finishing = true;
       await save();
-      await send(job.pageId, token, { upload_phase: "finish", upload_session_id: job.session, title: job.title, description: job.title }, signal);
+      await send(job.pageId, token, { upload_phase: "finish", upload_session_id: job.session, title: job.title, description: job.text || job.title }, signal);
     } finally { await file.close(); }
   }
 
@@ -348,6 +348,7 @@ export function createPosts({
 
   return {
     start, check, take, connect, disconnect, cancel, retry, dismiss,
+    busy: () => !!busy(),
     recording: (on) => { recordingUntil = on ? Date.now() + RECORDING_FOR : 0; wake(); },
     // What the browser may see: never a key
     view: (church) => ({

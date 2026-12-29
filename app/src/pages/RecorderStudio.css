@@ -223,6 +223,16 @@
 .rc-slate-pick span { font-size: 13px; font-weight: 400; color: var(--muted); }
 @media (max-width: 899px) { .studio .rc-ask-slate { align-items: flex-end; padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
 
+/* Post to Facebook: the words to read and change before they are public */
+.studio .rc-ask-post .rc-help { width: min(520px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.studio .rc-ask-post label { font-size: 13px; font-weight: 600; }
+.studio:not(#x) .rc-ask-post textarea { width: 100%; min-height: 218px; margin: 0; padding: 9px 12px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font: 400 16px/1.45 var(--font-ui); }
+.studio:not(#x) .rc-ask-post textarea:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.rc-draft-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; background: var(--sunken); }
+.rc-draft-do { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.rc-ask-post .rc-post-ask { justify-content: flex-start; margin-top: 4px; }
+@media (min-width: 900px) { .studio:not(#x) .rc-ask-post textarea { font-size: 14px; } }
+
 /* Phone: the pages menu sits at the right, where the app's navbar keeps its menu button */
 @media (max-width: 899px) {
   .st-top > button.st-icon:first-child { order: 9; }

@@ -122,6 +122,20 @@ The person doing this needs full control of the Page.
 - To post a recording later, open **Settings > Post recordings**, click **Post a saved recording** and pick the file.
 - To switch it off, click **Disconnect Page** in Settings.
 
+### Let the AI on this computer draft the post (optional)
+
+After Stop, Ollama can write a title and a short invitation. The app adds a list of the service with times. You read and change it, and nothing is posted until you press **Post**. The words never leave this computer before that.
+
+1. Install Ollama from ollama.com and open it. Its icon stays beside the clock.
+2. Download one model in Ollama. `qwen3.5:4b` is a good start for a computer with 8 GB of memory or more; it takes about 3 GB.
+3. On the Live page, open **Settings > Post recordings** and pick it under **AI that writes the draft**. Without a pick, the newest model is used.
+4. To go back to posting with one tap, pick **Off** there.
+
+- It writes only after Stop. A recording or a live stream stops it at once and frees the memory.
+- If Ollama is closed, the box still opens with the title and the list, and you type the rest.
+- The first draft after opening Ollama can take a minute or more. After 3 minutes it gives up: pick a smaller model.
+- Always read the draft. The AI can choose words you would not.
+
 ---
 
 ## Part 6: Rules and limits

@@ -25,7 +25,7 @@ export async function stubPrograms(page: Page, opts: { failList?: boolean; noPro
     if (url.searchParams.get("id")) {
       const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
       const row = PROGRAMS.find((p) => p.id === id);
-      const body = { id, data: { lines: id === "p-today" ? LINES : { 0: [{ id: "a", level: 0, text: "Prelude" }] } } };
+      const body = { id, title: row?.title, service_date: row?.service_date, data: { lines: id === "p-today" ? LINES : { 0: [{ id: "a", level: 0, text: "Prelude" }] } } };
       return route.fulfill({ json: single ? body : [body], status: row ? 200 : 406 });
     }
     if (opts.failList) return route.fulfill({ status: 500, json: { message: "down" } });

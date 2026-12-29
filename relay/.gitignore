@@ -5,3 +5,5 @@ node_modules/
 posts/
 facebook-pages.json
 facebook-pages.json.tmp
+post-writer.json
+post-writer.json.tmp
