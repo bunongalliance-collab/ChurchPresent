@@ -108,7 +108,9 @@ test("the list with times comes from the service order, not from the words on th
   await openBox(page);
   await expect(page.getByLabel("Text with the video")).toHaveValue("Join us for Faith in the Storm.\n\nIn this video:\n0:00 Hymn: 45. Amazing Grace");
   expect(h.asked[0].items).toEqual(["Hymn: 45. Amazing Grace"]);
-  expect(JSON.stringify(h.asked[0])).not.toContain("chains");
+  // The words are background, in their own field
+  expect(h.asked[0].service).toEqual([{ name: "Hymn: 45. Amazing Grace", words: "Amazing grace! How sweet the sound My chains are gone" }]);
+  expect(JSON.stringify({ ...h.asked[0], service: [] })).not.toContain("chains");
 });
 
 for (const picked of ["p-today", "p-old"]) test(`Today's Verse comes from the day's program, with ${picked} picked on the page`, async ({ page }) => {
@@ -119,6 +121,20 @@ for (const picked of ["p-today", "p-old"]) test(`Today's Verse comes from the da
   await record(page);
   await expect.poll(() => h.asked.length).toBe(1);
   expect(h.asked[0]).toMatchObject({ passage: "John 3:16", verse: "For God so loved the world, that he gave his only Son.", pastor: "Jordan Lee, Mary Tan" });
+});
+
+test("the draft gets the whole service of the day, also what the video did not show, without people or prayers", async ({ page }) => {
+  const line = (level: number, text: string) => ({ id: text, level, text });
+  const h = newHelper();
+  await open(page, h, "light", async () => {
+    await page.addInitScript(() => localStorage.setItem("recorderTitle", ""));
+    await stubPrograms(page, { service: { 0: [line(0, "Opening Prayer"), line(1, "Mary Tan")], 1: [line(0, "Opening Song"), line(1, "12. Holy, Holy"), line(0, "Message"), line(1, "Peace on the Sea"), line(2, "Jordan Lee")] } });
+  });
+  await record(page);
+  await expect.poll(() => h.asked.length).toBe(1);
+  // The saved presentation is not running, so it is not part of the service
+  expect(h.asked[0].service).toEqual([{ name: "Opening Song: 12. Holy, Holy", words: "" }, { name: "Message: Peace on the Sea", words: "" }]);
+  expect(h.asked[0]).toMatchObject({ sermon: "Peace on the Sea", items: [] });
 });
 
 test("typed words are kept; Write another replaces them, and Undo brings them back", async ({ page }) => {

@@ -18,7 +18,7 @@ const LINES = {
 };
 
 // Answers the programs and scripture_studies requests. failList makes the program list fail.
-export async function stubPrograms(page: Page, opts: { failList?: boolean; noPrograms?: boolean } = {}) {
+export async function stubPrograms(page: Page, opts: { failList?: boolean; noPrograms?: boolean; service?: object } = {}) {
   await page.route("**/rest/v1/programs*", async (route) => {
     const url = new URL(route.request().url());
     const single = /vnd\.pgrst\.object/.test(route.request().headers()["accept"] ?? "");
@@ -28,6 +28,8 @@ export async function stubPrograms(page: Page, opts: { failList?: boolean; noPro
       const body = { id, title: row?.title, service_date: row?.service_date, data: { lines: id === "p-today" ? LINES : { 0: [{ id: "a", level: 0, text: "Prelude" }] } } };
       return route.fulfill({ json: single ? body : [body], status: row ? 200 : 406 });
     }
+    // The day's order of worship, asked for by its date
+    if (url.searchParams.get("service_date")) return route.fulfill({ json: opts.service ? [{ data: { lines: opts.service } }] : [] });
     if (opts.failList) return route.fulfill({ status: 500, json: { message: "down" } });
     const list = opts.noPrograms ? [] : PROGRAMS.map(({ id, service_date, title }) => ({ id, service_date, title }));
     return route.fulfill({ json: list });
