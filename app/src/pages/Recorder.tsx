@@ -7,6 +7,9 @@ import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { usePosts } from "../lib/recorder/posts";
 import { PostBar, PostRows, PostSettings } from "../components/RecordingPosts";
+import PostBox from "../components/PostBox";
+import { usePostDraft, type DraftSource } from "../lib/recorder/postDraft";
+import { postFacts, sameShown, shownNow, timedItems, videoList, type ShownAt } from "../lib/recorder/postFacts";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { churchName, useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
@@ -16,7 +19,7 @@ import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird"
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
 import { welcomeLines, type WelcomeLines } from "../lib/recorder/welcomeText";
 import { introFileBase, readIntro, slateDate, slateFrame, writeIntro, type IntroSettings, type SlatePassage } from "../lib/recorder/intro";
-import { listProgramChoices, loadSlateSource, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
+import { listProgramChoices, loadSlateSource, loadSourceForDay, type ProgramChoice, type SlateSource } from "../lib/recorder/programSource";
 import { drawSlate } from "../lib/recorder/intro-draw";
 import SlateChoices from "../components/SlateChoices";
 import { overlayState } from "../lib/recorder/overlayState";
@@ -134,6 +137,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const source = intro.program && sourceState?.id === intro.program ? sourceState.data : undefined;   // undefined = still loading
   const passage: SlatePassage | null = source ? { reference: source.reference, text: source.text } : null;
   const pastor = source?.pastor ?? "";
+  const sourceRef = useRef(source); sourceRef.current = source;
+  const daySourceRef = useRef<SlateSource | null>(null);   // the day's own program, when another one (last week's) is still picked
   const recStartRef = useRef<number | null>(null);   // performance.now() when the recording started
   const recChurchRef = useRef("");   // the church name this recording started with (or the first one to load): a later change waits for the next one
   const previewStartRef = useRef(0);
@@ -176,6 +181,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const recRef = useRef<MediaRecorder | null>(null);
   const recEndRef = useRef<number | null>(null);
   const recTitleRef = useRef("");   // the post's title: the sermon title, or the passage, pastor and date
+  const recSermonRef = useRef("");  // the sermon title typed for this recording
   const sinkRef = useRef<Sink | null>(null);
   const [rec, setRec] = useState<{ start: number; name: string; direct: boolean; ext: string } | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -188,7 +194,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   // After Stop: the file is being finished ("saving", for as long as the browser takes), then "Saved" for a few seconds
   const [saving, setSaving] = useState<{ since: number; done: string } | null>(null);
   // The recording just saved, while it can still be posted to Facebook
-  const [offer, setOffer] = useState<{ name: string; title: string; seconds: number; file: () => Promise<Blob>; release: () => void } | null>(null);
+  const [offer, setOffer] = useState<{ name: string; title: string; seconds: number; file: () => Promise<Blob>; release: () => void; draft: DraftSource } | null>(null);
   const [postErr, setPostErr] = useState("");
   const offerRef = useRef(offer); offerRef.current = offer;
   const dropOffer = () => { offerRef.current?.release(); offerRef.current = null; setOffer(null); setPostErr(""); };
@@ -286,13 +292,32 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const posts = usePosts(isAdmin && canPostHere, token, churchId, !!rec && !saving);
   const postPage = posts.view?.page ?? null;
   const postPageRef = useRef(postPage); postPageRef.current = postPage;
+  // The words of the post: drafted by the AI on this computer as soon as the recording is saved, and read in a box first
+  const draft = usePostDraft(posts);
+  const drafts = !!posts.view?.writer && posts.view.writer.state !== "off";
+  const [postBox, setPostBox] = useState(false);
+  const draftedRef = useRef<unknown>(null);
+  const { begin: beginDraft, clear: clearDraft } = draft;
+  useEffect(() => {
+    if (!offer) { draftedRef.current = null; clearDraft(); setPostBox(false); return; }
+    if (!drafts || draftedRef.current === offer) return;
+    draftedRef.current = offer;
+    beginDraft(offer.draft);
+  }, [offer, drafts, beginDraft, clearDraft]);
+  // Words already there are kept and sent, also when the helper went away for a moment
+  const hasWords = draft.state !== "idle";
+  const openPost = () => { if (hasWords) setPostBox(true); else void postRecording(); };
+  // A recording is for the Page of the church it was made in
+  useEffect(() => dropOffer, [churchId]);   // eslint-disable-line react-hooks/exhaustive-deps
   async function postRecording() {
     const o = offer;
     if (!o || posts.sending !== null) return;
-    setPostErr("");
+    setPostErr(""); setPostBox(false);
+    const words = hasWords ? { title: draft.title.trim() || o.title, text: draft.text } : { title: o.title };
+    if (draft.state === "writing") draft.stop();
     let file: Blob;
     try { file = await o.file(); } catch { setPostErr("The saved recording could not be opened. Was it moved or renamed?"); return; }
-    const no = await posts.send(file, { name: o.name, title: o.title, seconds: o.seconds });
+    const no = await posts.send(file, { name: o.name, seconds: o.seconds, ...words });
     if (no) { setPostErr(no); return; }
     if (offerRef.current === o) { dropOffer(); setSaving(null); setSaved(""); }   // the row with the progress takes over
     else o.release();
@@ -352,6 +377,17 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : ltPick !== null && outline?.[ltPick] ? captionAt(outline, outline[ltPick].first)
     : hideCaption(screen) ? null
     : captionAt(outline, screen.index, cues);
+  // The service item showing now, noted with its time while recording: the draft of the Facebook post is made from these
+  const picked = !hidden && !customOn && ltPick !== null ? outline?.[ltPick]?.first ?? null : null;
+  const typed = customOn && !hidden && !videoCard ? customCaption : null;
+  const showing = videoCard || (screen.blackout && picked === null) ? null : picked ?? (connected ? screen.index : null);
+  const shown = useMemo(() => shownNow({ outline, cues, index: showing, typed }), [outline, cues, showing, typed]);
+  const shownRef = useRef<ShownAt[]>([]);
+  const shownNowRef = useRef(shown); shownNowRef.current = shown;
+  useEffect(() => {
+    const at = recStartRef.current, last = shownRef.current[shownRef.current.length - 1];
+    if (at !== null && last && !sameShown(last, shown)) shownRef.current.push({ ...shown, sec: (performance.now() - at) / 1000 });
+  }, [shown]);
   const live = useRef(caption);
   live.current = caption;
   slateRef.current = { intro, preview, passage, pastor, church, live: liveState.kind === "live", date: slateDate(new Date()), recStart: recStartRef.current,
@@ -622,7 +658,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       try {
         await sink.close();
         if (postPageRef.current) {
-          setOffer({ name: sink.name, title: recTitleRef.current, seconds: Math.max(1, Math.round(((recEndRef.current ?? performance.now()) - (recStartRef.current ?? 0)) / 1000)), file: sink.file, release: sink.keep() });
+          const seconds = Math.max(1, Math.round(((recEndRef.current ?? performance.now()) - (recStartRef.current ?? 0)) / 1000));
+          const items = timedItems(shownRef.current, seconds);
+          setOffer({ name: sink.name, title: recTitleRef.current, seconds, file: sink.file, release: sink.keep(), draft: {
+            title: recTitleRef.current, list: videoList(items),
+            facts: postFacts({ church: recChurchRef.current || slateRef.current.church, date: slateDate(startedAt), day: startedAt.toLocaleDateString("en-CA"),
+              sermon: recSermonRef.current, items, named: shownRef.current.some((s) => s.name), program: daySourceRef.current ?? sourceRef.current }),
+          } });
         }
         const done = sink.direct ? `Saved as ${sink.name}.` : `${sink.name} was downloaded (check your Downloads folder).`;
         setSaved(done); setSaving((s) => ({ since: s?.since ?? Date.now(), done }));
@@ -639,6 +681,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     recChurchRef.current = slateRef.current.church;
     recStartRef.current = performance.now();
     recStartedRef.current = new Date();
+    recSermonRef.current = title.trim();
+    const day = recStartedRef.current.toLocaleDateString("en-CA");
+    daySourceRef.current = null;
+    if (postPageRef.current && sourceRef.current?.date !== day) {
+      const mine = recStartedRef.current;
+      void loadSourceForDay(day).then((s) => { if (recStartedRef.current === mine) daySourceRef.current = s; }, () => { /* offline: the draft goes without the verse */ });
+    }
+    shownRef.current = [{ ...shownNowRef.current, sec: 0 }];
     recTitleRef.current = title.trim() || (passage?.reference ? [passage.reference, pastor, slateDate(new Date())].filter(Boolean).join(" - ") : "");
     recBaseRef.current = base ?? sink.name.replace(/\.[^.]+$/, "");
     markersRef.current = []; setMarkerCount(0); posterRef.current = null;
@@ -749,7 +799,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         </div>
       )}
       <PostRows api={posts} handing={!saving} />
-      {saved && !saving && <div className="rc-msg" role="status"><span>{saved}</span>{offer && <button type="button" className="st-btn st-accent rc-post-later" onClick={() => { setSaving({ since: Date.now(), done: saved }); void postRecording(); }}>Post to Facebook</button>}<button type="button" className="st-x" aria-label="Close message" onClick={() => { setSaved(""); dropOffer(); }}>×</button></div>}
+      {saved && !saving && <div className="rc-msg" role="status"><span>{saved}</span>{offer && <button type="button" className="st-btn st-accent rc-post-later" onClick={() => { setSaving({ since: Date.now(), done: saved }); openPost(); }}>Post to Facebook</button>}<button type="button" className="st-x" aria-label="Close message" onClick={() => { setSaved(""); dropOffer(); }}>×</button></div>}
       {mismatch && <div className="rc-msg rc-warn" role="status"><span>Presenter is showing <b>{svcLabel(mismatch.presenter)}</b>; your open program is <b>{svcLabel(mismatch.openProgram)}</b> (lower third still follows presenter).</span></div>}
     </>
   );
@@ -838,6 +888,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       )}
       {helpDialog}
       {slateDialog}
+      {postBox && offer && <PostBox draft={draft} page={postPage?.name ?? "your Page"} busy={posts.sending !== null} onPost={() => void postRecording()}
+        onNotNow={() => { setPostBox(false); setSaving(null); }} onClose={() => setPostBox(false)} />}
       {hasMessages && <div className="st-msgs">{messages}</div>}
       <datalist id="rc-member-names">{memberNames.map((n) => <option key={n} value={n} />)}</datalist>
 
@@ -871,10 +923,10 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
                   </> : offer ? <>
                     {postErr && <p role="alert">{postErr}</p>}
                     <span className="rc-post-ask">
-                      <button type="button" className="st-btn st-accent" onClick={() => void postRecording()}>{postErr ? "Try again" : "Post to Facebook"}</button>
+                      <button type="button" className="st-btn st-accent" onClick={() => { if (postErr) void postRecording(); else openPost(); }}>{postErr ? "Try again" : "Post to Facebook"}</button>
                       <button type="button" className="st-btn" onClick={() => setSaving(null)}>Not now</button>
                     </span>
-                    {postPage && <p>One tap makes it public on {postPage.name}.</p>}
+                    {postPage && <p>{hasWords ? `You can read and change the post before it is public on ${postPage.name}.` : `One tap makes it public on ${postPage.name}.`}</p>}
                   </> : isAdmin && canPostHere && !postPage && <p>{posts.problem ? "To post recordings to Facebook, start the helper program on this computer." : "To post recordings to Facebook, connect your Page in Settings."}</p>}
                 </> : <>
                   <span className="rc-saving-bar" aria-hidden="true"><i /></span>

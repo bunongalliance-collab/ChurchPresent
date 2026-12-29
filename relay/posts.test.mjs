@@ -41,7 +41,7 @@ before(async () => {
     const next = () => ({ start_offset: String(fb.video.length), end_offset: String(Math.min(fb.size, fb.video.length + fb.chunk)) });
     if (phase === "start") { fb.starts++; fb.size = Number(f("file_size")); fb.video = Buffer.alloc(0); return out(200, { upload_session_id: "s1", video_id: "999", ...next() }); }
     if (phase === "transfer") { assert.equal(Number(f("start_offset")), fb.video.length); fb.video = Buffer.concat([fb.video, Buffer.from(await f("video_file_chunk").arrayBuffer())]); return out(200, next()); }
-    fb.finishes.push(f("title")); fb.published = true;
+    fb.finishes.push(f("title")); (fb.texts ??= []).push(f("description").replace(/\r\n/g, "\n")); fb.published = true;
     if (fb.loseFinish) { fb.loseFinish = false; return req.socket.destroy(); }
     return out(200, { success: true });
   });
@@ -79,6 +79,19 @@ test("a recording is prepared, uploaded in pieces and posted, and the copies are
   execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", got, "-f", "null", "-"]);   // what Facebook holds plays
   await p.dismiss(CHURCH, first(p).id);
   assert.equal(p.view(CHURCH).posts.length, 0);
+});
+
+test("the text goes under the video with its lines; without one, the title does", async () => {
+  fb = freshFb();
+  const p = await helper();
+  await p.connect(CHURCH, TOKEN);
+  await give(p, { text: "Join us.\r\n\r\n\r\n\r\nIn this video:\n2:10 Hymn: Tâm\u0007" });
+  await until(() => first(p).state === "posted", "posted");
+  assert.deepEqual(fb.texts, ["Join us.\n\nIn this video:\n2:10 Hymn: Tâm"]);
+  await p.dismiss(CHURCH, first(p).id);
+  await give(p);
+  await until(() => first(p)?.state === "posted", "posted");
+  assert.equal(fb.texts[1], "John 3:16");
 });
 
 test("the key is never shown, and another church sees nothing", async () => {

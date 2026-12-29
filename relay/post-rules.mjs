@@ -9,7 +9,10 @@ export const TARGET_BPS = 8_000_000;               // the picture in the smaller
 const AUDIO_BPS = 160_000;
 const SPARE_BYTES = 500e6;                         // never fill the disk completely
 
+export const TEXT_LIMIT = 3000;
 export const cleanPostTitle = (s) => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, TITLE_LIMIT);
+// The text under the video keeps its lines
+export const cleanPostText = (s) => String(s ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ").replace(/ +\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXT_LIMIT);
 
 // A recording that is already small enough is only repacked, with the same picture. A bigger one, or one that is
 // not MP4 with the usual H.264 picture and AAC sound (some browsers put others in an .mp4), is encoded again. Returns { encode, videoBps, bytes } with the size to expect.

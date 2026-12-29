@@ -18,6 +18,12 @@ export async function listProgramChoices(): Promise<ProgramChoice[] | null> {
   return data.map((r) => ({ id: r.id as string, date: r.service_date as string, title: (r.title as string) ?? "" }));
 }
 
+// The verse and pastor of the program for one day (YYYY-MM-DD), whichever program is picked on the page
+export async function loadSourceForDay(day: string): Promise<SlateSource | null> {
+  const mine = (await listProgramChoices())?.find((p) => p.date === day);
+  return mine ? loadSlateSource(mine.id) : null;
+}
+
 // The verse and pastor of one program. Null when the program cannot be read or has no Today's Verse.
 export async function loadSlateSource(programId: string): Promise<SlateSource | null> {
   if (!supabase) return null;

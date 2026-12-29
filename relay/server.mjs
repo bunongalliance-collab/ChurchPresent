@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { ffmpegReason } from "./reason.mjs";
 import { createPosts } from "./posts.mjs";
+import { createWriter } from "./writer.mjs";
 import { applyPatch, backlogFull, keyUsable, normalize } from "./rules.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -122,7 +123,8 @@ const corsFor = (origin) => (ORIGINS.includes(origin) ? {
   Vary: "Origin",
 } : {});
 
-const server = http.createServer(async (req, res) => {
+// The text under a video travels in the address, and Vietnamese letters take up to nine characters each there
+const server = http.createServer({ maxHeaderSize: 65_536 }, async (req, res) => {
   const origin = req.headers.origin || "";
   const cors = corsFor(origin);
   if (!ORIGINS.includes(origin)) {
@@ -139,7 +141,13 @@ const server = http.createServer(async (req, res) => {
   };
 
   const url = new URL(req.url, `http://${HOST}`);
-  if (url.pathname === "/posts" || url.pathname.startsWith("/posts/")) return handlePosts(req, url, send);
+  if (url.pathname === "/posts" || url.pathname.startsWith("/posts/")) {
+    // An error here (a full disk, a locked file) must not end the helper: it may be sending the live picture
+    return handlePosts(req, res, url, send).catch((e) => {
+      console.log(`Posts: ${e.message}`);
+      if (!res.headersSent && !res.destroyed) send(500, { error: "The helper program could not do that. Check the space on this computer and try again." });
+    });
+  }
   if (url.pathname !== "/settings") return send(404, { error: "Not found" });
 
   const church = url.searchParams.get("church") || "";
@@ -184,17 +192,24 @@ const posts = createPosts({
   ...(process.env.FB_GRAPH_URL ? { graph: process.env.FB_GRAPH_URL, graphVideo: process.env.FB_GRAPH_URL } : {}),
 });
 
-async function handlePosts(req, url, send) {
+// Drafts of the words under a video, by the AI on this computer (Ollama)
+const writer = createWriter({
+  file: path.join(path.dirname(CONFIG_FILE), "post-writer.json"),
+  busy: () => posts.busy(),
+  ...(process.env.OLLAMA_URL ? { url: process.env.OLLAMA_URL } : {}),
+});
+
+async function handlePosts(req, res, url, send) {
   const church = url.searchParams.get("church") || "";
   if (!(await knownAdmin(bearer(req), church))) return send(403, { error: "Sign in as an admin of this church to post recordings." });
-  const answer = () => send(200, posts.view(church));
+  const answer = async () => send(200, { ...posts.view(church), writer: await writer.view() });
   if (req.method === "GET" && url.pathname === "/posts") return answer();
   if (req.method !== "POST") return send(405, { error: "Method not allowed" });
 
   if (url.pathname === "/posts") {
     const r = await posts.take(req, {
       church, size: Number(req.headers["content-length"]), seconds: Number(url.searchParams.get("seconds")),
-      name: path.basename(url.searchParams.get("name") || "Recording.mp4"), title: url.searchParams.get("title") || "",
+      name: path.basename(url.searchParams.get("name") || "Recording.mp4"), title: url.searchParams.get("title") || "", text: url.searchParams.get("text") || "",
     });
     return r.ok ? answer() : send(400, { error: r.error });
   }
@@ -202,7 +217,7 @@ async function handlePosts(req, url, send) {
   let body = "";
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > 10_000) return send(413, { error: "Too large" });
+    if (body.length > 20_000) return send(413, { error: "Too large" });
   }
   let data;
   try { data = JSON.parse(body || "{}"); } catch { return send(400, { error: "Bad request" }); }
@@ -217,7 +232,17 @@ async function handlePosts(req, url, send) {
       const no = await posts.check({ church, name: String(data.name ?? ""), seconds: Number(data.seconds), size: Number(data.size) });
       return no ? send(400, { error: no }) : answer();
     }
-    case "/posts/recording": posts.recording(data.on === true); return answer();
+    case "/posts/recording": posts.recording(data.on === true); if (data.on === true) writer.halt(); return answer();
+    case "/posts/writer": {
+      const no = await writer.choose(data.model);
+      return no ? send(400, { error: no }) : answer();
+    }
+    case "/posts/write": {
+      const gone = new AbortController();     // the page was closed, or the person pressed Stop
+      res.on("close", () => { if (!res.writableEnded) gone.abort(); });
+      const r = await writer.write(data, gone.signal);
+      return gone.signal.aborted ? undefined : send(r.ok ? 200 : 409, r.ok ? { title: r.title, invitation: r.invitation } : { error: r.error });
+    }
     case "/posts/cancel": await posts.cancel(church, id); return answer();
     case "/posts/retry": await posts.retry(church, id); return answer();
     case "/posts/dismiss": await posts.dismiss(church, id); return answer();
@@ -247,6 +272,7 @@ async function startStream(ws, keyId) {
   };
   if (streamActive) return fail("Another stream is already running on this computer.");
   streamActive = true;
+  writer.halt();   // the live picture needs the whole computer
   // The slot is freed only when ffmpeg has really exited, so a new stream cannot start while an old one still runs
   const release = () => { streamActive = false; };
 
@@ -327,6 +353,7 @@ async function startStream(ws, keyId) {
 }
 
 await posts.start();
+await writer.start();
 server.listen(PORT, HOST, () => {
   console.log(`Relay listening on http://${HOST}:${PORT} (origins: ${ORIGINS.join(", ")})`);
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) console.warn("SUPABASE_URL and SUPABASE_ANON_KEY are not set: nobody can save settings or go live.");
