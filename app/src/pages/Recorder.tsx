@@ -8,12 +8,17 @@ import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { usePosts } from "../lib/recorder/posts";
 import { PostBar, PostRows, PostSettings } from "../components/RecordingPosts";
 import PostBox from "../components/PostBox";
+import SundayPanel, { SundaySettings } from "../components/SundayPanel";
+import { useSundayAgent } from "../lib/sunday/useSundayAgent";
+import { readSunday, today, writeSunday, type SundayPrefs } from "../lib/sunday/prefs";
+import { askWrite, keptFolder, mayWrite, type Folder } from "../lib/sunday/folder";
+import type { Known } from "../lib/sunday/checks";
 import { usePostDraft, type DraftSource } from "../lib/recorder/postDraft";
 import { deckService, joinService, postFacts, sameShown, shownNow, timedItems, videoList, type ServiceItem, type ShownAt } from "../lib/recorder/postFacts";
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { churchName, useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
-import { programRefOf, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
+import { programRefOf, readLocalService, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
@@ -96,6 +101,22 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [camError, setCamError] = useState("");
   const [camTry, setCamTry] = useState(0); // Enable camera asks for the camera again
   const [micError, setMicError] = useState("");
+  const [micTry, setMicTry] = useState(0);
+  // The Sunday agent (lib/sunday): this computer's settings, and the folder recordings go into
+  const [sunday, setSundayState] = useState<SundayPrefs>(readSunday);
+  const setSunday = (p: Partial<SundayPrefs>) => setSundayState(writeSunday(p));
+  const sundayRef = useRef(sunday); sundayRef.current = sunday;
+  const [folder, setFolder] = useState<Folder | null>(null);
+  const [folderOk, setFolderOk] = useState(false);
+  useEffect(() => { void keptFolder().then(setFolder); }, []);
+  useEffect(() => {
+    const look = () => void mayWrite(folder).then(setFolderOk);
+    look();
+    const t = window.setInterval(look, 10_000);   // Chrome can take the permission back
+    return () => window.clearInterval(t);
+  }, [folder]);
+  const heardRef = useRef<number | null>(null);   // when the sound input was last above the room's silence
+  const meterCtx = useRef<AudioContext | null>(null);
 
   // Quality: the recording's frame size, bitrate and frame rate, and what the camera really sends
   const [qualityId, setQualityId] = useState(() => readPrefs().quality);
@@ -412,7 +433,8 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setMode(null);
     // A saved camera that is no longer there falls back to the default camera, and the choice is cleared
     const open = () => openVideo(videoId, q.width, q.height, fps).catch((e: DOMException) => {
-      if (!videoId || (e?.name !== "OverconstrainedError" && e?.name !== "NotFoundError")) throw e;
+      // With the Sunday agent on, a missing camera is reported and tried again, never swapped for another one
+      if (sundayRef.current.on || !videoId || (e?.name !== "OverconstrainedError" && e?.name !== "NotFoundError")) throw e;
       setVideoId("");
       return openVideo("", q.width, q.height, fps);
     });
@@ -460,7 +482,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       setMicError("");
     }).catch(() => { if (!cancelled) setMicError("The sound input could not be opened. Choose another one."); });
     return () => { cancelled = true; };
-  }, [audioId]);
+  }, [audioId, micTry]);
 
   // Mute silences the same sound tracks the recording and the live stream use
   function toggleMute() {
@@ -478,6 +500,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (!meterStream || typeof AudioContext === "undefined") { setBars(0, 0); return; }
     const ctx = new AudioContext();
     void ctx.resume().catch(() => {});
+    meterCtx.current = ctx; heardRef.current = null;
     const src = ctx.createMediaStreamSource(meterStream);
     const split = ctx.createChannelSplitter(2);
     src.connect(split);
@@ -493,9 +516,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       return Math.min(100, Math.max(0, ((db + 60) / 60) * 100));
     };
     let raf = 0;
-    const tick = () => { setBars(level(aL, bufL), level(aR, bufR)); raf = requestAnimationFrame(tick); };
+    const tick = () => {
+      const l = level(aL, bufL), r = level(aR, bufR);
+      if (Math.max(l, r) > 20) heardRef.current = performance.now();   // louder than -48 dB
+      setBars(l, r); raf = requestAnimationFrame(tick);
+    };
     raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); src.disconnect(); split.disconnect(); void ctx.close(); setBars(0, 0); };
+    return () => { cancelAnimationFrame(raf); src.disconnect(); split.disconnect(); meterCtx.current = null; void ctx.close(); setBars(0, 0); };
   }, [meterStream]);
 
   useEffect(() => {
@@ -620,10 +647,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setPreview(false); // Preview Slate stops when recording starts
     const fmt = pickFormat();
     // Chrome and Edge open a save dialog first; say so here, since it can open behind this window
-    if (canSaveDirect()) setSaved("Choose where to save the recording in the save window. If you don't see it, check behind this window.");
+    if (canSaveDirect() && !(sunday.on && folderOk)) setSaved("Choose where to save the recording in the save window. If you don't see it, check behind this window.");
     // With a passage on the Scripture list the file is named for it: reference, pastor, date
     const base = introFileBase(passage, pastor, new Date());
-    const sink = await openSink(base ? `${base}.${fmt.ext}` : titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext); // the save dialog comes first, straight from the click
+    // With the Sunday agent on, the recording goes straight into the folder chosen in Settings
+    const into = sunday.on && (await askWrite(folder)) ? folder : null;
+    if (into) { setFolderOk(true); setSaved(""); }
+    const sink = await openSink(base ? `${base}.${fmt.ext}` : titledFileName(fileName(fmt.ext), title), fmt.mime, fmt.ext, into); // the save dialog comes first, straight from the click
     if (!sink) { setSaved("Recording did not start: no save location was chosen."); return; }
     setSaved("");
     const stream = canvas.captureStream(fps);
@@ -735,6 +765,30 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     liveRef.current = null;
   }
 
+  // ---------- The Sunday agent ----------
+  const recording = !!rec && !saving;
+  const onAir = !!rec || liveState.kind === "live" || liveState.kind === "connecting";
+  const stageRef = useRef<HTMLElement>(null);
+  const agent = useSundayAgent({ church: isAdmin ? churchId : "", userId: session?.user.id ?? "", admin: isAdmin, busy: onAir,
+    stage: () => stageRef.current?.getBoundingClientRect() ?? null,
+    onStarted: () => setFollow("local") });   // the screen window is on this computer, so no internet is needed to follow it
+  // Opened by the helper program (?ready=1) on a computer with the switch on. Reloading the page after the service was
+  // ended does not start it again.
+  const autoRef = useRef(false);
+  const { start: getReady } = agent;
+  useEffect(() => {
+    if (autoRef.current || !canPostHere || !sundayRef.current.on || new URLSearchParams(window.location.search).get("ready") !== "1") return;
+    autoRef.current = true;
+    if (sundayRef.current.day === today() && readLocalService()?.serviceDate !== today()) return;
+    getReady();
+  }, [canPostHere, getReady]);
+  // A camera or sound input that is not there is tried again while getting ready
+  useEffect(() => {
+    if (!agent.active || onAir || (!camError && !micError)) return;
+    const t = window.setInterval(() => { if (camError) setCamTry((n) => n + 1); if (micError) setMicTry((n) => n + 1); }, 5000);
+    return () => window.clearInterval(t);
+  }, [agent.active, onAir, camError, micError]);
+
   const label = (d: MediaDeviceInfo, i: number, what: string) => d.label || `${what} ${i + 1}`;
   // Warnings about the picture: the camera sending a smaller size or fewer frames than the recording, or the computer falling behind
   const lowRes = mode && mode.height < q.height;
@@ -786,6 +840,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   }
 
 
+
+  const look = (): Known => ({
+    ...agent.state, online: navigator.onLine, signedIn: !!session, admin: isAdmin,
+    camera: { error: camError, on: !!mode, frames: camFps, height: mode?.height ?? 0, fps: mode?.fps ?? 0, low: !!lowRes || !!lowFps || slowCam },
+    sound: { error: micError, none: audioId === NO_AUDIO, muted, on: !!meterStream, asleep: meterCtx.current?.state === "suspended", heardMs: heardRef.current === null ? null : performance.now() - heardRef.current },
+    following: connected && !!outline?.length,
+    record: !sunday.on ? "off" : folderOk ? "folder" : "ask",
+  });
 
   const finishing = !!rec && !!saving;   // stopped, and the file is not finished yet
   const slateNote = !intro.program
@@ -903,7 +965,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       {hasMessages && <div className="st-msgs">{messages}</div>}
       <datalist id="rc-member-names">{memberNames.map((n) => <option key={n} value={n} />)}</datalist>
 
-      <section className="st-stage rc-monitor" aria-label="Preview">
+      <section ref={stageRef} className="st-stage rc-monitor" aria-label="Preview">
         <div className="st-view">
           <div className={`st-screen${vertical ? " vertical" : ""}`}>
             <canvas ref={canvasRef} width={W} height={H} className="rc-canvas" />
@@ -990,6 +1052,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       </section>
 
       <aside className="st-rail rc-left" aria-label="Controls">
+        {canPostHere && !recording && <SundayPanel agent={agent} look={look} token={token} church={isAdmin ? churchId : ""} ai={drafts && !onAir} />}
         <details className="rc-group" open>
           <summary><span>Program</span></summary>
           <div className="rc-group-body">
@@ -1091,11 +1154,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       <div className="rc-sheet-scrim" hidden={!settingsOpen} onClick={() => setSettingsOpen(false)} />
       <div className="rc-sheet" role="dialog" aria-modal="true" aria-label="Settings" hidden={!settingsOpen}>
         <div className="rc-sheet-head"><h2>Settings</h2><button type="button" className="st-btn" onClick={() => setSettingsOpen(false)}>Close</button></div>
+      {canPostHere && <SundaySettings prefs={sunday} onPrefs={(p) => { setSunday(p); if (p.monitor !== undefined) agent.recheck(); }} token={token} church={churchId} isAdmin={isAdmin} open={settingsOpen}
+        folder={folder} folderOk={folderOk} onFolder={setFolder} slate={intro.on ? intro.type : "none"} disabled={!!rec}
+        onSlate={(v) => setIntro((s) => (v === "none" ? { ...s, on: false } : { ...s, on: true, type: v }))} />}
       <section className="st-card rc-p-intro" aria-label="Intro slate">
         <div className="st-switch-row">
           <div>
             <h2 className="st-title" id="rc-intro-label">Intro slate</h2>
-            <p className="st-hint">Record asks which slate to use. Never on Go live.</p>
+            <p className="st-hint">{sunday.on ? "Record uses the slate chosen under Sunday agent. Never on Go live." : "Record asks which slate to use. Never on Go live."}</p>
           </div>
         </div>
         <p className="st-hint" role="status">{slateNote}</p>
@@ -1244,7 +1310,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
             ? <button type="button" className="st-btn st-rec" disabled><i className="sq" aria-hidden="true" />Saving…</button>
             : rec
             ? <button type="button" className="st-btn st-rec on" onClick={stop} aria-label="Stop recording"><i className="sq" aria-hidden="true" />Stop</button>
-            : <button type="button" className="st-btn st-rec" onClick={() => { askedAtRef.current = performance.now(); setAskSlate(true); }} disabled={!!camError} aria-haspopup="dialog" aria-label="Start recording"><i aria-hidden="true" />Record</button>}
+            : <button type="button" className="st-btn st-rec" onClick={() => { if (sunday.on) { void start(intro); return; } askedAtRef.current = performance.now(); setAskSlate(true); }} disabled={!!camError} aria-haspopup={sunday.on ? undefined : "dialog"} aria-label="Start recording"><i aria-hidden="true" />Record</button>}
           {streaming
             ? <button type="button" className="st-btn st-live" onClick={endLive}>{liveState.kind === "live" ? "Stop live" : "Connecting…"}</button>
             : <button type="button" className="st-btn st-accent" onClick={askLive} disabled={!!camError || liveConfirm}>Go live</button>}

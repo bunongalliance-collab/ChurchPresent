@@ -100,5 +100,22 @@ export function createWriter({ file, url = "http://127.0.0.1:11434", busy = () =
     } finally { if (current === mine) current = null; }
   }
 
-  return { start, view, choose, write, halt };
+  // A short answer to a question this helper makes itself (the Sunday checks). "" when there is none: it is only an extra.
+  // It never takes the place of a draft, and stops like one when a recording or a live stream starts.
+  async function say(make, signal, wait = 60_000) {
+    if (choice === "" || busy() || current) return "";
+    const mine = current = new AbortController();
+    const all = AbortSignal.any([mine.signal, AbortSignal.timeout(wait), ...(signal ? [signal] : [])]);
+    try {
+      await look();
+      const name = model();
+      if (!name || all.aborted) return "";
+      loaded = name;
+      const about = await ask("/api/show", { model: name }, all);
+      const r = await ask("/api/chat", make(name, Array.isArray(about.capabilities) && about.capabilities.includes("thinking")), all);
+      return String(r.message?.content ?? "");
+    } catch { return ""; } finally { if (current === mine) current = null; }
+  }
+
+  return { start, view, choose, write, say, halt };
 }

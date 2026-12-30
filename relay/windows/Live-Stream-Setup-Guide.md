@@ -138,7 +138,37 @@ After Stop, Ollama can write a title and a short invitation. The app adds a list
 
 ---
 
-## Part 6: Rules and limits
+## Part 6: Get the computer ready on Sundays by itself (the Sunday agent)
+
+On Sundays the helper opens the Live page. The page starts today's service, fills the projector, and checks the camera and sound. You press **Record**, and later Stop.
+
+**Status:** Not tried on a church computer yet. Rehearse once before a real Sunday, with the projector, camera and mixer on.
+
+### Set it up once
+
+1. In Windows display settings choose **Extend these displays**, not Duplicate.
+2. Put the **ChurchLive** folder where it will stay, then double-click **Install-Sunday.bat** in it. Say **Yes** when Windows asks. It does two things:
+   - the helper starts when you sign in to Windows;
+   - Chrome lets the church app (and no other site) open its windows, place them on the projector and fill it without a click.
+3. Close Chrome completely and open it again. Chrome now says it is **managed by your organization**. That comes from those permissions.
+4. Open NauBrah Live, sign in as a church admin, allow the camera and microphone, and choose them in Settings.
+5. In **Settings > Sunday agent** turn on **Get this computer ready on Sundays**. Choose the time, the slate, the recordings folder and the projector. If Chrome asks about the folder, choose **Allow on every visit**.
+
+### Each Sunday
+
+1. Make the program for that date on the Program page. The agent finds it by today's date.
+2. Turn on the computer, projector, camera and mixer, and sign in to Windows. From the set time, Chrome opens by itself. A computer turned on later opens it at sign-in, up to 4 hours after the set time.
+3. Read the list on the Live page. When it says **Ready to record**, press **Record** when the service begins.
+
+- Another day, or it did not open? Open the Live page and press **Get ready**.
+- Projector not filled? Click the projector screen once. That click does not move the slides.
+- A warning never stops you from recording.
+- Moved the ChurchLive folder? Double-click **Install-Sunday.bat** again.
+- To switch it off, use the switch in Settings. **Remove-Sunday.bat** also takes away the start at sign-in and Chrome's permissions.
+
+---
+
+## Part 7: Rules and limits
 
 - Only signed-in church admins can go live. Other users see a message.
 - The stream key must be entered on each computer. It is not shared between computers.
@@ -148,7 +178,7 @@ After Stop, Ollama can write a title and a short invitation. The app adds a list
 
 ---
 
-## Part 7: Quick checklist
+## Part 8: Quick checklist
 
 - [ ] Facebook stream key ready for this computer
 - [ ] `Start-Relay.bat` double-clicked; "Relay starting" is showing

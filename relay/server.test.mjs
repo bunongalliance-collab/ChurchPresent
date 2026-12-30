@@ -82,6 +82,26 @@ test("Stop, or closing the page, also stops Ollama", async () => {
   ai.hold = false;
 });
 
+test("the Sunday plan is kept, for admins only, and the summary is checked", async () => {
+  assert.equal((await call("/sunday", null, { token: "bad" })).status, 403);
+  assert.deepEqual(await (await call("/sunday")).json(), { on: false, time: "07:30" });
+  assert.equal((await call("/sunday", { on: true, time: "nine" })).status, 400);
+  // Off, so this test never opens a browser, whatever day it runs on
+  assert.deepEqual(await (await call("/sunday", { on: false, time: "08:15" })).json(), { on: false, time: "08:15" });
+  assert.equal(JSON.parse(await fs.readFile(path.join(dir, "sunday.json"), "utf8")).origin, ORIGIN);
+  const checks = [{ label: "Sound", mark: "warn", say: "No sound yet." }];
+  ai.reply = "Everything is ready.";
+  assert.deepEqual(await (await call("/sunday/summary", { checks })).json(), { text: "" });
+  ai.reply = "The sound needs a look.";
+  assert.equal((await (await call("/sunday/summary", { checks })).json()).text.replace(/"/g, ""), "The sound needs a look.");
+  const n = ai.asked.length;
+  await call("/posts/recording", { on: true });
+  assert.deepEqual(await (await call("/sunday/summary", { checks })).json(), { text: "" });
+  assert.equal(ai.asked.length, n);
+  await call("/posts/recording", { on: false });
+  ai.reply = { title: "Faith", invitation: "Join us." };
+});
+
 test("Off is remembered and asks for nothing", async () => {
   const w = (await (await call("/posts/writer", { model: "" })).json()).writer;
   assert.equal(w.state, "off");

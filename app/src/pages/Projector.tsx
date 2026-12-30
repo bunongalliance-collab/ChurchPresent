@@ -1,3 +1,5 @@
+import { keepOnProjector, type Place } from "../lib/projectorScreen";
+import { readSunday } from "../lib/sunday/prefs";
 import { LYRIC_LABEL_INSET, LYRIC_LABEL_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD } from "../lib/slides";
 import { groupParagraphs, paragraphEnds, VERSE_SPLIT } from "../lib/richtext";
 import { isHard } from "../lib/hardLines";
@@ -285,7 +287,10 @@ function ExitButton({ show }: { show: boolean }) {
 export default function Projector() {
   // "#projector:presenter" opens the presenter window (current slide, next slide, count)
   const presenter = window.location.hash.startsWith("#projector:presenter");
-  const [deck] = useState<ProjDeck | null>(loadDeck);
+  const [deck, setDeck] = useState<ProjDeck | null>(loadDeck);
+  // "#projector:fill": opened by the Sunday agent. It fills the projector by itself and says how that went.
+  const fills = window.location.hash.startsWith("#projector:fill");
+  const placeRef = useRef<Place | null>(null);
   const [index, setIndex] = useState(() => {
     // Resume where the projector was, after a refresh
     const n = parseInt(sessionStorage.getItem(INDEX_KEY) || "0", 10);
@@ -323,7 +328,7 @@ export default function Projector() {
   // Who sent a state message, whether that window can be seen, and when its slide last changed. Old projector tabs
   // left open in the background also answer, so listeners such as the Recorder use this to follow the right window.
   const sender = useRef({ sid: Math.random().toString(36).slice(2), changedAt: Date.now() });
-  const meta = () => ({ sid: sender.current.sid, changedAt: sender.current.changedAt, visible: document.visibilityState === "visible" });
+  const meta = () => ({ sid: sender.current.sid, changedAt: sender.current.changedAt, visible: document.visibilityState === "visible", ...(placeRef.current ? { place: placeRef.current } : {}) });
   // Only one screen window is live. Present and "Show on second screen" each open a new one; the newest announces
   // itself and older ones stop acting on commands, stop answering and try to close, so the presenter view, the phone
   // remote and the Recorder all follow the same slide.
@@ -373,6 +378,8 @@ export default function Projector() {
           window.close(); // works for windows the app opened; others show a note instead
           return;
         }
+        // The program changed before the service began: the new slides, from the first one
+        if (m?.type === "deck") { setDeck(loadDeck()); setIndex(0); return; }
         if (!presenter && m?.type === "cmd") act(m.cmd, m.index);
         if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), ...meta() });
         if (!presenter && m?.type === "lock") setLocked(!!m.on);
@@ -432,6 +439,15 @@ export default function Projector() {
     sender.current.changedAt = Date.now();
     chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, locked, phones, phoneAt, ...meta() });
   }, [index, blackout, waiting, logo, clear, locked, phones, phoneAt, presenter]);
+  // Opened by the Sunday agent: onto the projector, full screen, again whenever the projector comes back
+  useEffect(() => {
+    if (!fills || replaced) return;
+    return keepOnProjector(() => readSunday().monitor, (p) => {
+      placeRef.current = p;
+      chRef.current?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), phoneAt, ...meta() });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fills, replaced]);
   // Coming to the front or going to the background is reported straight away
   useEffect(() => {
     if (presenter) return;
