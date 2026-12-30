@@ -382,6 +382,8 @@ export default function Projector() {
         if (m?.type === "deck") { setDeck(loadDeck()); setIndex(0); return; }
         if (!presenter && m?.type === "cmd") act(m.cmd, m.index);
         if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), ...meta() });
+        // The Sunday agent asks which windows are open. An answer to a message is not slowed down in a covered window, as timers are.
+        if (presenter && m?.type === "hello") ch?.postMessage({ type: "presenter" });
         if (!presenter && m?.type === "lock") setLocked(!!m.on);
         if (presenter && m?.type === "state") {
           lastSeen.current = Date.now();

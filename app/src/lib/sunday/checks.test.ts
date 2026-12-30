@@ -4,7 +4,7 @@ import { buildChecks, headline, mayRebuild, type Known } from "./checks";
 
 const READY: Known = {
   online: true, signedIn: true, admin: true, program: "ready", programTitle: "Sunday Service", programDate: "", slides: { count: 86, warnings: [] }, changed: false,
-  service: "running", serviceError: "", mustChoose: false, blocked: false, opened: true, screen: { place: "filled" },
+  service: "running", serviceError: "", mustChoose: false, blocked: false, opened: true, screen: { place: "filled" }, presenter: "open",
   camera: { error: "", on: true, frames: 30, height: 1080, fps: 30, low: false },
   sound: { error: "", none: false, muted: false, on: true, asleep: false, heardMs: 200 }, following: true, record: "folder",
 };
@@ -27,6 +27,12 @@ describe("the Sunday checks", () => {
     const c = at("program", { programDate: "Sun 3 Jan" })!;
     expect(c).toMatchObject({ mark: "warn", more: ["Sunday Service · Sun 3 Jan"] });
     expect(c.say).toContain("None for today");
+  });
+  it("offers to open the Presenter when it is missing, also with the slides on the projector", () => {
+    expect(at("presenter", {})!.mark).toBe("ok");
+    expect(at("presenter", { presenter: "blocked" })).toMatchObject({ mark: "warn", fix: "presenter" });
+    expect(at("presenter", { presenter: "closed" })).toMatchObject({ mark: "warn", fix: "presenter" });
+    expect(at("projector", { presenter: "closed" })!.mark).toBe("ok");
   });
   it("a service counts as today's by its date or by when it was started", () => {
     const now = new Date(2026, 11, 29, 9).getTime();

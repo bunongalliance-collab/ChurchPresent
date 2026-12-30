@@ -66,6 +66,7 @@ export default function SundayPanel({ agent, look, token, church, ai }: { agent:
                 <p className="st-hint">{c.say}</p>
                 {c.more?.map((m) => <p key={m} className="st-hint">{m}</p>)}
                 {c.fix === "windows" && <button type="button" className="st-btn" onClick={agent.windows}>Open the screen window</button>}
+                {c.fix === "presenter" && <button type="button" className="st-btn" onClick={agent.presenter}>Open the Presenter</button>}
                 {c.fix === "here" && <button type="button" className="st-btn" onClick={agent.here}>Start here instead</button>}
               </div>
             </li>

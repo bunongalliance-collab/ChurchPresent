@@ -3,7 +3,7 @@ import type { Place } from "../projectorScreen";
 
 export type Mark = "ok" | "wait" | "warn";
 // say: plain words with no names in them (this is all the AI on this computer is told). more: titles, for the person only.
-export interface Check { id: string; label: string; mark: Mark; say: string; more?: string[]; fix?: "windows" | "here" }
+export interface Check { id: string; label: string; mark: Mark; say: string; more?: string[]; fix?: "windows" | "presenter" | "here" }
 
 export interface Known {
   online: boolean;
@@ -17,9 +17,10 @@ export interface Known {
   service: "no" | "running" | "elsewhere";
   serviceError: string;
   mustChoose: boolean;               // several monitors, none picked
-  blocked: boolean;                  // Chrome stopped the windows from opening
+  blocked: boolean;                  // Chrome stopped the screen window from opening
   opened: boolean;                   // the screen window was opened by the agent
   screen: { place?: Place } | null;  // the screen window's own report; null = no answer
+  presenter: "wait" | "open" | "blocked" | "closed";   // the Presenter window on this computer
   camera: { error: string; on: boolean; frames: number; height: number; fps: number; low: boolean };
   sound: { error: string; none: boolean; muted: boolean; on: boolean; asleep: boolean; heardMs: number | null };
   following: boolean;
@@ -63,9 +64,13 @@ export function buildChecks(k: Known): Check[] {
       else if (k.screen && p === "none") add("projector", "Projector", "warn", "No second screen, so the slides are in a window here. To use a projector, turn it on and set the display to Extend.");
       else if (k.mustChoose || p === "choose") add("projector", "Projector", "warn", "There is more than one other monitor. Choose the projector in Settings, Sunday agent.");
       else if (k.screen) add("projector", "Projector", "warn", "The screen window is open. Check that it fills the projector.");
-      else if (k.blocked) add("projector", "Projector", "warn", "Chrome stopped the windows from opening. Allow pop-ups for this site.", undefined, "windows");
+      else if (k.blocked) add("projector", "Projector", "warn", "Chrome stopped the screen window from opening. Allow pop-ups for this site.", undefined, "windows");
       else if (k.opened) add("projector", "Projector", "warn", "The screen window is closed.", undefined, "windows");
       else add("projector", "Projector", "wait", "Opening the screen window.");
+      if (k.presenter === "open") add("presenter", "Presenter", "ok", "Open on this computer.");
+      else if (k.presenter === "blocked") add("presenter", "Presenter", "warn", "Chrome stopped it from opening. Allow pop-ups for this site.", undefined, "presenter");
+      else if (k.presenter === "closed") add("presenter", "Presenter", "warn", "The Presenter window is closed.", undefined, "presenter");
+      else add("presenter", "Presenter", "wait", "Opening the Presenter.");
     }
   }
 
