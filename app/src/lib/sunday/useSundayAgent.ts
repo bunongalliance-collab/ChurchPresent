@@ -14,8 +14,8 @@ const LOOK_MS = 3000;       // how often the steps are tried
 const PROGRAM_MS = 30_000;  // how often the program is read again
 const SEEN_MS = 5000;       // the screen window answers every 2 s
 type Row = { id: string; updated: string; data: unknown };
-type State = Pick<Known, "program" | "programTitle" | "slides" | "changed" | "service" | "serviceError" | "secondScreen" | "mustChoose" | "blocked" | "opened" | "screen">;
-const START: State = { program: "loading", programTitle: "", slides: null, changed: false, service: "no", serviceError: "", secondScreen: undefined, mustChoose: false, blocked: false, opened: false, screen: null };
+type State = Pick<Known, "program" | "programTitle" | "slides" | "changed" | "service" | "serviceError" | "mustChoose" | "blocked" | "opened" | "screen">;
+const START: State = { program: "loading", programTitle: "", slides: null, changed: false, service: "no", serviceError: "", mustChoose: false, blocked: false, opened: false, screen: null };
 
 async function programOfDay(church: string, day: string): Promise<Row | null | "error"> {
   if (!supabase) return "error";
@@ -72,13 +72,14 @@ export function useSundayAgent(input: AgentInput) {
   const openWindows = useCallback((withPresenter: boolean): boolean => {
     const base = import.meta.env.BASE_URL;
     try { sessionStorage.setItem("projectorIndex", String(seen.current.index ?? 0)); } catch { /* storage blocked */ }   // the new window starts where the last one was
-    if (withPresenter) {
-      const r = now.current.stage(), top = window.screenY + (window.outerHeight - window.innerHeight);
-      const at = r ? `,left=${Math.round(window.screenX + r.left)},top=${Math.round(top + r.top)},width=${Math.round(r.width)},height=${Math.round(Math.max(360, r.height - 40))}` : ",width=1000,height=640";
-      if (!window.open(`${base}#projector:presenter`, "churchPresenter", `popup${at}`)) { patch({ blocked: true }); return false; }
-    }
-    const w = window.open(`${base}#projector:fill`, "churchAudience", "popup,width=960,height=540");
-    if (!w) { patch({ blocked: true }); return false; }
+    const r = now.current.stage(), top = window.screenY + (window.outerHeight - window.innerHeight);
+    const at = r ? `,left=${Math.round(window.screenX + r.left)},top=${Math.round(top + r.top)},width=${Math.round(r.width)},height=${Math.round(Math.max(360, r.height - 40))}` : ",width=1000,height=640";
+    // With one monitor the screen window goes behind the Presenter: the lower third follows it, and it moves to the
+    // projector if one is switched on later
+    const one = hasSecondScreen() === false;
+    const show = () => !withPresenter || !!window.open(`${base}#projector:presenter`, "churchPresenter", `popup${at}`);
+    const screen = () => !!window.open(`${base}#projector:fill`, "churchAudience", `popup${one ? at : ",width=960,height=540"}`);
+    if (!(one ? screen() && show() : show() && screen())) { patch({ blocked: true }); return false; }
     opened.current = true;
     seen.current.since = Date.now();
     patch({ blocked: false, opened: true });
@@ -145,13 +146,11 @@ export function useSundayAgent(input: AgentInput) {
       if (stale()) return;
       setState((s) => (s.slides ? s : { ...s, slides: { count: loadDeck()?.slides.length ?? 0, warnings: [] } }));
 
-      // The screen window: once a second monitor is there, and only once. Closing it is the person's choice.
-      const second = hasSecondScreen();
-      patch({ secondScreen: second });
+      // The screen window: opened once. Closing it is the person's choice.
       const answering = Date.now() - seen.current.at < SEEN_MS;
       if (answering && !presenterDue.current) { opened.current = true; patch({ opened: true }); return; }
-      if (opened.current || second === false || Date.now() - seen.current.since < (reuse ? SEEN_MS : 0)) return;
-      const list = await listScreens();
+      if (opened.current || Date.now() - seen.current.since < (reuse ? SEEN_MS : 0)) return;
+      const list = hasSecondScreen() === false ? null : await listScreens();
       if (stale()) return;
       const choose = !!list && pickProjector(list.screens, readSunday().monitor) === "choose";
       patch({ mustChoose: choose });
@@ -173,6 +172,7 @@ export function useSundayAgent(input: AgentInput) {
   // Another church: stop, so switching church never starts that church's service. The first church to load is not a switch.
   const lastChurch = useRef(input.church);
   useEffect(() => {
+    if (!input.church) return;   // the sign-in is being read again: it waits, and carries on with the same church
     const before = lastChurch.current;
     lastChurch.current = input.church;
     if (before && before !== input.church) { reset(); setActive(false); }

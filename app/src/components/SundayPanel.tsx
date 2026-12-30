@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { buildChecks, headline, type Check, type Known, type Mark } from "../lib/sunday/checks";
 import type { useSundayAgent } from "../lib/sunday/useSundayAgent";
 import type { SundayPrefs } from "../lib/sunday/prefs";
-import { askSummary, helperPlan, saveHelperPlan, type HelperPlan } from "../lib/sunday/helper";
+import { askSummary, helperPlan, nextOpening, saveHelperPlan, type HelperPlan } from "../lib/sunday/helper";
 import { canPickFolder, pickFolder, type Folder } from "../lib/sunday/folder";
 import { listScreens, screenKey, type Scr } from "../lib/projectorScreen";
 
@@ -128,6 +128,7 @@ export function SundaySettings({ prefs, onPrefs, token, church, isAdmin, open, f
           </div> : <p className="st-hint">Sundays. To choose other days, download the Windows setup again (Live stream setup).</p>}
           <label htmlFor="sun-time">From this time</label>
           <input id="sun-time" type="time" value={plan.time} onChange={(e) => { if (e.target.value) void save({ ...plan, on: true, time: e.target.value }); }} />
+          <p className="st-hint" role="status">Opens next: <strong>{nextOpening(plan, new Date())}</strong>. Keep the helper running until then.</p>
         </>}
         <label htmlFor="sun-slate">Slate at the start of the recording</label>
         <select id="sun-slate" value={slate} disabled={disabled} onChange={(e) => onSlate(e.target.value as Slate)}>
@@ -138,7 +139,7 @@ export function SundaySettings({ prefs, onPrefs, token, church, isAdmin, open, f
         {canPickFolder() && <>
           <span className="st-field">Recordings folder</span>
           <button type="button" className="st-btn" disabled={disabled} onClick={() => void pickFolder().then((f) => { if (f) onFolder(f); })}>{folder ? `${folder.name} · Change` : "Choose a folder"}</button>
-          <p className="st-hint">{!folder ? "Until a folder is chosen, Record asks where to save." : folderOk ? "Record saves here by itself." : "Chrome will ask about this folder when you press Record. Choose Allow on every visit."}</p>
+          <p className="st-hint">{!folder ? "Until a folder is chosen, Record asks where to save. Chrome refuses Downloads, Documents and Desktop themselves: make a new folder inside one of them and choose that." : folderOk ? "Record saves here by itself." : "Chrome will ask about this folder when you press Record. Choose Allow on every visit."}</p>
         </>}
         <label htmlFor="sun-monitor">Projector</label>
         <select id="sun-monitor" value={prefs.monitor} onChange={(e) => onPrefs({ monitor: e.target.value })}>

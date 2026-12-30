@@ -3,7 +3,7 @@ import { buildChecks, headline, mayRebuild, type Known } from "./checks";
 
 const READY: Known = {
   online: true, signedIn: true, admin: true, program: "ready", programTitle: "Sunday Service", slides: { count: 86, warnings: [] }, changed: false,
-  service: "running", serviceError: "", secondScreen: true, mustChoose: false, blocked: false, opened: true, screen: { place: "filled" },
+  service: "running", serviceError: "", mustChoose: false, blocked: false, opened: true, screen: { place: "filled" },
   camera: { error: "", on: true, frames: 30, height: 1080, fps: 30, low: false },
   sound: { error: "", none: false, muted: false, on: true, asleep: false, heardMs: 200 }, following: true, record: "folder",
 };
@@ -29,13 +29,12 @@ describe("the Sunday checks", () => {
   });
   it("says what the projector needs", () => {
     expect(at("projector", { screen: { place: "click" } })?.say).toContain("Click the projector");
-    expect(at("projector", { screen: { place: "none" } })?.say).toContain("Extend");
+    expect(at("projector", { screen: { place: "none" } })).toMatchObject({ mark: "warn", say: expect.stringContaining("Extend") });
     expect(at("projector", { screen: { place: "choose" } })?.say).toContain("Choose the projector");
     expect(at("projector", { screen: { place: "open" } })?.mark).toBe("warn");
     expect(at("projector", { screen: {} })?.mark).toBe("warn");   // opened by Start service: it does not report full screen
     expect(at("projector", { screen: null, blocked: true })?.fix).toBe("windows");
     expect(at("projector", { screen: null })?.fix).toBe("windows");
-    expect(at("projector", { screen: null, opened: false, secondScreen: false })?.say).toContain("Turn on the projector");
     expect(at("projector", { screen: null, opened: false })?.mark).toBe("wait");
   });
   it("does not take over from another computer", () => {

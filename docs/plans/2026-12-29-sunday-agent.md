@@ -4,6 +4,9 @@
 test and the sample page and build everything at once, so the projector step is still unproven on real monitors.
 
 ## Changed while building
+- **One screen (30 December 2026, after the user's first test):** the screen window now also opens with no projector, behind
+  the Presenter, because the lower third follows it. It moves to the projector when one is connected. Settings shows when
+  the page opens next, because the test failed on a day that was not chosen.
 - **Day picker (added 30 December 2026 at the user's request):** any days of the week, Sunday at first, kept in `sunday.json`.
   Changing to a time still to come opens the page again that day. Opening the page afresh starts a service that was ended
   earlier the same day; reloading it does not.
@@ -80,7 +83,7 @@ Moving through the slides stays as it is now: the Presenter view or the phone re
 - **Record is never blocked by a warning.** Only a camera that can't open disables it, as now.
 
 ### Other states
-- **No projector connected:** the screen window is not opened over the main monitor. It opens when the monitor appears.
+- **No projector connected:** the screen window opens on the main monitor, behind the Presenter, and moves when the monitor appears.
 - **Three or more monitors:** the first time, the agent asks which one is the projector and remembers it.
 - **Projector unplugged and back:** the window is moved and filled again, on the same slide.
 - **Full screen refused:** the window fills the monitor's work area, and the first click on it goes full screen instead

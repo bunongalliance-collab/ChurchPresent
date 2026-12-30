@@ -15,7 +15,6 @@ export interface Known {
   changed: boolean;                 // the program changed after the service was under way
   service: "no" | "running" | "elsewhere";
   serviceError: string;
-  secondScreen: boolean | undefined; // undefined: this browser does not say
   mustChoose: boolean;               // several monitors, none picked
   blocked: boolean;                  // Chrome stopped the windows from opening
   opened: boolean;                   // the screen window was opened by the agent
@@ -57,11 +56,10 @@ export function buildChecks(k: Known): Check[] {
       if (k.screen && p === "filled") add("projector", "Projector", "ok", "Full screen on the projector.");
       else if (k.screen && p === "click") add("projector", "Projector", "warn", "Click the projector screen once to fill it.");
       else if (k.screen && p === "denied") add("projector", "Projector", "warn", "Drag the screen window to the projector and click it once.");
-      else if (k.screen && p === "none") add("projector", "Projector", "warn", "Turn on the projector. Windows must be set to Extend, not Duplicate.");
+      else if (k.screen && p === "none") add("projector", "Projector", "warn", "No second screen, so the slides are in a window here. To use a projector, turn it on and set the display to Extend.");
       else if (k.mustChoose || p === "choose") add("projector", "Projector", "warn", "There is more than one other monitor. Choose the projector in Settings, Sunday agent.");
       else if (k.screen) add("projector", "Projector", "warn", "The screen window is open. Check that it fills the projector.");
       else if (k.blocked) add("projector", "Projector", "warn", "Chrome stopped the windows from opening. Allow pop-ups for this site.", undefined, "windows");
-      else if (k.secondScreen === false) add("projector", "Projector", "warn", "Turn on the projector. Windows must be set to Extend, not Duplicate.");
       else if (k.opened) add("projector", "Projector", "warn", "The screen window is closed.", undefined, "windows");
       else add("projector", "Projector", "wait", "Opening the screen window.");
     }

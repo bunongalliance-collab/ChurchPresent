@@ -40,7 +40,7 @@ export function keepOnProjector(saved: () => string, onPlace: (p: Place) => void
   const fill = async (clicked: boolean) => {
     list ??= await listScreens();
     if (gone) return;
-    const target = list ? pickProjector(list.screens, saved()) : null;
+    const target = list ? pickProjector(list.screens, saved()) : hasSecondScreen() === false ? "none" : null;
     if (target === "none" || target === "choose") {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
       say(target);
@@ -68,11 +68,15 @@ export function keepOnProjector(saved: () => string, onPlace: (p: Place) => void
   const onScreens = () => void fill(false);   // the projector was switched on, off or moved
   document.addEventListener("click", onClick, true);
   document.addEventListener("fullscreenchange", onChange);
+  const scr = window.screen as Screen & Partial<EventTarget>;
+  scr.addEventListener?.("change", onScreens);   // also when Chrome may not list the monitors
+  if (hasSecondScreen() === false) say("none");   // known without asking Chrome for the list
   void fill(false).then(() => { if (!gone) list?.addEventListener("screenschange", onScreens); });
   return () => {
     gone = true;
     document.removeEventListener("click", onClick, true);
     document.removeEventListener("fullscreenchange", onChange);
     list?.removeEventListener("screenschange", onScreens);
+    scr.removeEventListener?.("change", onScreens);
   };
 }
