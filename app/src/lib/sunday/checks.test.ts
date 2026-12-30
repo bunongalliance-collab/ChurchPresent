@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { runsOn } from "../liveService";
 import { buildChecks, headline, mayRebuild, type Known } from "./checks";
 
 const READY: Known = {
-  online: true, signedIn: true, admin: true, program: "ready", programTitle: "Sunday Service", slides: { count: 86, warnings: [] }, changed: false,
+  online: true, signedIn: true, admin: true, program: "ready", programTitle: "Sunday Service", programDate: "", slides: { count: 86, warnings: [] }, changed: false,
   service: "running", serviceError: "", mustChoose: false, blocked: false, opened: true, screen: { place: "filled" },
   camera: { error: "", on: true, frames: 30, height: 1080, fps: 30, low: false },
   sound: { error: "", none: false, muted: false, on: true, asleep: false, heardMs: 200 }, following: true, record: "folder",
@@ -21,6 +22,18 @@ describe("the Sunday checks", () => {
     expect(at("program", { signedIn: false })).toBeUndefined();
     expect(at("program", { program: "none", slides: null, service: "no" })?.say).toContain("No program for today");
     expect(at("slides", { program: "none", slides: null, service: "no" })).toBeUndefined();
+  });
+  it("says when it uses another day's program, with its date for the person only", () => {
+    const c = at("program", { programDate: "Sun 3 Jan" })!;
+    expect(c).toMatchObject({ mark: "warn", more: ["Sunday Service · Sun 3 Jan"] });
+    expect(c.say).toContain("None for today");
+  });
+  it("a service counts as today's by its date or by when it was started", () => {
+    const now = new Date(2026, 11, 29, 9).getTime();
+    expect(runsOn({ serviceDate: "2026-12-29", startedAt: 0 }, "2026-12-29")).toBe(true);
+    expect(runsOn({ serviceDate: "2026-12-27", startedAt: now }, "2026-12-29")).toBe(true);
+    expect(runsOn({ serviceDate: "2026-12-27", startedAt: now - 3 * 86_400_000 }, "2026-12-29")).toBe(false);
+    expect(runsOn({ serviceDate: "", startedAt: "" }, "2026-12-29")).toBe(false);
   });
   it("names what is missing for the person, but not in the words given to the AI", () => {
     const c = at("slides", { slides: { count: 4, warnings: ['"12. Holy" has no lyrics saved.'] } })!;

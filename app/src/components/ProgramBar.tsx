@@ -8,6 +8,7 @@ import { canDeleteWork } from "../lib/church";
 interface Props {
   state: SaveState; message: string; list: ProgramInfo[]; current: ProgramInfo | null; published: Set<string>;
   notice: ProgramInfo | null; me: string | null;
+  date: string; onDate: (iso: string) => void;   // the open program's date, also in the brochure
   onOpen: (p: ProgramInfo) => void; onNew: (from: "copy" | "blank" | ProgramInfo) => void; onDelete: () => Promise<string | null>;
   onTheirs: () => void; onMine: () => void;
   onPublish: () => void; publishing: boolean;
@@ -31,6 +32,16 @@ export default function ProgramBar(p: Props) {
   const [delError, setDelError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [, tick] = useState(0);
+  // A date typed but not used: half typed, or another program's. A program or its date changing clears it.
+  const [typed, setTyped] = useState<string | null>(null);
+  const id = p.current?.id;
+  useEffect(() => setTyped(null), [id, p.date]);
+  const taken = typed ? p.list.find((x) => x.date === typed && x.id !== id) : undefined;
+  const pickDate = (v: string) => {
+    setTyped(v);
+    // While a year is typed the box gives years such as 0002
+    if (/^2\d{3}-\d{2}-\d{2}$/.test(v) && !p.list.some((x) => x.date === v && x.id !== id)) { p.onDate(v); if (v === p.date) setTyped(null); }
+  };
   useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 30000); return () => window.clearInterval(t); }, []);   // keep "2 min ago" fresh
   useEffect(() => {
     if (!menu) return;
@@ -71,10 +82,19 @@ export default function ProgramBar(p: Props) {
           </button>
           <button className="pgb-arrow" aria-label="Next program" disabled={i < 0 || i >= p.list.length - 1} onClick={() => p.onOpen(p.list[i + 1])}><Chevron d="M9 5l7 7-7 7" /></button>
         </div>
+        <input className="pgb-date" type="date" aria-label="Program date" title="The date of this program" value={typed ?? p.date} disabled={!p.current}
+          onChange={(e) => pickDate(e.target.value)} onBlur={() => { if (!taken) setTyped(null); }} />
         <span className={`pgb-saved${p.state === "error" ? " err" : ""}`} role="status">{status}</span>
         {p.actions}
         <button className="pgb-new" aria-haspopup="menu" aria-expanded={menu === "new"} disabled={!p.current} onClick={() => setMenu(menu === "new" ? "" : "new")}>New program</button>
         <button className="pgb-pub" onClick={p.onPublish} disabled={p.publishing || !p.current} title="Shows this order of worship and its songs at the top of the Nau Mpro App">{p.publishing ? "Publishing…" : "Publish to Nau Mpro App"}</button>
+        {taken && (
+          <p className="pgb-taken" role="alert">
+            <span>There is already a program for {short(taken.date)}. The date was not changed.</span>
+            <button onClick={() => p.onOpen(taken)}>Open that program</button>
+            <button onClick={() => setTyped(null)}>Keep {short(p.date)}</button>
+          </p>
+        )}
         {menu === "list" && (
           <div className="pgb-menu" role="menu">
             {coming.length > 0 && <small>Coming up</small>}{coming.map(row)}

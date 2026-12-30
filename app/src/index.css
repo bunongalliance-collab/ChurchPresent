@@ -2889,6 +2889,9 @@ button.tm-link { background: none; border: 0; padding: 0; color: var(--accent-te
 .pgb-cur small { font-weight: 400; color: var(--muted); }
 .pgb-tag { border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; background: var(--sunken); color: var(--text); }
 .pgb-tag.pub { background: var(--accent-hover); color: var(--on-accent); }
+.pgb input.pgb-date { flex: none; width: 150px; min-height: 36px; margin: 0; padding: 6px 10px; border: 1px solid var(--ctrl); border-radius: 8px; background: var(--bg); color: var(--text); font: 600 0.9rem/1.25 var(--font-ui); }
+.pgb-taken { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--danger); font: 0.9rem/1.35 var(--font-ui); }
+.pgb .pgb-taken button:not(#pgb-x) { min-height: 36px; padding: 6px 12px; border: 1px solid var(--ctrl); border-radius: 8px; background: var(--bg); font-weight: 600; }
 .pgb-saved { flex: 1 1 220px; min-width: 0; color: var(--muted); font-size: 0.88rem; }
 .pgb .pg-btn:not(#pgb-x) { min-height: 36px; font-size: 0.9rem; }
 .pgb .pg-btn.primary:not(#pgb-x) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
@@ -5237,7 +5240,7 @@ html body .ct-app .ps-dock button:not(.primary):not(.danger) { min-height: 44px 
   html body .ct-app :is(button.nb-bell, button.lv2-star) { min-width: 44px !important; }
   html body .ct-app :is(button.ot-more, button.ot-grip, button.tm-rm, button.sc-signin-link) { min-height: 40px !important; }
   html body .ct-app button.ot-more { min-width: 40px !important; }
-  html body .ct-app .pgb :is(.pgb-arrow, .pgb-cur, .pgb-new, .pgb-pub, .pgb-menu button) { min-height: 40px !important; }
+  html body .ct-app .pgb :is(.pgb-arrow, .pgb-cur, .pgb-taken button, .pgb-new, .pgb-pub, .pgb-menu button) { min-height: 40px !important; }
   html body .ct-app .vis button { min-height: 36px !important; }
   html body .ct-app .py-chips button, html body .ct-app .pl-pills button.pl-pill { min-height: 40px !important; }
   html body .ct-app .sc-dots > summary { min-width: 36px; min-height: 44px; display: grid; place-items: center; }

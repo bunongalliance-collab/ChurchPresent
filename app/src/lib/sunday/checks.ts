@@ -11,6 +11,7 @@ export interface Known {
   admin: boolean;
   program: "loading" | "none" | "error" | "ready";
   programTitle: string;
+  programDate: string;               // "" for today's program, else the date of the one used instead
   slides: { count: number; warnings: string[] } | null;   // null = still being made
   changed: boolean;                 // the program changed after the service was under way
   service: "no" | "running" | "elsewhere";
@@ -36,8 +37,11 @@ export function buildChecks(k: Known): Check[] {
   else if (!k.admin) add("signin", "Sign-in", "warn", "Only this church's admins can start the service.");
 
   if (k.signedIn && k.admin) {
-    if (k.program === "ready") add("program", "Program", k.changed ? "warn" : "ok", k.changed ? "The program changed after the service began. The slides were left as they are." : "Today's program is here.", k.programTitle ? [k.programTitle] : undefined);
-    else if (k.program === "none") add("program", "Program", "warn", "No program for today. Make one on the Program page, or check its date.");
+    if (k.program === "ready") add("program", "Program", k.changed || k.programDate ? "warn" : "ok",
+      k.changed ? "The program changed after the service began. The slides were left as they are."
+        : k.programDate ? "None for today, so it uses the one open on the Program page." : "Today's program is here.",
+      [[k.programTitle, k.programDate].filter(Boolean).join(" · ")].filter(Boolean));
+    else if (k.program === "none") add("program", "Program", "warn", "No program for today, and none open on the Program page. Open or make one there.");
     else if (k.program === "error") add("program", "Program", "warn", "The program could not be read. It keeps trying.");
     else add("program", "Program", "wait", "Looking for today's program.");
 

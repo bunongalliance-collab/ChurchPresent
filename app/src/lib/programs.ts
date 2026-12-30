@@ -16,7 +16,7 @@ export const nextWeek = (iso: string) => { const t = new Date(iso + "T12:00"); t
 
 // Which account and church the Program page's browser draft belongs to ("<account>/<church>"). Only that church may
 // turn the draft into a program; anyone else starts from their own programs or a fresh one.
-const OWNER_KEY = "programDraftOwner";
+export const OWNER_KEY = "programDraftOwner";
 const markDraft = (key: string) => { try { localStorage.setItem(OWNER_KEY, key); } catch { /* storage blocked */ } };
 const draftOwner = () => { try { return localStorage.getItem(OWNER_KEY); } catch { return null; } };
 

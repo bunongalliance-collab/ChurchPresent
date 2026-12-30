@@ -467,7 +467,7 @@ export default function Program() {
 
       {shared.active && (
         <ProgramBar state={shared.state} message={shared.message} list={shared.list} current={shared.current} published={shared.published}
-          notice={shared.notice} me={shared.me} actions={<>{startButton}{pdfButton}</>}
+          notice={shared.notice} me={shared.me} date={d.date} onDate={(v) => set("date", v)} actions={<>{startButton}{pdfButton}</>}
           onOpen={(p) => void shared.open(p)}
           onNew={async (from) => {
             const made = await shared.startNew(from, blankFor);

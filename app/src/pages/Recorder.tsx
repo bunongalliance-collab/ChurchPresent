@@ -18,7 +18,7 @@ import { deckService, joinService, postFacts, sameShown, shownNow, timedItems, v
 import { readTitle, TITLE_MAX, titledFileName, writeTitle } from "../lib/recorder/title";
 import { churchName, useChurch } from "../lib/church";
 import { loadMemberNames, useMembersAccess } from "../lib/members";
-import { programRefOf, readLocalService, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
+import { programRefOf, readLocalService, runsOn, sameService, serviceDateLabel, useLiveRow, type ServiceRef } from "../lib/liveService";
 import { PROGRAM_DRAFT_KEY } from "../lib/orderLines";
 import { captionAt, LowerThird, type Caption } from "../lib/recorder/lowerThird";
 import { drawHoldCard, WELCOME_CAMERA_BACKDROP, type HoldKind } from "../lib/recorder/holdCards";
@@ -780,7 +780,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (autoRef.current || !canPostHere || !sundayRef.current.on || new URLSearchParams(window.location.search).get("ready") !== "1") return;
     autoRef.current = true;
     const how = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
-    if (how !== "navigate" && sundayRef.current.day === today() && readLocalService()?.serviceDate !== today()) return;
+    if (how !== "navigate" && sundayRef.current.day === today() && !runsOn(readLocalService(), today())) return;
     getReady();
   }, [canPostHere, getReady]);
   // A camera or sound input that is not there is tried again while getting ready

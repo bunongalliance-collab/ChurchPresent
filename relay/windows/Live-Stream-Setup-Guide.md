@@ -156,7 +156,7 @@ On the days you choose, Sunday at first, the helper opens the Live page. The pag
 
 ### Each service
 
-1. Make the program for that date on the Program page. The agent finds it by today's date.
+1. Make the program for that date on the Program page. The agent finds it by today's date. With none for today, it uses the program open on this computer's Program page and says so in the list.
 2. Turn on the computer, projector, camera and mixer, and sign in to Windows. From the set time, Chrome opens by itself. A computer turned on later opens it at sign-in, up to 4 hours after the set time.
 3. Read the list on the Live page. When it says **Ready to record**, press **Record** when the service begins.
 
