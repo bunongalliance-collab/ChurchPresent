@@ -773,13 +773,14 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     stage: () => stageRef.current?.getBoundingClientRect() ?? null,
     onStarted: () => setFollow("local") });   // the screen window is on this computer, so no internet is needed to follow it
   // Opened by the helper program (?ready=1) on a computer with the switch on. Reloading the page after the service was
-  // ended does not start it again.
+  // ended does not start it again; opening it afresh does.
   const autoRef = useRef(false);
   const { start: getReady } = agent;
   useEffect(() => {
     if (autoRef.current || !canPostHere || !sundayRef.current.on || new URLSearchParams(window.location.search).get("ready") !== "1") return;
     autoRef.current = true;
-    if (sundayRef.current.day === today() && readLocalService()?.serviceDate !== today()) return;
+    const how = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+    if (how !== "navigate" && sundayRef.current.day === today() && readLocalService()?.serviceDate !== today()) return;
     getReady();
   }, [canPostHere, getReady]);
   // A camera or sound input that is not there is tried again while getting ready

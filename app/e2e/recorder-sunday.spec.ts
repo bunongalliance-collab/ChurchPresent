@@ -12,8 +12,8 @@ const CHURCH = "00000000-0000-0000-0000-00000000000a";
 const TODAY = new Date().toLocaleDateString("en-CA");
 const line = (level: number, text: string) => ({ id: text, level, text });
 const LINES = { 0: [line(0, "Prelude")], 1: [line(0, "Welcome")], 2: [line(0, "Message"), line(1, "Peace")] };
-interface World { on: boolean; monitors: number; program: { updated: string; lines: object } | null; elsewhere: boolean; fullscreen: boolean; started: object[]; plans: object[]; summaries: object[]; theme: string }
-const world = (o: Partial<World> = {}): World => ({ on: true, monitors: 2, program: { updated: "v1", lines: LINES }, elsewhere: false, fullscreen: true, started: [], plans: [], summaries: [], theme: "light", ...o });
+interface World { on: boolean; monitors: number; program: { updated: string; lines: object } | null; elsewhere: boolean; old: boolean; fullscreen: boolean; started: object[]; plans: object[]; summaries: object[]; theme: string }
+const world = (o: Partial<World> = {}): World => ({ on: true, monitors: 2, program: { updated: "v1", lines: LINES }, elsewhere: false, old: false, fullscreen: true, started: [], plans: [], summaries: [], theme: "light", ...o });
 
 async function set(context: BrowserContext, w: World) {
   const user = { id: "00000000-0000-0000-0000-000000000001", email: "me@example.com", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
@@ -60,7 +60,7 @@ async function set(context: BrowserContext, w: World) {
   await context.route(/127\.0\.0\.1:8787/, (r) => {
     const q = r.request(), p = new URL(q.url()).pathname;
     if (p === "/sunday/summary") { w.summaries.push(q.postDataJSON()); return r.fulfill({ json: { text: "Everything is ready but the projector." } }); }
-    if (p === "/sunday") { if (q.method() === "POST") { w.plans.push(q.postDataJSON()); return r.fulfill({ json: q.postDataJSON() }); } return r.fulfill({ json: { on: true, time: "07:30" } }); }
+    if (p === "/sunday") { if (q.method() === "POST") { w.plans.push(q.postDataJSON()); return r.fulfill({ json: q.postDataJSON() }); } return r.fulfill({ json: { on: w.on, time: "07:30", ...(w.old ? {} : { days: [0] }) } }); }
     if (p === "/settings") return r.fulfill({ json: { keys: [], page: "" } });
     return r.fulfill({ json: { page: null, posts: [], writer: { state: "ready", model: "m", models: ["m"] } } });
   });
@@ -220,13 +220,46 @@ test("the switch, time and slate are kept, and the helper is told", async ({ pag
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const card = page.getByRole("region", { name: "Sunday agent" });
   await card.getByRole("switch").click();
-  await expect.poll(() => w.plans.at(-1)).toEqual({ on: true, time: "07:30" });
-  await card.getByLabel("Open this page on Sundays from").fill("08:15");
-  await expect.poll(() => w.plans.at(-1)).toEqual({ on: true, time: "08:15" });
+  await expect.poll(() => w.plans.at(-1)).toEqual({ on: true, time: "07:30", days: [0] });
+  const day = (name: string) => card.getByRole("button", { name, exact: true });
+  await expect(day("Sunday")).toHaveAttribute("aria-pressed", "true");
+  await day("Sunday").click();   // the last day stays
+  await expect(day("Sunday")).toHaveAttribute("aria-pressed", "true");
+  await day("Wednesday").click();
+  await expect.poll(() => w.plans.at(-1)).toEqual({ on: true, time: "07:30", days: [0, 3] });
+  await expect(day("Wednesday")).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: test.info().outputPath("days.png") });
+  await day("Sunday").click();
+  await expect.poll(() => w.plans.at(-1)).toMatchObject({ days: [3] });
+  await card.getByLabel("From this time").fill("08:15");
+  await expect.poll(() => w.plans.at(-1)).toEqual({ on: true, time: "08:15", days: [3] });
   await card.getByLabel("Slate at the start").selectOption("full");
   expect(await page.evaluate(() => [JSON.parse(localStorage.getItem("sundayAgent")!).on, JSON.parse(localStorage.getItem("recorderIntro")!).type])).toEqual([true, "full"]);
   await card.getByRole("switch").click();
   await expect.poll(() => w.plans.at(-1)).toMatchObject({ on: false });
+});
+
+test("an older helper has no days to pick, and says how to get them", async ({ page, context }) => {
+  await set(context, world({ old: true }));
+  await page.goto("/#live");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const card = page.getByRole("region", { name: "Sunday agent" });
+  await expect(card.getByText("To choose other days")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Monday" })).toHaveCount(0);
+});
+
+test("after the service was ended, a reload starts nothing and opening the page afresh does", async ({ page, context }) => {
+  const w = world();
+  await set(context, w);
+  await page.goto("/live/?ready=1");
+  await expect(row(page, "Projector")).toContainText("Full screen", { timeout: 20_000 });
+  await page.evaluate(() => localStorage.removeItem("liveService"));
+  await page.reload();
+  await page.waitForTimeout(3500);
+  expect(w.started).toHaveLength(1);
+  await page.goto("about:blank");
+  await page.goto("/live/?ready=1");
+  await expect.poll(() => w.started.length, { timeout: 15_000 }).toBe(2);
 });
 
 test("the AI's words sit above the list, and only plain checks are sent", async ({ page, context }) => {

@@ -4,6 +4,9 @@
 test and the sample page and build everything at once, so the projector step is still unproven on real monitors.
 
 ## Changed while building
+- **Day picker (added 30 December 2026 at the user's request):** any days of the week, Sunday at first, kept in `sunday.json`.
+  Changing to a time still to come opens the page again that day. Opening the page afresh starts a service that was ended
+  earlier the same day; reloading it does not.
 - **Windows:** a page can't bring itself back in front of a window it opened. The Presenter opens over the Live page's
   camera preview instead, so the checks and Record stay visible.
 - **Service** is a check of its own, for "running on another computer" and failed starts.
@@ -202,7 +205,7 @@ Each stage ends with a working app and its checks passed.
 - Edge and other browsers: automatic opening uses Chrome.
 
 ## My calls, for the user to correct
-- The switch covers Sundays only. Christmas or a weekday service uses Get ready.
+- Sunday is the only day chosen at first. A day that is not chosen uses Get ready.
 - 07:30 as the first time.
 - The first slide shows on the projector from the moment it is ready.
 - Record uses one saved slate every week.
