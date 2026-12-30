@@ -91,6 +91,11 @@ export function parseLocalService(raw: string | null): LocalService | null {
   }
 }
 
+// A service of this day: dated that day, or started on it with another day's program (day: "2026-12-29", local time)
+export function runsOn(v: { serviceDate: string; startedAt: number | string } | null, day: string): boolean {
+  return !!v && (v.serviceDate === day || (!!v.startedAt && new Date(v.startedAt).toLocaleDateString("en-CA") === day));
+}
+
 export function readLocalService(): LocalService | null {
   try { return parseLocalService(localStorage.getItem(LIVE_KEY)); } catch { return null; }
 }

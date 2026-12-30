@@ -6,13 +6,14 @@ export interface SundayPrefs {
   monitor: string;   // the projector's monitor (screenKey), "" = the only other one
   built: { id: string; updated: string } | null;   // the program version the running slides were made from
   day: string;       // the last day the agent started a service
+  stand: string;     // the date of the program it used that day because none was dated that day, else ""
 }
-const NONE: SundayPrefs = { on: false, monitor: "", built: null, day: "" };
+const NONE: SundayPrefs = { on: false, monitor: "", built: null, day: "", stand: "" };
 export function readSunday(): SundayPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<SundayPrefs> | null;
     const b = v?.built;
-    return { on: v?.on === true, monitor: typeof v?.monitor === "string" ? v.monitor : "", day: typeof v?.day === "string" ? v.day : "",
+    return { on: v?.on === true, monitor: typeof v?.monitor === "string" ? v.monitor : "", day: typeof v?.day === "string" ? v.day : "", stand: typeof v?.stand === "string" ? v.stand : "",
       built: b && typeof b.id === "string" && typeof b.updated === "string" ? { id: b.id, updated: b.updated } : null };
   } catch { return NONE; }
 }

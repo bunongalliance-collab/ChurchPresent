@@ -12,15 +12,16 @@ const CHURCH = "00000000-0000-0000-0000-00000000000a";
 const TODAY = new Date().toLocaleDateString("en-CA");
 const line = (level: number, text: string) => ({ id: text, level, text });
 const LINES = { 0: [line(0, "Prelude")], 1: [line(0, "Welcome")], 2: [line(0, "Message"), line(1, "Peace")] };
-interface World { on: boolean; monitors: number; program: { updated: string; lines: object } | null; elsewhere: boolean; old: boolean; fullscreen: boolean; started: object[]; plans: object[]; summaries: object[]; theme: string }
-const world = (o: Partial<World> = {}): World => ({ on: true, monitors: 2, program: { updated: "v1", lines: LINES }, elsewhere: false, old: false, fullscreen: true, started: [], plans: [], summaries: [], theme: "light", ...o });
+interface World { on: boolean; monitors: number; program: { updated: string; lines: object } | null; elsewhere: boolean; old: boolean; selected: string; fullscreen: boolean; started: object[]; plans: object[]; summaries: object[]; theme: string }
+const world = (o: Partial<World> = {}): World => ({ on: true, monitors: 2, program: { updated: "v1", lines: LINES }, elsewhere: false, old: false, selected: "", fullscreen: true, started: [], plans: [], summaries: [], theme: "light", ...o });
 
 async function set(context: BrowserContext, w: World) {
   const user = { id: "00000000-0000-0000-0000-000000000001", email: "me@example.com", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
   await context.addInitScript(({ user, w }) => {
     if (!localStorage.getItem("test.set")) {
       localStorage.setItem("test.set", "1"); localStorage.setItem("theme", w.theme); localStorage.setItem("test.monitors", String(w.monitors));
-      localStorage.setItem("sundayAgent", JSON.stringify({ on: w.on })); localStorage.setItem("recorderIntro", JSON.stringify({ on: false, type: "simple" }));
+      localStorage.setItem("sundayAgent", JSON.stringify({ on: w.on })); if (w.selected) { localStorage.setItem("serviceProgramDraft5", JSON.stringify({ date: w.selected, coverKind: "Selected" })); localStorage.setItem("programDraftOwner", `${user.id}/00000000-0000-0000-0000-00000000000a`); }
+      localStorage.setItem("recorderIntro", JSON.stringify({ on: false, type: "simple" }));
     }
     const session = JSON.stringify({ access_token: "x.eyJzdWIiOiJ4In0.x", refresh_token: "r", token_type: "bearer", expires_in: 1e6, expires_at: Math.floor(Date.now() / 1000) + 1e6, user });
     const get = Storage.prototype.getItem;
@@ -55,6 +56,7 @@ async function set(context: BrowserContext, w: World) {
       return r.fulfill({ json: w.elsewhere ? (single ? row : [row]) : single ? null : [] });
     }
     if (url.includes("/programs") && url.includes(`service_date=eq.${TODAY}`)) return r.fulfill({ json: w.program ? [{ id: "p1", updated_at: w.program.updated, data: { coverKind: "SUNDAY SERVICE", lines: w.program.lines } }] : [] });
+    if (w.selected && url.includes("/programs") && url.includes(`service_date=eq.${w.selected}`)) return r.fulfill({ json: [{ id: "p-sel", updated_at: "v1", data: { coverKind: "SELECTED", lines: LINES } }] });
     return r.fulfill({ json: [] });
   });
   await context.route(/127\.0\.0\.1:8787/, (r) => {
@@ -159,6 +161,41 @@ test("no program today starts nothing; making one carries on", async ({ page, co
   w.program = { updated: "v1", lines: LINES };
   await page.clock.runFor(34_000);
   await expect.poll(() => w.started.length).toBe(1);
+});
+
+test("with none for today it uses the selected program, and today's once there is one", async ({ page, context }) => {
+  const w = world({ program: null, selected: "2026-11-01" });
+  await set(context, w);
+  await page.goto("/live/?ready=1");
+  await expect(row(page, "Program")).toContainText("SELECTED · Sun 1 Nov", { timeout: 15_000 });
+  await expect(row(page, "Projector")).toContainText("Full screen", { timeout: 15_000 });
+  expect(w.started).toHaveLength(1);
+  expect(w.started[0]).toMatchObject({ service_date: "2026-11-01", title: "SELECTED" });
+  await page.reload();   // the same service goes on
+  await expect(row(page, "Program")).toContainText("Sun 1 Nov", { timeout: 15_000 });
+  await page.waitForTimeout(3500);
+  expect(w.started).toHaveLength(1);
+  w.program = { updated: "v1", lines: LINES };
+  await page.reload();
+  await expect.poll(() => w.started.length, { timeout: 15_000 }).toBe(2);
+  expect(w.started[1]).toMatchObject({ service_date: TODAY });
+  await expect(row(page, "Program")).toContainText("Today's program is here");
+  expect(screens(context)).toHaveLength(1);
+});
+
+test("a selected program already under way is not replaced by today's", async ({ page, context }) => {
+  const w = world({ program: null, selected: "2026-11-01" });
+  await set(context, w);
+  await page.goto("/live/?ready=1");
+  await expect(row(page, "Projector")).toContainText("Full screen", { timeout: 20_000 });
+  const screen = screens(context)[0];
+  await screen.locator(".stage").click();
+  await expect(screen.locator(".counter")).toHaveText(/^2 \//);
+  w.program = { updated: "v1", lines: LINES };
+  await page.reload();
+  await expect(row(page, "Program")).toContainText("left as they are", { timeout: 15_000 });
+  await expect(screen.locator(".counter")).toHaveText(/^2 \//);
+  expect(w.started).toHaveLength(1);
 });
 
 test("a service on another computer is left alone until the person says so", async ({ page, context }) => {

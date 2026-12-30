@@ -7,6 +7,10 @@ test and the sample page and build everything at once, so the projector step is 
 - **One screen (30 December 2026, after the user's first test):** the screen window now also opens with no projector, behind
   the Presenter, because the lower third follows it. It moves to the projector when one is connected. Settings shows when
   the page opens next, because the test failed on a day that was not chosen.
+- **Selected program (30 December 2026, asked for by the user):** with no program dated today, the agent uses the one open on
+  this computer's Program page and shows its date as a warning. Once today's program exists it takes over, only on the first
+  slide. A service started by hand on the Program page keeps its own program.
+- **Program date box:** the Program page's bar has the date too; a date another program has is refused, with a way to open it.
 - **Day picker (added 30 December 2026 at the user's request):** any days of the week, Sunday at first, kept in `sunday.json`.
   Changing to a time still to come opens the page again that day. Opening the page afresh starts a service that was ended
   earlier the same day; reloading it does not.

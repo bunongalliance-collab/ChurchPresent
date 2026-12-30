@@ -2,7 +2,9 @@
 // view, and keeps looking until Record is pressed. Fixed steps, no AI. It only does what a person does with Start service.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase";
-import { fetchLiveRow, readLocalService } from "../liveService";
+import { fetchLiveRow, programRefOf, readLocalService, runsOn, serviceDateLabel } from "../liveService";
+import { PROGRAM_DRAFT_KEY } from "../orderLines";
+import { OWNER_KEY } from "../programs";
 import { markStarted, saveDeck, tellDeckChanged } from "../startService";
 import { hasSecondScreen, listScreens, pickProjector, type Place } from "../projectorScreen";
 import { loadBirthdayPeople } from "../birthdays";
@@ -13,16 +15,31 @@ import { mayRebuild, type Known } from "./checks";
 const LOOK_MS = 3000;       // how often the steps are tried
 const PROGRAM_MS = 30_000;  // how often the program is read again
 const SEEN_MS = 5000;       // the screen window answers every 2 s
-type Row = { id: string; updated: string; data: unknown };
-type State = Pick<Known, "program" | "programTitle" | "slides" | "changed" | "service" | "serviceError" | "mustChoose" | "blocked" | "opened" | "screen">;
-const START: State = { program: "loading", programTitle: "", slides: null, changed: false, service: "no", serviceError: "", mustChoose: false, blocked: false, opened: false, screen: null };
+type Row = { id: string; updated: string; date: string; data: unknown };
+type State = Pick<Known, "program" | "programTitle" | "programDate" | "slides" | "changed" | "service" | "serviceError" | "mustChoose" | "blocked" | "opened" | "screen">;
+const START: State = { program: "loading", programTitle: "", programDate: "", slides: null, changed: false, service: "no", serviceError: "", mustChoose: false, blocked: false, opened: false, screen: null };
 
 async function programOfDay(church: string, day: string): Promise<Row | null | "error"> {
   if (!supabase) return "error";
   const { data, error } = await supabase.from("programs").select("id, updated_at, data").eq("church_id", church).eq("service_date", day).limit(1);
   if (error) return "error";
   const r = data?.[0];
-  return r ? { id: r.id as string, updated: (r.updated_at as string) ?? "", data: { ...(r.data as object), date: day } } : null;
+  return r ? { id: r.id as string, updated: (r.updated_at as string) ?? "", date: day, data: { ...(r.data as object), date: day } } : null;
+}
+// The date of the program open on this computer's Program page, when it is this person's and this church's
+function selectedDate(church: string, userId: string): string {
+  try { return localStorage.getItem(OWNER_KEY) === `${userId}/${church}` ? programRefOf(localStorage.getItem(PROGRAM_DRAFT_KEY))?.serviceDate ?? "" : ""; } catch { return ""; }
+}
+// Today's program. With none, the one selected on the Program page. A service already running keeps its own program,
+// unless the agent only used it because today's was missing and today's is there now.
+async function findProgram(church: string, userId: string, day: string): Promise<Row | null | "error"> {
+  const own = readLocalService(), runs = own?.churchId === church && runsOn(own, day) ? own.serviceDate : "";
+  if (!runs || runs === day || readSunday().stand === runs) {
+    const v = await programOfDay(church, day);
+    if (v) return v;
+  }
+  const other = runs || selectedDate(church, userId);
+  return other && other !== day ? programOfDay(church, other) : null;
 }
 async function build(row: Row, church: string): Promise<{ deck: ProjDeck | null; title: string; warnings: string[] }> {
   const [{ normalizeDraft }, { buildProgramDeck }] = await Promise.all([import("../../pages/Program"), import("../serviceDeck")]);
@@ -93,26 +110,26 @@ export function useSundayAgent(input: AgentInput) {
     working.current = true;
     const mine = run.current, day = today();
     // A page left open to another day, or a service ended on the Program page: never start one again by itself
-    const own = readLocalService(), here = !!own && own.churchId === church && own.serviceDate === day;
+    const own = readLocalService(), here = !!own && own.churchId === church && runsOn(own, day);
     if (day !== startDay.current || (began.current && !here)) { working.current = false; setActive(false); return; }
     const stale = () => mine !== run.current || now.current.busy || now.current.church !== church;
     try {
       if (!row.current || Date.now() - row.current.at > PROGRAM_MS) {
-        const value = await programOfDay(church, day);
+        const value = await findProgram(church, userId, day);
         if (stale()) return;
         // A dropped connection does not take away a program already read
         row.current = { at: Date.now(), value: value === "error" && row.current?.value && row.current.value !== "error" ? row.current.value : value };
       }
       const p = row.current.value;
       if (!p || p === "error") { patch({ program: p ? "error" : "none", slides: null }); return; }
-      patch({ program: "ready" });
+      patch({ program: "ready", programDate: p.date === day ? "" : serviceDateLabel(p.date) });
 
       let local = readLocalService();
-      const running = () => !!local && local.churchId === church && local.serviceDate === day;
+      const running = () => !!local && local.churchId === church && runsOn(local, day);
       if (!running() && !takeOver.current) {
         const live = await fetchLiveRow(church);
         if (stale()) return;
-        if (live?.active && live.serviceDate === day) { patch({ service: "elsewhere" }); return; }
+        if (live?.active && runsOn(live, day)) { patch({ service: "elsewhere" }); return; }
       }
       const reuse = running() && !!loadDeck();
       if (reuse && !made.current) made.current = readSunday().built;   // what the slides on the screen were made from
@@ -131,10 +148,13 @@ export function useSundayAgent(input: AgentInput) {
         if (reuse && !mayRebuild({ busy: false, index: seen.current.at ? seen.current.index : null })) return;
         saveDeck(b.deck);
         made.current = { id: p.id, updated: p.updated };
-        writeSunday({ built: made.current, day });
-        if (reuse) tellDeckChanged();
+        writeSunday({ built: made.current, day, stand: p.date === day ? "" : p.date });
+        if (reuse) {
+          tellDeckChanged();
+          if (local?.serviceDate !== p.date) { const r = await markStarted(church, userId, b.title, p.date); patch({ serviceError: r.error }); }
+        }
         else {
-          const r = await markStarted(church, userId, b.title, day);
+          const r = await markStarted(church, userId, b.title, p.date);
           local = r.local;
           seen.current.index = 0;
           patch({ serviceError: r.error });
