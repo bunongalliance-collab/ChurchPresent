@@ -9,6 +9,7 @@ import SignInForm from "./SignInForm";
 import { useChurch, switchChurch } from "../lib/church";
 import NotificationBell, { WelcomeBanner } from "./NotificationBell";
 import { useMembersAccess } from "../lib/members";
+import { countWaiting, WAITING_EVENT } from "../lib/memberForm";
 import { countNewPrayer } from "../lib/prayer";
 
 // Shared navigation for the app's pages. The current page is marked with aria-current.
@@ -67,6 +68,16 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
   // The Pastor page is its own installable app (/pastor/), so installing it gives the Pastor icon and name
   // Members: only for the church's admins and pastors
   const members = useMembersAccess();
+  // People who sent the member form and wait for an admin: a count on Members
+  const [newMembers, setNewMembers] = useState(0);
+  useEffect(() => {
+    if (!cur || !members.edit) { setNewMembers(0); return; }
+    let live = true;
+    const count = () => void countWaiting(cur.id).then((n) => { if (live) setNewMembers(n); });
+    count();
+    window.addEventListener(WAITING_EVENT, count);
+    return () => { live = false; window.removeEventListener(WAITING_EVENT, count); };
+  }, [cur, members.edit, hash]);
   const base = members.view ? PAGES.flatMap((p) => (p.href === "#team" ? [{ href: "#members", label: "Members" }, p] : [p])) : PAGES;
   const pages = pastor.isPastor ? [{ href: "/pastor/", label: "Pastor" }, ...base] : base;
   // One menu open at a time: the church switcher, Apps, the account menu or the sign-in form
@@ -112,6 +123,7 @@ export default function NavBar({ center, startOpen = false }: { center?: ReactNo
     <>
       {href === "#team" && asks > 0 && <span className="tn-count" aria-label={`, ${asks} ${asks === 1 ? "person" : "people"} asking to join`}>{asks}</span>}
       {href === "#prayer" && newPrayer > 0 && <span className="tn-count" aria-label={`, ${newPrayer} new prayer request${newPrayer === 1 ? "" : "s"}`}>{newPrayer}</span>}
+      {href === "#members" && newMembers > 0 && <span className="tn-count" aria-label={`, ${newMembers} ${newMembers === 1 ? "person" : "people"} waiting for review`}>{newMembers}</span>}
       {href === "#scripture" && waiting > 0 && <span className="tn-count" aria-label={`, ${waiting} passage${waiting === 1 ? "" : "s"} from the Bible waiting`}>{waiting}</span>}
     </>
   );

@@ -82,6 +82,22 @@ const digits = (s: string) => s.replace(/\D/g, "").slice(-10);
 const same = (a: string, b: string) => !!a && a === b;
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ").normalize("NFC");
 
+// Letters without their marks, so "Duc" finds "Đức"
+const plain = (s: string) => key(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+const monthDay = (d: string | null) => d?.slice(-5) ?? "";
+const noYear = (d: string | null) => !!d?.startsWith("--");
+
+// People in the list with the same name; `sure` when the phone, email or birthday is the same too. The import compares
+// exactly. `loose`, for the member form, also matches a name typed without accents and a birthday where one has no year.
+export function findTwins<T extends Pick<Person, "name" | "phone" | "email" | "birthday">>(p: Pick<Person, "name" | "phone" | "email" | "birthday">, known: T[], loose = false): { person: T; sure: boolean }[] {
+  const name = loose ? plain : key;
+  return known.filter((k) => name(k.name) === name(p.name)).map((k) => ({
+    person: k,
+    sure: same(digits(k.phone), digits(p.phone)) || same(key(k.email), key(p.email)) || same(k.birthday ?? "", p.birthday ?? "")
+      || (loose && (noYear(k.birthday) || noYear(p.birthday)) && same(monthDay(k.birthday), monthDay(p.birthday))),
+  })).sort((a, b) => Number(b.sure) - Number(a.sure));
+}
+
 // The file's people, ready to check. `map` holds one field per column.
 export function readPeople(header: string[], rows: string[][], map: Field[], dayFirst: boolean, existing: Profile[]): ImportRow[] {
   const known: Person[] = [...existing];
@@ -112,8 +128,8 @@ export function readPeople(header: string[], rows: string[][], map: Field[], day
     const blocked = !name || name.length > 200;
     if (blocked) notes.unshift(name ? "The name is too long" : "No name, so this row can't be added");
     if (/\p{L}\?|\?\p{L}|\uFFFD/u.test(name)) notes.unshift("Letters were lost in this file. Save it again as “CSV UTF-8”.");
-    const twins = blocked ? [] : known.filter((k) => key(k.name) === key(name));
-    const already = twins.some((k) => same(digits(k.phone), digits(person.phone)) || same(key(k.email), key(person.email)) || same(k.birthday ?? "", person.birthday ?? ""));
+    const twins = blocked ? [] : findTwins(person, known);
+    const already = twins.some((k) => k.sure);
     if (already) notes.unshift("Already in the list");
     else if (twins.length) notes.unshift("Someone in the list has the same name");
     if (!blocked) known.push(person);

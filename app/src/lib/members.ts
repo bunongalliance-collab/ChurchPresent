@@ -4,6 +4,7 @@
 import { selectAll, supabase } from "./supabase";
 import { useChurch } from "./church";
 import { usePastor } from "./pastor";
+export { toDate } from "./dates";
 
 export interface Profile {
   id: string; church_id: string; name: string; status: string; phone: string; email: string;
@@ -17,14 +18,6 @@ export const MONTHS = ["January", "February", "March", "April", "May", "June", "
 export function dateWords(d: string | null): string {
   const m = d?.match(/^(\d{4}|-)-(\d{2})-(\d{2})$/);
   return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}${m[1] === "-" ? "" : `, ${m[1]}`}` : "";
-}
-
-// A month, day and optional year as the text the database keeps, or null when there is no such day
-export function toDate(y: number | null, m: number, d: number): string | null {
-  if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1) return null;
-  if (y !== null && (!Number.isInteger(y) || y < 1000 || y > 9999)) return null;
-  if (d > new Date(Date.UTC(y ?? 2000, m, 0)).getUTCDate()) return null;   // 2000 has a February 29
-  return `${y ?? "-"}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
 export const splitGroups = (s: string) => [...new Set(s.split(/[,;]/).map((g) => g.trim()).filter(Boolean))];

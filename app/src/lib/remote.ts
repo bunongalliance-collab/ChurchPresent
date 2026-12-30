@@ -10,7 +10,7 @@ const CODE_KEY = "remoteCode";
 // No 0/O or 1/I/L, so the code is easy to read off the screen and type
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-function makeCode(): string {
+export function makeCode(): string {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   return [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join("");
