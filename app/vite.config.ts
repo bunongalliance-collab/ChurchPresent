@@ -129,14 +129,14 @@ function readerOwnManifest(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
-        if (!ctx.path.startsWith('/nau-mpro/') && !ctx.path.startsWith('/scripture/') && !ctx.path.startsWith('/nau-brah-ndu-ngoi/') && !ctx.path.startsWith('/bible/') && !ctx.path.startsWith('/pastor/') && !ctx.path.startsWith('/live/')) return html
+        if (!ctx.path.startsWith('/nau-mpro/') && !ctx.path.startsWith('/scripture/') && !ctx.path.startsWith('/nau-brah-ndu-ngoi/') && !ctx.path.startsWith('/bible/') && !ctx.path.startsWith('/pastor/') && !ctx.path.startsWith('/live/') && !ctx.path.startsWith('/member/')) return html
         return html.replace(/\s*<link rel="manifest" href="\/manifest\.webmanifest"\s*\/?>/g, '')
       },
     },
   }
 }
 
-// The phone remote needs the internet anyway: on that page the team app's offline copy (about 9 MB) is not downloaded.
+// The phone remote and the member form need the internet anyway: there the team app's offline copy (about 9 MB) is not downloaded.
 function noOfflineCopyForRemote(): Plugin {
   return {
     name: 'no-offline-copy-for-remote',
@@ -144,6 +144,7 @@ function noOfflineCopyForRemote(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
+        if (ctx.path === '/member/index.html') return html.replace(/<script id="vite-plugin-pwa:register-sw" src="[^"]+"><\/script>/, '')
         if (ctx.path !== '/index.html') return html
         return html.replace(/<script id="vite-plugin-pwa:register-sw" src="([^"]+)"><\/script>/,
           (_, src) => `<script id="vite-plugin-pwa:register-sw">if (location.hash.split(":")[0] !== "#remote") { var s = document.createElement("script"); s.src = "${src}"; document.head.appendChild(s); }</script>`)
@@ -190,7 +191,7 @@ export default defineConfig(({ mode }) => {
           globIgnores: ['**/*-cyrillic-*.woff2', '**/*-cyrillic-ext-*.woff2', '**/*-greek-*.woff2', '**/*-greek-ext-*.woff2'],
           navigateFallback: 'index.html',
           // The reader is its own page: never answer it with the team app's page
-          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/, /^\/live/],
+          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/, /^\/live/, /^\/member/],
           runtimeCaching: [
             {
               // Songs, presentations and scripture studies: the last copy is used when offline
@@ -240,7 +241,7 @@ export default defineConfig(({ mode }) => {
       noOfflineCopyForRemote(),
     ],
     // Pages: the team app, the Nau Mpro reader at /nau-mpro/, Scripture at /scripture/ and the Bunong Bible at /nau-brah-ndu-ngoi/ (/bible/ only redirects there),
-    // plus Pastor at /pastor/ and NauBrah Live at /live/
+    // plus Pastor at /pastor/, NauBrah Live at /live/ and the member form at /member/
     build: {
       rollupOptions: {
         input: {
@@ -250,6 +251,7 @@ export default defineConfig(({ mode }) => {
           bible: fileURLToPath(new URL('./nau-brah-ndu-ngoi/index.html', import.meta.url)),
           live: fileURLToPath(new URL('./live/index.html', import.meta.url)),
           pastor: fileURLToPath(new URL('./pastor/index.html', import.meta.url)),
+          member: fileURLToPath(new URL('./member/index.html', import.meta.url)),
         },
       },
     },

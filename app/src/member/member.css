@@ -1,0 +1,25 @@
+/* The member form (/member/). Colours and the .nm-pray form come from reader/reader.css, which sets the page to one screen without scrolling: here the page scrolls. */
+html, body, #root { height: auto; } body { overflow: auto; }
+.mf { display: block; height: auto; min-height: 100%; }
+.mf .nm-bar { padding-block: 8px; }
+.mf .nm-brand { font-size: 1.1rem; white-space: normal; line-height: 1.2; }
+.mf button.nm-lang { margin-left: auto; min-width: 44px; height: 44px; }
+.mf-main { max-width: 520px; margin: 0 auto; padding-bottom: 24px; }
+.mf h1 { margin: 0 0 4px; font: 700 1.5rem/1.2 var(--nm-serif); color: var(--nm-ink); }
+.mf .nm-pray-body { margin-top: 18px; gap: 18px; }
+.mf fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.mf legend { padding: 0; margin-bottom: 6px; font-weight: 700; font-size: 0.95rem; }
+.mf .nm-pray-f textarea { min-height: 76px; font-family: var(--nm-sans) !important; }
+.mf .nm-pray-f select { width: 100%; min-height: 48px; border: 1px solid var(--nm-rule) !important; border-radius: 10px !important; padding: 10px 28px 10px 12px !important; background-color: var(--nm-panel) !important; color: var(--nm-ink) !important; font: 400 16px/1.45 var(--nm-sans) !important; }
+.mf .nm-pray-f :is(input, select, textarea) { border-color: var(--nm-muted) !important; }
+.mf-date { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1fr); gap: 8px; }
+.mf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mf-two label { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid var(--nm-muted); border-radius: 10px; color: var(--nm-ink); font-size: 16px; cursor: pointer; }
+.mf-two label:has(:checked) { border-color: var(--nm-green); background: var(--nm-green-soft); }
+.mf .mf-two input { width: 20px !important; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--nm-green); }
+.mf :is(.nm-pray-f, .mf-two label) { margin: 0; }
+.mf .nm-pray-f > span { color: var(--nm-ink); }
+.mf .nm-pray-to span { color: var(--nm-ink); }
+.mf .nm-pray-f .mf-err { color: #8a2a1d; font-weight: 500; } [data-theme="dark"] .mf .nm-pray-f .mf-err { color: #f2b8ab; }
+.mf .nm-pray-f [aria-invalid="true"] { border-color: #8a2a1d !important; } [data-theme="dark"] .mf .nm-pray-f [aria-invalid="true"] { border-color: #f2b8ab !important; }
+.mf .mf-done:focus { outline: none; }

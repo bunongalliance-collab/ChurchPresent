@@ -82,7 +82,7 @@ html body .ct-app .mb button.mb-back { display: none; }
   .mb-grid, .mb-form { grid-template-columns: minmax(0, 1fr); }
   .mb-list { max-height: none; }
   /* One panel at a time: the list, or the open person */
-  .mb .is-open :is(.mb-bar, .mb-listwrap) { display: none; }
+  .mb .is-open :is(.mb-bar, .mb-wait, .mb-listwrap) { display: none; }
   .mb > div:not(.is-open) .mb-detail { display: none; }
   html body .ct-app .mb button.mb-back { display: inline-flex; align-items: center; margin-bottom: 12px; }
   /* Nobody is open while the list shows, so nobody is marked */
@@ -91,4 +91,33 @@ html body .ct-app .mb button.mb-back { display: none; }
   .mb-facts a { display: inline-flex; align-items: center; min-height: 44px; }
   .mb-facts { gap: 12px; }
   .mb-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* What people sent with the member form, and its QR code */
+.mb-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; margin-bottom: 14px; border-color: var(--accent); }
+.mb-wait p { margin: 0; }
+.mb-match { padding: 12px; margin: 12px 0 0; border-radius: 8px; background: var(--sunken); }
+.mb-match p { margin: 0 0 8px; }
+.mb-match label { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; font-size: 13px; color: var(--text); }
+html body .ct-app .mb .mb-match input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.mb-form .mb-was { color: var(--accent-text); }
+.mb-qrgrid { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; margin-top: 16px; align-items: start; }
+.mb-qr { padding: 8px; border-radius: 8px; background: var(--qr-bg); } .mb-qr svg, .mb-print-qr svg { display: block; width: 100%; height: auto; }
+.mb-import h2.mb-sub { font-size: 14.5px; }
+.mb-qrgrid .mb-hint { font-size: 13px; max-width: 60ch; }
+@media (max-width: 767px) { .mb-qrgrid { grid-template-columns: minmax(0, 1fr); } .mb-qr { max-width: 260px; } .mb-wait button { flex: 1 1 100%; } .mb-match label { min-height: 44px; font-size: 16px; } }
+/* The printed sheet: on paper only, and alone on it. Serif and burgundy, as the brochure. */
+.mb-print { display: none; }
+@page member-sheet { size: portrait; margin: 0.6in; }
+@media print {
+  body:has(> .mb-print) > :not(.mb-print) { display: none !important; }
+  html:has(.mb-print), body:has(> .mb-print) { background: #fff !important; color-scheme: light !important; }
+  .mb-print { page: member-sheet; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; height: 9.4in; padding: 0.3in 0.4in; background: #fff; color: #1a1a1a; text-align: center; font: 14pt/1.45 "Source Serif 4", Georgia, serif; }
+  .mb-print h1 { margin: 0; font: 600 30pt/1.2 "Source Serif 4", Georgia, serif; color: #86151B; text-wrap: balance; }
+  .mb-print p { margin: 0; }
+  .mb-print-c { font-weight: 600; }
+  .mb-print .mb-print-vi { font-size: 17pt; }
+  .mb-print-qr { width: 3.4in; }
+  .mb-print-s { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4in; text-align: left; }
+  .mb-print-s ol { margin: 0; padding-left: 1.3em; }
 }
