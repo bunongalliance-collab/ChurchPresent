@@ -161,9 +161,11 @@ On the days you choose, Sunday at first, the helper opens the Live page. The pag
 3. Read the list on the Live page. When it says **Ready to record**, press **Record** when the service begins.
 
 - A day that is not chosen, or it did not open? Open the Live page and press **Get ready**.
+- No second screen? The slides run in a window behind the Presenter, and the recording and lower third work as usual. They move to the projector if you turn it on later.
+- Chrome refuses the Downloads, Documents and Desktop folders themselves for recordings. Make a new folder inside one and choose that.
 - Projector not filled? Click the projector screen once. That click does not move the slides.
 - A warning never stops you from recording.
-- To try it now, choose today and a time a few minutes ahead, and leave the helper running.
+- To try it now, choose today and a time a few minutes ahead, and leave the helper running. **Opens next** under the time shows the day and time it will open.
 - Only Sundays shown in Settings, with no days to pick? The helper is older: download the Windows setup again.
 - Moved the ChurchLive folder? Double-click **Install-Sunday.bat** again.
 - To switch it off, use the switch in Settings. **Remove-Sunday.bat** also takes away the start at sign-in and Chrome's permissions.

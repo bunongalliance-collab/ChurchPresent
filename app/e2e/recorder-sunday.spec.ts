@@ -118,20 +118,34 @@ test("without permission, the first click fills the projector and does not move 
   await expect(screen.locator(".counter")).toHaveText(/^2 \//);
 });
 
-test("it waits for the projector, and fills it again when it comes back", async ({ page, context }) => {
+test("with one screen the slides run in a window, and fill the projector when it comes, and again when it comes back", async ({ page, context }) => {
   const w = world({ monitors: 1 });
   await set(context, w);
   await page.goto("/live/?ready=1");
-  await expect(row(page, "Projector")).toContainText("Turn on the projector", { timeout: 20_000 });
-  expect(context.pages()).toHaveLength(1);
+  await expect(row(page, "Projector")).toContainText("No second screen", { timeout: 20_000 });
+  expect(screens(context)).toHaveLength(1);
+  expect(await screens(context)[0].evaluate(() => !!document.fullscreenElement)).toBe(false);
+  await expect(row(page, "Lower third")).toContainText("Following");
   const monitors = (n: number) => page.evaluate((v) => localStorage.setItem("test.monitors", String(v)), n);
   await monitors(2);
   await expect(row(page, "Projector")).toContainText("Full screen", { timeout: 10_000 });
   await monitors(1);
-  await expect(row(page, "Projector")).toContainText("Turn on the projector");
+  await expect(row(page, "Projector")).toContainText("No second screen");
   await monitors(2);
   await expect(row(page, "Projector")).toContainText("Full screen");
   expect(screens(context)).toHaveLength(1);
+  expect(w.started).toHaveLength(1);
+});
+
+test("one screen, opened by the helper: the service starts and both windows open", async ({ page, context }) => {
+  const w = world({ monitors: 1 });
+  await set(context, w);
+  await page.goto("/live/?ready=1");
+  await expect(row(page, "Service")).toContainText("Started", { timeout: 20_000 });
+  await expect.poll(() => context.pages().filter((p) => p.url().includes("#projector:")).length).toBe(2);
+  await expect(page.getByText("Service started").or(row(page, "Slides").getByText("4 slides."))).toBeVisible();
+  const presenter = context.pages().find((p) => p.url().includes("#projector:presenter"))!;
+  await expect(presenter.getByText("Next", { exact: false }).first()).toBeVisible();
   expect(w.started).toHaveLength(1);
 });
 
@@ -225,6 +239,7 @@ test("the switch, time and slate are kept, and the helper is told", async ({ pag
   await expect(day("Sunday")).toHaveAttribute("aria-pressed", "true");
   await day("Sunday").click();   // the last day stays
   await expect(day("Sunday")).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByText("Opens next:")).toBeVisible();
   await day("Wednesday").click();
   await expect.poll(() => w.plans.at(-1)).toEqual({ on: true, time: "07:30", days: [0, 3] });
   await expect(day("Wednesday")).toHaveAttribute("aria-pressed", "true");
@@ -268,6 +283,6 @@ test("the AI's words sit above the list, and only plain checks are sent", async 
   await page.goto("/live/?ready=1");
   await expect(page.getByText("Everything is ready but the projector.")).toBeVisible({ timeout: 25_000 });
   const sent = JSON.stringify(w.summaries[0]);
-  expect(sent).toContain("Turn on the projector");
+  expect(sent).toContain("No second screen");
   expect(sent).not.toContain("SUNDAY SERVICE");
 });
