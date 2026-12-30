@@ -45,6 +45,12 @@ async function set(context: BrowserContext, w: World) {
     // The recordings folder: files in the browser's own storage
     delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
     (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Recordings", { create: true });
+    // Chrome without its pop-up permission: one new window for each click
+    if (localStorage.getItem("test.popups") === "one") {
+      const real = window.open.bind(window); let clicks = 0;
+      window.addEventListener("click", () => { clicks = 1; }, true);
+      window.open = (...a) => (clicks-- > 0 ? real(...a) : ((clicks = 0), null));
+    }
   }, { user, w });
   await context.route("**/auth/v1/**", (r) => r.fulfill({ json: user }));
   await context.route("**/rest/v1/**", (r) => {
@@ -68,6 +74,7 @@ async function set(context: BrowserContext, w: World) {
   });
 }
 const screens = (c: BrowserContext) => c.pages().filter((p) => p.url().includes("#projector:fill"));
+const presenters = (c: BrowserContext) => c.pages().filter((p) => p.url().includes("#projector:presenter"));
 const row = (page: Page, id: string) => page.getByRole("list", { name: "Checks" }).getByRole("listitem").filter({ has: page.locator("strong", { hasText: new RegExp(`^${id}`) }) });
 const openPanel = (page: Page) => page.locator("details.sun").evaluate((d: HTMLDetailsElement) => { d.open = true; });
 
@@ -149,6 +156,43 @@ test("one screen, opened by the helper: the service starts and both windows open
   const presenter = context.pages().find((p) => p.url().includes("#projector:presenter"))!;
   await expect(presenter.getByText("Next", { exact: false }).first()).toBeVisible();
   expect(w.started).toHaveLength(1);
+});
+
+test("a service already running with its Presenter closed: the Presenter opens again, once", async ({ page, context }) => {
+  const w = world();
+  await set(context, w);
+  await page.goto("/live/?ready=1");
+  await expect(row(page, "Presenter")).toContainText("Open on this computer", { timeout: 20_000 });
+  await presenters(context)[0].close();
+  await expect(row(page, "Presenter")).toContainText("closed", { timeout: 12_000 });
+  expect(presenters(context)).toHaveLength(0);   // closing it is the person's choice
+  await row(page, "Presenter").getByRole("button", { name: "Open the Presenter" }).click();
+  await expect(row(page, "Presenter")).toContainText("Open on this computer");
+  await presenters(context)[0].close();
+  await page.reload();
+  await expect.poll(() => presenters(context).length, { timeout: 20_000 }).toBe(1);
+  await expect(row(page, "Presenter")).toContainText("Open on this computer");
+  await page.reload();   // both windows are there: nothing more opens
+  await expect(row(page, "Presenter")).toContainText("Open on this computer", { timeout: 15_000 });
+  await page.waitForTimeout(6000);
+  expect(presenters(context)).toHaveLength(1);
+  expect(screens(context)).toHaveLength(1);
+  expect(w.started).toHaveLength(1);
+});
+
+for (const monitors of [1, 2]) test(`without the pop-up permission each window opens with a click (${monitors} screens)`, async ({ page, context }) => {
+  await set(context, world({ monitors }));
+  await page.goto("/live/");
+  await page.evaluate(() => localStorage.setItem("test.popups", "one"));
+  await page.reload();
+  await page.getByRole("button", { name: "Get ready" }).click();
+  const blocked = page.getByText("Chrome stopped");
+  await expect(blocked).toHaveCount(1, { timeout: 20_000 });
+  expect(context.pages()).toHaveLength(2);
+  await page.getByRole("button", { name: /^Open the (Presenter|screen window)$/ }).click();
+  await expect.poll(() => [presenters(context).length, screens(context).length]).toEqual([1, 1]);
+  await expect(blocked).toHaveCount(0);
+  await expect(row(page, "Presenter")).toContainText("Open on this computer");
 });
 
 test("no program today starts nothing; making one carries on", async ({ page, context }) => {

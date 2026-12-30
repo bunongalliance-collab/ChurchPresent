@@ -16,8 +16,8 @@ const LOOK_MS = 3000;       // how often the steps are tried
 const PROGRAM_MS = 30_000;  // how often the program is read again
 const SEEN_MS = 5000;       // the screen window answers every 2 s
 type Row = { id: string; updated: string; date: string; data: unknown };
-type State = Pick<Known, "program" | "programTitle" | "programDate" | "slides" | "changed" | "service" | "serviceError" | "mustChoose" | "blocked" | "opened" | "screen">;
-const START: State = { program: "loading", programTitle: "", programDate: "", slides: null, changed: false, service: "no", serviceError: "", mustChoose: false, blocked: false, opened: false, screen: null };
+type State = Pick<Known, "program" | "programTitle" | "programDate" | "slides" | "changed" | "service" | "serviceError" | "mustChoose" | "blocked" | "opened" | "screen" | "presenter">;
+const START: State = { program: "loading", programTitle: "", programDate: "", slides: null, changed: false, service: "no", serviceError: "", mustChoose: false, blocked: false, opened: false, screen: null, presenter: "wait" };
 
 async function programOfDay(church: string, day: string): Promise<Row | null | "error"> {
   if (!supabase) return "error";
@@ -61,6 +61,8 @@ export function useSundayAgent(input: AgentInput) {
   const row = useRef<{ at: number; value: Row | null | "error" } | null>(null);
   const made = useRef<{ id: string; updated: string } | null>(null);   // the program version the slides were made from
   const opened = useRef(false);
+  const presenterDue = useRef(false);   // the Presenter still has to be opened. Closing it later is the person's choice.
+  const presenterAt = useRef(0);        // when the Presenter last answered, or was opened
   const takeOver = useRef(false);
   const working = useRef(false);
   const run = useRef(0);
@@ -74,35 +76,50 @@ export function useSundayAgent(input: AgentInput) {
     seen.current = { at: 0, index: null, since: Date.now() };
     ch.onmessage = (e: MessageEvent) => {
       const m = e.data as { type?: string; index?: number; place?: Place } | null;
+      if (m?.type === "presenter") {
+        presenterAt.current = Date.now(); presenterDue.current = false;
+        setState((s) => (s.presenter === "open" ? s : { ...s, presenter: "open" }));
+      }
       if (m?.type !== "state") return;
       seen.current.at = Date.now(); seen.current.index = m.index ?? 0;
       setState((s) => (s.screen && s.screen.place === m.place ? s : { ...s, screen: m.place ? { place: m.place } : {} }));
     };
-    const ask = () => { ch.postMessage({ type: "hello" }); if (Date.now() - seen.current.at > SEEN_MS) setState((s) => (s.screen ? { ...s, screen: null } : s)); };
+    const ask = () => {
+      ch.postMessage({ type: "hello" });
+      if (Date.now() - seen.current.at > SEEN_MS) setState((s) => (s.screen ? { ...s, screen: null } : s));
+      if (opened.current && Date.now() - seen.current.since > SEEN_MS) setState((s) => (s.opened ? s : { ...s, opened: true }));
+      if (!presenterDue.current && Date.now() - presenterAt.current > SEEN_MS) setState((s) => (s.presenter === "closed" ? s : { ...s, presenter: "closed" }));
+    };
     ask();
     const t = window.setInterval(ask, 2000);
     return () => { window.clearInterval(t); ch.close(); };
   }, [active]);
 
-  // Opens the screen window (and the Presenter view with a new service). The Presenter view covers only the preview, so
-  // the checks and Record stay in sight, and this page is never fully covered (Chrome may stop the camera's picture then).
-  const openWindows = useCallback((withPresenter: boolean): boolean => {
+  // Opens one or both windows. The Presenter view covers only the preview, so the checks and Record stay in sight, and
+  // this page is never fully covered (Chrome may stop the camera's picture then). Without its pop-up permission Chrome
+  // opens one window for each click, so each window is tried and reported on its own.
+  const openWindows = useCallback((want: { screen?: boolean; presenter?: boolean }) => {
     const base = import.meta.env.BASE_URL;
-    try { sessionStorage.setItem("projectorIndex", String(seen.current.index ?? 0)); } catch { /* storage blocked */ }   // the new window starts where the last one was
     const r = now.current.stage(), top = window.screenY + (window.outerHeight - window.innerHeight);
     const at = r ? `,left=${Math.round(window.screenX + r.left)},top=${Math.round(top + r.top)},width=${Math.round(r.width)},height=${Math.round(Math.max(360, r.height - 40))}` : ",width=1000,height=640";
     // With one monitor the screen window goes behind the Presenter: the lower third follows it, and it moves to the
     // projector if one is switched on later
     const one = hasSecondScreen() === false;
-    const show = () => !withPresenter || !!window.open(`${base}#projector:presenter`, "churchPresenter", `popup${at}`);
-    const screen = () => !!window.open(`${base}#projector:fill`, "churchAudience", `popup${one ? at : ",width=960,height=540"}`);
-    if (!(one ? screen() && show() : show() && screen())) { patch({ blocked: true }); return false; }
-    opened.current = true;
-    seen.current.since = Date.now();
-    patch({ blocked: false, opened: true });
-    return true;
+    const presenter = () => {
+      if (!want.presenter) return;
+      const ok = !!window.open(`${base}#projector:presenter`, "churchPresenter", `popup${at}`);
+      if (ok) { presenterDue.current = false; presenterAt.current = Date.now(); }
+      patch({ presenter: ok ? "wait" : "blocked" });
+    };
+    const screen = () => {
+      if (!want.screen) return;
+      try { sessionStorage.setItem("projectorIndex", String(seen.current.index ?? 0)); } catch { /* storage blocked */ }   // the new window starts where the last one was
+      const ok = !!window.open(`${base}#projector:fill`, "churchAudience", `popup${one ? at : ",width=960,height=540"}`);
+      if (ok) { opened.current = true; seen.current.since = Date.now(); }
+      patch({ blocked: !ok, opened: false });   // "closed" is said only once it had time to answer
+    };
+    if (one) { screen(); presenter(); } else { presenter(); screen(); }
   }, [patch]);
-  const presenterDue = useRef(false);
 
   const step = useCallback(async () => {
     const { church, userId, admin, busy } = now.current;
@@ -158,7 +175,6 @@ export function useSundayAgent(input: AgentInput) {
           local = r.local;
           seen.current.index = 0;
           patch({ serviceError: r.error });
-          presenterDue.current = true;
         }
       }
       patch({ service: "running" });
@@ -166,15 +182,15 @@ export function useSundayAgent(input: AgentInput) {
       if (stale()) return;
       setState((s) => (s.slides ? s : { ...s, slides: { count: loadDeck()?.slides.length ?? 0, warnings: [] } }));
 
-      // The screen window: opened once. Closing it is the person's choice.
+      // The two windows: each opened once, unless it is there already. Closing one is the person's choice.
       const answering = Date.now() - seen.current.at < SEEN_MS;
-      if (answering && !presenterDue.current) { opened.current = true; patch({ opened: true }); return; }
-      if (opened.current || Date.now() - seen.current.since < (reuse ? SEEN_MS : 0)) return;
-      const list = hasSecondScreen() === false ? null : await listScreens();
+      if (answering) { opened.current = true; patch({ opened: true, blocked: false }); }
+      if ((opened.current && !presenterDue.current) || Date.now() - seen.current.since < (reuse ? SEEN_MS : 0)) return;
+      const list = opened.current || hasSecondScreen() === false ? null : await listScreens();
       if (stale()) return;
       const choose = !!list && pickProjector(list.screens, readSunday().monitor) === "choose";
       patch({ mustChoose: choose });
-      if (!choose && openWindows(presenterDue.current)) presenterDue.current = false;
+      openWindows({ screen: !choose && !opened.current, presenter: presenterDue.current });
     } catch { patch({ program: "error" }); } finally { working.current = false; }
   }, [openWindows, patch]);
 
@@ -186,7 +202,7 @@ export function useSundayAgent(input: AgentInput) {
   }, [active, input.busy, input.admin, input.church, step]);
 
   const reset = useCallback(() => {
-    run.current++; row.current = null; made.current = null; opened.current = false; takeOver.current = false; began.current = false; presenterDue.current = false;
+    run.current++; row.current = null; made.current = null; opened.current = false; takeOver.current = false; began.current = false; presenterDue.current = true; presenterAt.current = 0;
     setState(START);
   }, []);
   // Another church: stop, so switching church never starts that church's service. The first church to load is not a switch.
@@ -219,7 +235,8 @@ export function useSundayAgent(input: AgentInput) {
       void step();
     }, [reset, step]),
     here: useCallback(() => { takeOver.current = true; patch({ service: "no" }); void step(); }, [patch, step]),
-    windows: useCallback(() => { if (openWindows(presenterDue.current)) presenterDue.current = false; }, [openWindows]),
+    windows: useCallback(() => openWindows({ screen: true }), [openWindows]),
+    presenter: useCallback(() => openWindows({ presenter: true }), [openWindows]),
     // The projector was chosen in Settings: open there
     recheck: useCallback(() => { patch({ mustChoose: false }); void step(); }, [patch, step]),
   };
