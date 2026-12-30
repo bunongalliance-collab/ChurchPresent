@@ -313,3 +313,6 @@
 .sun-ok i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .sun-warn i { border: 2px solid var(--hint); color: var(--hint); }
 .studio .sun-said { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.sun-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.studio:not(#x) .sun-days .st-btn { min-width: 0; padding: 0; }
+.studio:not(#x) .sun-days .st-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

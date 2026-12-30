@@ -1,11 +1,11 @@
-// Opens the church app's Live page by itself on Sundays, once a day from the chosen time, or as soon as the computer is
+// Opens the church app's Live page by itself on the chosen days (Sunday at first), once a day from the chosen time, or as soon as the computer is
 // on after that. The page does the rest (app/src/lib/sunday). Switched on from the page's Settings by a church admin.
 
 import { spawn } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_PLAN, dayOf, readPlan, shouldOpen, timeOk } from "./sunday-rules.mjs";
+import { DEFAULT_PLAN, dayOf, daysOf, readPlan, shouldOpen, timeOk } from "./sunday-rules.mjs";
 
 // How to open Chrome here: [program, words]. The page must open in the person's own Chrome, where they are signed in.
 export function chromeCommand(url, platform = process.platform, env = process.env, exists = fsSync.existsSync) {
@@ -53,10 +53,17 @@ export function createSunday({ file, origins, open = openChrome, now = () => new
   // Returns what is wrong, or ""
   async function save(v, origin) {
     if (typeof v?.on !== "boolean" || !timeOk(v.time)) return "Choose a time, such as 07:30.";
-    // Switched on during a Sunday morning: this page is already open, so it starts next week (or with Get ready)
-    const starts = { ...plan, on: v.on, time: v.time, origin };
-    await keep(v.on && !plan.on && shouldOpen(starts, now()) ? { ...starts, opened: dayOf(now()) } : starts);
+    const days = v.days === undefined ? plan.days : daysOf(v.days);
+    if (!days) return "Choose at least one day.";
+    const next = { ...plan, on: v.on, time: v.time, days, origin };
+    if (v.on !== plan.on || v.time !== plan.time || String(days) !== String(plan.days)) {
+      // A time already past today: the page it was changed on is open, so no second one. A time still to come opens it
+      // then, also when it opened earlier today.
+      next.opened = "";
+      if (shouldOpen(next, now())) next.opened = dayOf(now());
+    }
+    await keep(next);
     return "";
   }
-  return { start, look, save, view: () => ({ on: plan.on, time: plan.time }), stop: () => clearInterval(timer) };
+  return { start, look, save, view: () => ({ on: plan.on, time: plan.time, days: plan.days }), stop: () => clearInterval(timer) };
 }

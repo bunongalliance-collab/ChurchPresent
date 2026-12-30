@@ -7,7 +7,7 @@ import { checkSummary, cleanChecks, readPlan, shouldOpen, summaryBody } from "./
 import { chromeCommand, createSunday } from "./sunday.mjs";
 
 const APP = "https://app.example", SUN = (h, m = 0) => new Date(2027, 0, 3, h, m);   // 3 January 2027 is a Sunday
-const plan = (o = {}) => ({ on: true, time: "07:30", origin: APP, opened: "", ...o });
+const plan = (o = {}) => ({ on: true, time: "07:30", days: [0], origin: APP, opened: "", ...o });
 
 test("opens on Sundays from the chosen time, once, and not long after the service", () => {
   assert.equal(shouldOpen(plan(), SUN(7, 29)), false);
@@ -22,7 +22,7 @@ test("opens on Sundays from the chosen time, once, and not long after the servic
 });
 
 test("a damaged or foreign file is never opened", () => {
-  assert.deepEqual(readPlan(null, [APP]), { on: false, time: "07:30", origin: "", opened: "" });
+  assert.deepEqual(readPlan(null, [APP]), { on: false, time: "07:30", days: [0], origin: "", opened: "" });
   assert.equal(readPlan({ on: true, time: "99:99", origin: "https://evil.example" }, [APP]).origin, "");
 });
 
@@ -53,7 +53,7 @@ test("the page is opened once and that is remembered after a restart; a failure 
   const b = make();
   await b.start(); await b.look();
   assert.equal(opened.length, 1);
-  assert.deepEqual(b.view(), { on: true, time: "07:30" });
+  assert.deepEqual(b.view(), { on: true, time: "07:30", days: [0] });
   b.stop();
   await fs.rm(dir, { recursive: true });
 });
@@ -64,6 +64,41 @@ test("switching it on during a Sunday morning does not open a second page", asyn
   await s.save({ on: true, time: "07:30" }, APP);
   await s.look();
   assert.equal(opened.length, 0);
+  await fs.rm(dir, { recursive: true });
+});
+
+test("opens on every chosen day, and refuses days that are not days", async () => {
+  const wed = new Date(2027, 0, 6, 8);
+  assert.equal(shouldOpen(plan({ days: [0, 3] }), wed), true);
+  assert.equal(shouldOpen(plan({ days: [3] }), SUN(8)), false);
+  assert.deepEqual(readPlan({ days: [3, 0, 3] }, []).days, [0, 3]);
+  for (const days of [[], [7], ["0"], "0"]) assert.deepEqual(readPlan({ days }, []).days, [0]);
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunday-"));
+  const s = createSunday({ file: path.join(dir, "s.json"), origins: [APP], now: () => wed, every: 1e6, log: () => {}, open: async () => {} });
+  assert.match(await s.save({ on: true, time: "07:30", days: [] }, APP), /day/);
+  await s.save({ on: true, time: "07:30", days: [3] }, APP);
+  await s.save({ on: false, time: "07:30" }, APP);   // a page from before the day picker keeps the days
+  assert.deepEqual(s.view().days, [3]);
+  await fs.rm(dir, { recursive: true });
+});
+
+test("choosing today and a time a few minutes ahead opens it then, also a second time that day", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "sunday-")), opened = [];
+  let at = new Date(2027, 0, 6, 10);
+  const s = createSunday({ file: path.join(dir, "s.json"), origins: [APP], now: () => at, every: 1e6, log: () => {}, open: async (u) => { opened.push(u); } });
+  await s.save({ on: true, time: "07:30", days: [0] }, APP);
+  await s.save({ on: true, time: "07:30", days: [0, 3] }, APP);   // today, but the time is past
+  await s.look();
+  assert.equal(opened.length, 0);
+  for (const [time, min] of [["10:05", 5], ["10:10", 10]]) {
+    await s.save({ on: true, time, days: [0, 3] }, APP);
+    await s.look();
+    at = new Date(2027, 0, 6, 10, min);
+    await s.look(); await s.look();
+    await s.save({ on: true, time, days: [0, 3] }, APP);   // saved again unchanged: not opened again
+    await s.look();
+  }
+  assert.equal(opened.length, 2);
   await fs.rm(dir, { recursive: true });
 });
 

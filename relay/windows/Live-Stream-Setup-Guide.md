@@ -138,9 +138,9 @@ After Stop, Ollama can write a title and a short invitation. The app adds a list
 
 ---
 
-## Part 6: Get the computer ready on Sundays by itself (the Sunday agent)
+## Part 6: Get the computer ready by itself (the Sunday agent)
 
-On Sundays the helper opens the Live page. The page starts today's service, fills the projector, and checks the camera and sound. You press **Record**, and later Stop.
+On the days you choose, Sunday at first, the helper opens the Live page. The page starts today's service, fills the projector, and checks the camera and sound. You press **Record**, and later Stop.
 
 **Status:** Not tried on a church computer yet. Rehearse once before a real Sunday, with the projector, camera and mixer on.
 
@@ -152,17 +152,19 @@ On Sundays the helper opens the Live page. The page starts today's service, fill
    - Chrome lets the church app (and no other site) open its windows, place them on the projector and fill it without a click.
 3. Close Chrome completely and open it again. Chrome now says it is **managed by your organization**. That comes from those permissions.
 4. Open NauBrah Live, sign in as a church admin, allow the camera and microphone, and choose them in Settings.
-5. In **Settings > Sunday agent** turn on **Get this computer ready on Sundays**. Choose the time, the slate, the recordings folder and the projector. If Chrome asks about the folder, choose **Allow on every visit**.
+5. In **Settings > Sunday agent** turn on **Get this computer ready by itself**. Choose the days, the time, the slate, the recordings folder and the projector. If Chrome asks about the folder, choose **Allow on every visit**.
 
-### Each Sunday
+### Each service
 
 1. Make the program for that date on the Program page. The agent finds it by today's date.
 2. Turn on the computer, projector, camera and mixer, and sign in to Windows. From the set time, Chrome opens by itself. A computer turned on later opens it at sign-in, up to 4 hours after the set time.
 3. Read the list on the Live page. When it says **Ready to record**, press **Record** when the service begins.
 
-- Another day, or it did not open? Open the Live page and press **Get ready**.
+- A day that is not chosen, or it did not open? Open the Live page and press **Get ready**.
 - Projector not filled? Click the projector screen once. That click does not move the slides.
 - A warning never stops you from recording.
+- To try it now, choose today and a time a few minutes ahead, and leave the helper running.
+- Only Sundays shown in Settings, with no days to pick? The helper is older: download the Windows setup again.
 - Moved the ChurchLive folder? Double-click **Install-Sunday.bat** again.
 - To switch it off, use the switch in Settings. **Remove-Sunday.bat** also takes away the start at sign-in and Chrome's permissions.
 

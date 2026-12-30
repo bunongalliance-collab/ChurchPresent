@@ -84,10 +84,10 @@ test("Stop, or closing the page, also stops Ollama", async () => {
 
 test("the Sunday plan is kept, for admins only, and the summary is checked", async () => {
   assert.equal((await call("/sunday", null, { token: "bad" })).status, 403);
-  assert.deepEqual(await (await call("/sunday")).json(), { on: false, time: "07:30" });
+  assert.deepEqual(await (await call("/sunday")).json(), { on: false, time: "07:30", days: [0] });
   assert.equal((await call("/sunday", { on: true, time: "nine" })).status, 400);
   // Off, so this test never opens a browser, whatever day it runs on
-  assert.deepEqual(await (await call("/sunday", { on: false, time: "08:15" })).json(), { on: false, time: "08:15" });
+  assert.deepEqual(await (await call("/sunday", { on: false, time: "08:15", days: [0, 3] })).json(), { on: false, time: "08:15", days: [0, 3] });
   assert.equal(JSON.parse(await fs.readFile(path.join(dir, "sunday.json"), "utf8")).origin, ORIGIN);
   const checks = [{ label: "Sound", mark: "warn", say: "No sound yet." }];
   ai.reply = "Everything is ready.";

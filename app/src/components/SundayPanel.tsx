@@ -76,6 +76,7 @@ export default function SundayPanel({ agent, look, token, church, ai }: { agent:
   );
 }
 
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 type Slate = "full" | "simple" | "none";
 export function SundaySettings({ prefs, onPrefs, token, church, isAdmin, open, folder, folderOk, onFolder, slate, onSlate, disabled }: {
   prefs: SundayPrefs; onPrefs: (p: Partial<SundayPrefs>) => void; token: string; church: string; isAdmin: boolean; open: boolean;
@@ -84,7 +85,7 @@ export function SundaySettings({ prefs, onPrefs, token, church, isAdmin, open, f
   const [plan, setPlan] = useState<HelperPlan | null>(null);
   const [problem, setProblem] = useState("");
   const [screens, setScreens] = useState<Scr[]>([]);
-  const wants = open && isAdmin && prefs.on;
+  const wants = open && isAdmin;
   useEffect(() => {
     if (!wants) return;
     let gone = false;
@@ -100,14 +101,20 @@ export function SundaySettings({ prefs, onPrefs, token, church, isAdmin, open, f
   const turn = () => {
     const on = !prefs.on;
     onPrefs({ on });
-    void save({ on, time: plan?.time ?? "07:30" });
+    void save({ on, time: plan?.time ?? "07:30", days: plan?.days ?? [0] });
+  };
+  const days = plan?.days ?? [];
+  // The last chosen day stays: with none, the switch is the way to turn it off
+  const pick = (d: number) => {
+    const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b);
+    if (plan && next.length) void save({ ...plan, on: true, days: next });
   };
   if (!isAdmin) return null;
   return (
     <section className="st-card" aria-label="Sunday agent">
       <div className="st-switch-row">
         <div>
-          <h2 className="st-title" id="sun-on">Get this computer ready on Sundays</h2>
+          <h2 className="st-title" id="sun-on">Get this computer ready by itself</h2>
           <p className="st-hint">Starts the service, fills the projector and checks everything. Record then starts with no questions.</p>
         </div>
         <button type="button" role="switch" className="rc-switch" aria-checked={prefs.on} aria-labelledby="sun-on" disabled={disabled} onClick={turn}><span aria-hidden="true" /></button>
@@ -115,8 +122,12 @@ export function SundaySettings({ prefs, onPrefs, token, church, isAdmin, open, f
       {prefs.on && <>
         {problem && <p className="st-hint st-warn" role="alert">{problem}</p>}
         {plan && <>
-          <label htmlFor="sun-time">Open this page on Sundays from</label>
-          <input id="sun-time" type="time" value={plan.time} onChange={(e) => { if (e.target.value) void save({ on: true, time: e.target.value }); }} />
+          <span className="st-field" id="sun-days">Open this page on</span>
+          {plan.days ? <div className="sun-days" role="group" aria-labelledby="sun-days">
+            {DAYS.map((name, d) => <button key={name} type="button" className="st-btn" aria-pressed={days.includes(d)} aria-label={name} onClick={() => pick(d)}>{name.slice(0, 3)}</button>)}
+          </div> : <p className="st-hint">Sundays. To choose other days, download the Windows setup again (Live stream setup).</p>}
+          <label htmlFor="sun-time">From this time</label>
+          <input id="sun-time" type="time" value={plan.time} onChange={(e) => { if (e.target.value) void save({ ...plan, on: true, time: e.target.value }); }} />
         </>}
         <label htmlFor="sun-slate">Slate at the start of the recording</label>
         <select id="sun-slate" value={slate} disabled={disabled} onChange={(e) => onSlate(e.target.value as Slate)}>

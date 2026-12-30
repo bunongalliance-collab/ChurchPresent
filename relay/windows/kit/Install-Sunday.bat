@@ -3,7 +3,7 @@ title Sunday agent setup
 cd /d "%~dp0"
 if not exist "%~dp0sunday-setup.ps1" goto missing
 if not exist "%~dp0Start-Relay.bat" goto missing
-echo This lets the church computer get itself ready on Sundays:
+echo This lets the church computer get itself ready for the service:
 echo.
 echo   1. The helper starts when you sign in to Windows.
 echo   2. Chrome may open the church app's windows, place them on the projector
@@ -17,7 +17,7 @@ pause
 if errorlevel 1 goto failed
 echo.
 echo Done. Close Chrome and open it again. Then, on the Live page:
-echo Settings, Sunday agent, turn on "Get this computer ready on Sundays".
+echo Settings, Sunday agent, turn on "Get this computer ready by itself".
 goto end
 
 :missing
