@@ -87,9 +87,11 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
     hello();
     const t = window.setInterval(() => { hello(); setConnected(Date.now() - seen < 4000); }, 2000);
     // Pressing Present again saves a new deck
-    const onStorage = (e: StorageEvent) => { if (e.key === PROJECTOR_KEY) { setOutline(loadDeck()?.outline); setCues(cuesOf(loadDeck())); } };
+    const reread = () => { setOutline(loadDeck()?.outline); setCues(cuesOf(loadDeck())); };
+    const onStorage = (e: StorageEvent) => { if (e.key === PROJECTOR_KEY) reread(); };
     window.addEventListener("storage", onStorage);
-    return () => { window.clearInterval(t); ch.close(); window.removeEventListener("storage", onStorage); setConnected(false); };
+    window.addEventListener("projector-deck", reread);   // saved by this window (the Sunday agent)
+    return () => { window.clearInterval(t); ch.close(); window.removeEventListener("storage", onStorage); window.removeEventListener("projector-deck", reread); setConnected(false); };
   }, [mode]);
 
   // Another computer or the church's service: the channel of the pairing code, or of the church's live service

@@ -18,9 +18,10 @@ import { useBirthdays } from "../lib/useBirthdays";
 import { useSharedProgram } from "../lib/programs";
 import { loadSermonPlans, withSermonTitle } from "../lib/sermonPlan";
 import ProgramBar from "../components/ProgramBar";
-import { PROJECTOR_KEY, moveToOtherScreen } from "./Projector";
+import { moveToOtherScreen } from "./Projector";
 import { buildProgramDeck } from "../lib/serviceDeck";
-import { endLiveRow, readLocalService, startLiveRow, writeLocalService, type LocalService } from "../lib/liveService";
+import { endLiveRow, readLocalService, writeLocalService, type LocalService } from "../lib/liveService";
+import { markStarted, saveDeck } from "../lib/startService";
 
 // Service program: the editor for the two-page half-fold brochure (the Word sample's layout).
 // Every field is typed on the page. Download PDF makes a PDF of the brochure only.
@@ -392,17 +393,13 @@ export default function Program() {
       setStatus("Nothing to show yet. Add items to the order of worship first.");
       return;
     }
-    try { localStorage.setItem(PROJECTOR_KEY, JSON.stringify(deck)); sessionStorage.setItem("projectorIndex", "0"); } catch { /* storage blocked */ }
+    saveDeck(deck);
     // The Live page follows this service with no code, once the church is known (signed in to an active church)
     const church = saveChurchId();
-    const started: LocalService | null = church ? { churchId: church, title: d.coverKind || "Service", serviceDate: d.date, startedAt: Date.now() } : null;
-    writeLocalService(started);
-    setLocal(started);
+    const started = await markStarted(church, userId, d.coverKind, d.date);
+    setLocal(started.local);
     let note = born.problem ? ` No birthday slide: ${born.problem}` : "";
-    if (church && userId) {
-      const err = await startLiveRow(church, started!.title, d.date, userId);
-      if (err) note += ` The Live page could not be told (${err}); only church admins can do that.`;
-    }
+    if (started.error) note += ` The Live page could not be told (${started.error}); only church admins can do that.`;
     presenter.location.href = `${import.meta.env.BASE_URL}#projector:presenter`;
     screen.location.href = `${import.meta.env.BASE_URL}#projector`;
     setStatus(`Service started: ${deck.slides.length} slides. Next and Back work once the screen window is open.${church ? "" : " Sign in to let the Live page follow it."}${note}`);

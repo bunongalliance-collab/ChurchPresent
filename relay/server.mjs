@@ -5,7 +5,8 @@
 // admins of an accepted church can save settings or go live: the browser sends its Supabase sign-in token, and this
 // relay asks Supabase who it belongs to and which churches it administers.
 //
-// It also posts finished recordings to the church's Facebook Page (posts.mjs).
+// It also posts finished recordings to the church's Facebook Page (posts.mjs), and opens the Live page on Sundays
+// (sunday.mjs).
 //
 // Run:  cd relay && npm install && node --env-file=.env server.mjs
 // Needs ffmpeg installed and on PATH.
@@ -19,6 +20,8 @@ import { WebSocketServer } from "ws";
 import { ffmpegReason } from "./reason.mjs";
 import { createPosts } from "./posts.mjs";
 import { createWriter } from "./writer.mjs";
+import { createSunday } from "./sunday.mjs";
+import { checkSummary, cleanChecks, summaryBody } from "./sunday-rules.mjs";
 import { applyPatch, backlogFull, keyUsable, normalize } from "./rules.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -148,6 +151,12 @@ const server = http.createServer({ maxHeaderSize: 65_536 }, async (req, res) => 
       if (!res.headersSent && !res.destroyed) send(500, { error: "The helper program could not do that. Check the space on this computer and try again." });
     });
   }
+  if (url.pathname === "/sunday" || url.pathname === "/sunday/summary") {
+    return handleSunday(req, res, url, send).catch((e) => {
+      console.log(`Sunday: ${e.message}`);
+      if (!res.headersSent && !res.destroyed) send(500, { error: "The helper program could not do that." });
+    });
+  }
   if (url.pathname !== "/settings") return send(404, { error: "Not found" });
 
   const church = url.searchParams.get("church") || "";
@@ -249,6 +258,34 @@ async function handlePosts(req, res, url, send) {
     case "/posts/dismiss": await posts.dismiss(church, id); return answer();
     default: return send(404, { error: "Not found" });
   }
+}
+
+// ---------- HTTP: the Sunday agent ----------
+const sunday = createSunday({ file: path.join(path.dirname(CONFIG_FILE), "sunday.json"), origins: ORIGINS });
+
+async function handleSunday(req, res, url, send) {
+  if (!(await knownAdmin(bearer(req), url.searchParams.get("church") || ""))) return send(403, { error: "Sign in as an admin of this church." });
+  if (req.method === "GET" && url.pathname === "/sunday") return send(200, sunday.view());
+  if (req.method !== "POST") return send(405, { error: "Method not allowed" });
+  let body = "";
+  req.setEncoding("utf8");
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 20_000) return send(413, { error: "Too large" });
+  }
+  let data;
+  try { data = JSON.parse(body || "{}"); } catch { return send(400, { error: "Bad request" }); }
+  if (url.pathname === "/sunday") {
+    // The page to open is the app this was switched on from, which is one of the allowed addresses
+    const no = await sunday.save(data, req.headers.origin);
+    return no ? send(400, { error: no }) : send(200, sunday.view());
+  }
+  const checks = cleanChecks(data?.checks);
+  if (!checks.length || streamActive) return send(200, { text: "" });
+  const gone = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) gone.abort(); });
+  const text = checkSummary(await writer.say((name, thinks) => summaryBody(name, checks, thinks), gone.signal), checks);
+  if (!gone.signal.aborted) send(200, { text });
 }
 
 // ---------- WebSocket: going live ----------
@@ -355,6 +392,7 @@ async function startStream(ws, keyId) {
 
 await posts.start();
 await writer.start();
+await sunday.start();
 server.listen(PORT, HOST, () => {
   console.log(`Relay listening on http://${HOST}:${PORT} (origins: ${ORIGINS.join(", ")})`);
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) console.warn("SUPABASE_URL and SUPABASE_ANON_KEY are not set: nobody can save settings or go live.");

@@ -1,3 +1,4 @@
+import { newFile, type Folder } from "../sunday/folder";
 // The Recorder's media plumbing: camera and microphone inputs, a frame timer that keeps running when the
 // window is in the background, the recording format, and saving straight to a file on the computer.
 
@@ -87,20 +88,26 @@ export const canSaveDirect = () => typeof (window as unknown as { showSaveFilePi
 
 // Must be called straight from a click: the browser only shows the save dialog after a user action.
 // Returns null when the person cancels the dialog.
-export async function openSink(name: string, mime: string, ext: string): Promise<Sink | null> {
+// folder: the recordings folder kept by the Sunday agent. The file goes straight there, with no dialog.
+export async function openSink(name: string, mime: string, ext: string, folder: Folder | null = null): Promise<Sink | null> {
   const picker = (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker;
   const base = mime.split(";")[0] || `video/${ext}`;
+  const into = async (handle: Awaited<ReturnType<Picker>>): Promise<Sink> => {
+    const out = await handle.createWritable();
+    let queue = Promise.resolve();
+    return {
+      name: handle.name, direct: true,
+      write: (b) => (queue = queue.then(() => out.write(b))),
+      close: async () => { await queue; await out.close(); },
+      file: () => handle.getFile(), keep: () => () => undefined,
+    };
+  };
+  if (folder) {
+    try { return await into(await newFile(folder, name)); } catch { /* the folder was moved, or is full: ask where to save */ }
+  }
   if (picker) {
     try {
-      const handle = await picker.call(window, { suggestedName: name, types: [{ description: "Video", accept: { [base]: [`.${ext}`] } }] });
-      const out = await handle.createWritable();
-      let queue = Promise.resolve();
-      return {
-        name: handle.name, direct: true,
-        write: (b) => (queue = queue.then(() => out.write(b))),
-        close: async () => { await queue; await out.close(); },
-        file: () => handle.getFile(), keep: () => () => undefined,
-      };
+      return await into(await picker.call(window, { suggestedName: name, types: [{ description: "Video", accept: { [base]: [`.${ext}`] } }] }));
     } catch (e) {
       if ((e as DOMException)?.name === "AbortError") return null;
       // Any other failure (for example a blocked folder): fall back to a download
