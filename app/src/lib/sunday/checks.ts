@@ -3,7 +3,7 @@ import type { Place } from "../projectorScreen";
 
 export type Mark = "ok" | "wait" | "warn";
 // say: plain words with no names in them (this is all the AI on this computer is told). more: titles, for the person only.
-export interface Check { id: string; label: string; mark: Mark; say: string; more?: string[]; fix?: "windows" | "presenter" | "here" }
+export interface Check { id: string; label: string; mark: Mark; say: string; more?: string[]; fix?: "windows" | "presenter" | "here" | "slate" | "today" | "title" }
 
 export interface Known {
   online: boolean;
@@ -24,6 +24,10 @@ export interface Known {
   camera: { error: string; on: boolean; frames: number; height: number; fps: number; low: boolean };
   sound: { error: string; none: boolean; muted: boolean; on: boolean; asleep: boolean; heardMs: number | null };
   following: boolean;
+  church: { name: string; other: boolean };   // on the video. other: not the church of the last recording on this computer
+  // state, for the Pastor slate: its program is being read, is for another day, has no Today's Verse, or is fine
+  slate: { pick: "none" | "simple" | "full"; state: "loading" | "other" | "empty" | "ready"; reference: string; pastor: string };
+  oldTitle: string;                  // the typed title, when an earlier day's recording already has it
   record: "folder" | "ask" | "off";   // off: the switch is off, so Record asks as it always did
 }
 
@@ -91,6 +95,23 @@ export function buildChecks(k: Known): Check[] {
 
   // With no screen window there is nothing to follow yet: the Projector line already says what to do
   if (k.service === "running" && k.screen) add("lower", "Lower third", k.following ? "ok" : "wait", k.following ? "Following the service." : "Waiting for the screen window.");
+  // What the video says about the service: a wrong name, verse or title is only seen after it is posted
+  const n = k.church;
+  if (!n.name) add("church", "Church name", "warn", "The church's name is missing, so the video goes without it. Sign in, or pick the church at the top of the page.");
+  else if (n.other) add("church", "Church name", "warn", "This is not the church of the last recording on this computer. Change it at the top of the page if it is wrong.", [n.name]);
+  else add("church", "Church name", "ok", "This name is on the video.", [n.name]);
+
+  const slate = k.slate, facts = [slate.reference, slate.pastor].filter(Boolean).join(" · ");
+  if (slate.pick !== "full" && k.record === "off") { /* Record asks which slate, and the Standard one needs no program */ }
+  else if (slate.pick === "none") add("slate", "Slate", "warn", "No slate is chosen, so the recording starts on the camera.", undefined, "slate");
+  else if (slate.pick === "simple") add("slate", "Slate", "ok", "Standard: church name and date.");
+  else if (slate.state === "loading") add("slate", "Slate", "wait", "Reading the verse for the slate.");
+  else if (slate.state === "other") add("slate", "Slate", "warn", "The verse on the slate is from another day's program.", facts ? [facts] : undefined, k.program === "ready" && !k.programDate ? "today" : undefined);
+  else if (slate.state === "empty") add("slate", "Slate", "warn", "There is no Today's Verse for the slate, so it shows only the church name and date.");
+  else if (!slate.pastor) add("slate", "Slate", "warn", "The slate has no pastor's name. Add who leads Today's Verse on the Program page.", [facts]);
+  else add("slate", "Slate", "ok", "Today's verse and pastor.", [facts]);
+
+  if (k.oldTitle) add("title", "Title", "warn", "An earlier recording already has this title. Clear it, or type a new one under Recording file name.", [k.oldTitle], "title");
   if (k.record !== "off") add("folder", "Save folder", k.record === "folder" ? "ok" : "warn", k.record === "folder" ? "Record saves by itself." : "Record will ask where to save. Choose a folder in Settings, Sunday agent.");
   return out;
 }

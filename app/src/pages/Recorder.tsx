@@ -717,6 +717,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     recStartRef.current = performance.now();
     recStartedRef.current = new Date();
     recSermonRef.current = title.trim();
+    setSunday({ last: { church: churchId, title: title.trim(), day: today() } });
     const day = recStartedRef.current.toLocaleDateString("en-CA");
     daySourceRef.current = null;
     if (postPageRef.current && sourceRef.current?.date !== day) {
@@ -766,12 +767,19 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   }
 
   // ---------- The Sunday agent ----------
+  // The slate keeps last week's program until another is picked: today's takes its place when there is one
+  async function slateForToday(on = false) {
+    const items = await listProgramChoices();
+    if (items) setPrograms({ status: "ready", items });
+    const mine = items?.find((p) => p.date === today());
+    setIntro((s) => ({ ...s, ...(mine ? { program: mine.id } : {}), ...(on ? { on: true, type: "full" as const } : {}) }));
+  }
   const recording = !!rec && !saving;
   const onAir = !!rec || liveState.kind === "live" || liveState.kind === "connecting";
   const stageRef = useRef<HTMLElement>(null);
   const agent = useSundayAgent({ church: isAdmin ? churchId : "", userId: session?.user.id ?? "", admin: isAdmin, busy: onAir,
     stage: () => stageRef.current?.getBoundingClientRect() ?? null,
-    onStarted: () => setFollow("local") });   // the screen window is on this computer, so no internet is needed to follow it
+    onStarted: () => { setFollow("local"); void slateForToday(); } });   // the screen window is on this computer, so no internet is needed to follow it
   // Opened by the helper program (?ready=1) on a computer with the switch on. Reloading the page after the service was
   // ended does not start it again; opening it afresh does.
   const autoRef = useRef(false);
@@ -842,11 +850,16 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
 
 
+  const slateDay = source?.date || programs.items.find((p) => p.id === intro.program)?.date;   // unknown when offline
   const look = (): Known => ({
     ...agent.state, online: navigator.onLine, signedIn: !!session, admin: isAdmin,
     camera: { error: camError, on: !!mode, frames: camFps, height: mode?.height ?? 0, fps: mode?.fps ?? 0, low: !!lowRes || !!lowFps || slowCam },
     sound: { error: micError, none: audioId === NO_AUDIO, muted, on: !!meterStream, asleep: meterCtx.current?.state === "suspended", heardMs: heardRef.current === null ? null : performance.now() - heardRef.current },
     following: connected && !!outline?.length,
+    church: { name: church, other: !!churchId && !!sunday.last?.church && sunday.last.church !== churchId },
+    slate: { pick: sunday.on && !intro.on ? "none" : intro.type, reference: passage?.reference ?? "", pastor,
+      state: !intro.program ? "empty" : source === undefined ? "loading" : slateDay && slateDay !== today() ? "other" : source ? "ready" : "empty" },
+    oldTitle: title.trim() && sunday.last?.title === title.trim() && sunday.last.day !== today() ? title.trim() : "",
     record: !sunday.on ? "off" : folderOk ? "folder" : "ask",
   });
 
@@ -1053,7 +1066,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       </section>
 
       <aside className="st-rail rc-left" aria-label="Controls">
-        {canPostHere && !recording && <SundayPanel agent={agent} look={look} token={token} church={isAdmin ? churchId : ""} ai={drafts && !onAir} />}
+        {canPostHere && !recording && <SundayPanel agent={agent} look={look} onSlate={(on) => void slateForToday(on)} onClearTitle={() => setTitle("")} token={token} church={isAdmin ? churchId : ""} ai={drafts && !onAir} />}
         <details className="rc-group" open>
           <summary><span>Program</span></summary>
           <div className="rc-group-body">

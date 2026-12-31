@@ -367,3 +367,33 @@ test("the AI's words sit above the list, and only plain checks are sent", async 
   expect(sent).toContain("No second screen");
   expect(sent).not.toContain("SUNDAY SERVICE");
 });
+
+for (const theme of ["light", "dark"]) test(`the slate, the church name and last week's title are checked, and put right with one tap (${theme})`, async ({ page, context }) => {
+  const w = world({ theme, program: { updated: "v1", lines: { ...LINES, 1: [line(0, "Today's Verse"), line(1, "John 3:16"), line(2, "Jordan Lee")] } } });
+  await set(context, w);
+  const at = (id: string, date: string) => ({ id, service_date: date, title: "SUNDAY SERVICE", data: { lines: w.program!.lines } });
+  await context.route(/rest\/v1\/programs\?select=id%2C\+?(%20)?(service_date|data)/, (r) => {
+    const id = new URL(r.request().url()).searchParams.get("id")?.replace("eq.", ""), list = [at("p1", TODAY), at("p0", "2026-01-04")];
+    return r.fulfill({ json: id ? list.find((p) => p.id === id) : list });
+  });
+  await context.addInitScript(([church]) => {
+    if (localStorage.getItem("test.slate")) return;
+    localStorage.setItem("test.slate", "1");
+    localStorage.setItem("recorderTitle", "Faith in the Storm");
+    localStorage.setItem("recorderIntro", JSON.stringify({ on: false, type: "full", program: "p0" }));
+    localStorage.setItem("sundayAgent", JSON.stringify({ on: true, last: { church, title: "Faith in the Storm", day: "2026-01-04" } }));
+  }, ["another-church"]);
+  await page.goto("/live/?ready=1");
+  await expect(row(page, "Slate")).toContainText("No slate is chosen", { timeout: 20_000 });
+  await expect(row(page, "Church name")).toContainText("not the church of the last recording");
+  await expect(row(page, "Church name")).toContainText("Test Church");
+  await expect(page.locator("details.sun summary")).toContainText("Church name, Slate, Title");
+  await row(page, "Slate").getByRole("button", { name: "Use the Pastor slate" }).click();
+  await expect(row(page, "Slate")).toContainText("John 3:16 · Jordan Lee");
+  await expect(row(page, "Slate")).toHaveClass("sun-ok");
+  await page.locator("details.sun").evaluate((d: HTMLElement) => d.scrollIntoView());
+  await page.screenshot({ path: test.info().outputPath("checks.png"), fullPage: true });
+  await row(page, "Title").getByRole("button", { name: "Clear the title" }).click();
+  await expect(row(page, "Title")).toHaveCount(0);
+  expect(JSON.stringify(w.summaries)).not.toMatch(/Test Church|Jordan|Faith/);
+});

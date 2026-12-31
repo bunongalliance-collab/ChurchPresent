@@ -7,6 +7,7 @@ const READY: Known = {
   service: "running", serviceError: "", mustChoose: false, blocked: false, opened: true, screen: { place: "filled" }, presenter: "open",
   camera: { error: "", on: true, frames: 30, height: 1080, fps: 30, low: false },
   sound: { error: "", none: false, muted: false, on: true, asleep: false, heardMs: 200 }, following: true, record: "folder",
+  church: { name: "Test Church", other: false }, slate: { pick: "full", state: "ready", reference: "John 3:16", pastor: "Jordan Lee" }, oldTitle: "",
 };
 const at = (id: string, over: Partial<Known>) => buildChecks({ ...READY, ...over }).find((c) => c.id === id);
 
@@ -64,6 +65,31 @@ describe("the Sunday checks", () => {
     expect(at("sound", { sound: { ...READY.sound, heardMs: 10_001 } })?.mark).toBe("warn");
     expect(at("sound", { sound: { ...READY.sound, asleep: true } })?.say).toContain("Click");
     expect(at("sound", { sound: { ...READY.sound, muted: true } })?.mark).toBe("warn");
+  });
+  it("shows the church name on the video, and asks when it is missing or changed", () => {
+    expect(at("church", {})).toMatchObject({ mark: "ok", more: ["Test Church"] });
+    expect(at("church", { church: { name: "", other: false } })?.mark).toBe("warn");
+    expect(at("church", { church: { name: "Second Church", other: true } })).toMatchObject({ mark: "warn", more: ["Second Church"] });
+  });
+  it("flags a slate that is missing, empty or from another day", () => {
+    const slate = (o: Partial<Known["slate"]>, over: Partial<Known> = {}) => at("slate", { slate: { ...READY.slate, ...o }, ...over });
+    expect(slate({})).toMatchObject({ mark: "ok", more: ["John 3:16 · Jordan Lee"] });
+    expect(slate({ pick: "none" })).toMatchObject({ mark: "warn", fix: "slate" });
+    expect(slate({ pick: "simple", state: "other" })?.mark).toBe("ok");
+    expect(slate({ state: "loading" })?.mark).toBe("wait");
+    expect(slate({ state: "other" })).toMatchObject({ mark: "warn", fix: "today" });
+    expect(slate({ state: "other" }, { programDate: "Sun 3 Jan" })?.fix).toBeUndefined();   // there is none for today to use
+    expect(slate({ state: "empty" })?.say).toContain("no Today's Verse for the slate");
+    expect(slate({ pastor: "" })?.mark).toBe("warn");
+    expect(slate({ pick: "none" }, { record: "off" })).toBeUndefined();   // Record asks
+  });
+  it("flags a title left from an earlier recording", () => {
+    expect(at("title", {})).toBeUndefined();
+    expect(at("title", { oldTitle: "Faith in the Storm" })).toMatchObject({ mark: "warn", fix: "title", more: ["Faith in the Storm"] });
+  });
+  it("keeps names and titles out of the words given to the AI", () => {
+    const said = buildChecks({ ...READY, oldTitle: "Faith in the Storm" }).map((c) => c.say).join();
+    for (const name of ["Test Church", "John 3:16", "Jordan Lee", "Faith in the Storm"]) expect(said).not.toContain(name);
   });
   it("changes slides only on the first one, and never while recording", () => {
     expect(mayRebuild({ busy: false, index: 0 })).toBe(true);

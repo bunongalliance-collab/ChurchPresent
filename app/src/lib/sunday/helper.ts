@@ -33,6 +33,8 @@ const read = (r: { status: number; value: HelperPlan | null }): Result => ({ pla
 export const helperPlan = async (token: string, church: string) => read(await call<HelperPlan>("/sunday", token, church));
 export const saveHelperPlan = async (token: string, church: string, plan: HelperPlan) => read(await call<HelperPlan>("/sunday", token, church, plan));
 export async function askSummary(token: string, church: string, checks: Check[], signal: AbortSignal): Promise<string> {
-  const r = await call<{ text: string }>("/sunday/summary", token, church, { checks: checks.map((c) => ({ label: c.label, mark: c.mark, say: c.say })) }, signal);
+  // The helper reads the first 12, so the ones that need a look go first
+  const first = [...checks].sort((a, b) => Number(a.mark === "ok") - Number(b.mark === "ok"));
+  const r = await call<{ text: string }>("/sunday/summary", token, church, { checks: first.map((c) => ({ label: c.label, mark: c.mark, say: c.say })) }, signal);
   return typeof r.value?.text === "string" ? r.value.text : "";
 }

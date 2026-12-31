@@ -5459,7 +5459,7 @@ html body .ct-app .adh button.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo.adh-u
 html body .ct-app button.adh.adh-chip:focus-visible, html body .ct-app .adh button.adh-undo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 859px) {
   html body .ct-app .adh.adh.adh.adh.adh.adh.adh { min-height: 40px !important; font-size: 13px; }
-  html body .ct-app .adh button.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo { min-height: 38px; font-size: 13px; padding: 0 8px; }
+  html body .ct-app .adh button.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo.adh-undo { min-height: 38px !important; font-size: 13px; padding: 0 8px; }
 }
 
 /* Scripture on phones: the side format bar is the one set of tools, and Sign in is in the page menu (as on Lyric and Readings) */

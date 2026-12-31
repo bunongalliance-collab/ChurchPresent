@@ -121,6 +121,9 @@ export default function FormatRow(p: FormatCardProps) {
         {p.onBreak && (
           <button type="button" className="fr-btn fr-break" title="Break+: start a new slide at the cursor" onMouseDown={keepSelection} onClick={p.onBreak}>Break+</button>
         )}
+        {p.onSplit && (
+          <button type="button" className="fr-btn" title="Split verses: label the verses and the chorus, and put the English under each part" onMouseDown={keepSelection} onClick={p.onSplit}>Split verses</button>
+        )}
         {p.keepLines && (
           <button type="button" className="fr-btn fr-keep" aria-pressed={p.keepLines.state === "on"} disabled={p.keepLines.state === "none"} title="Keep lines: every line in the box starts a new line on the slide" onMouseDown={keepSelection} onClick={p.keepLines.onToggle}>Keep lines</button>
         )}

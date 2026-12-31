@@ -30,7 +30,7 @@ function useSummary(checks: Check[], on: boolean, token: string, church: string)
   return on && key && has ? said.text : "";
 }
 
-export default function SundayPanel({ agent, look, token, church, ai }: { agent: ReturnType<typeof useSundayAgent>; look: () => Known; token: string; church: string; ai: boolean }) {
+export default function SundayPanel({ agent, look, onSlate, onClearTitle, token, church, ai }: { agent: ReturnType<typeof useSundayAgent>; look: () => Known; onSlate: (on: boolean) => void; onClearTitle: () => void; token: string; church: string; ai: boolean }) {
   const { active } = agent;
   const [, tick] = useState(0);
   useEffect(() => {
@@ -40,6 +40,7 @@ export default function SundayPanel({ agent, look, token, church, ai }: { agent:
   }, [active]);
   const checks = active ? buildChecks(look()) : [];
   const head = headline(checks);
+  const names = checks.filter((c) => c.mark === "warn").map((c) => c.label).join(", ");
   const summary = useSummary(checks, active && ai, token, church);
   // Open while something needs a look; folds to one line when all is ready
   const all = active && head === "Ready to record";
@@ -54,7 +55,7 @@ export default function SundayPanel({ agent, look, token, church, ai }: { agent:
   );
   return (
     <details className="rc-group sun" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary><span role="status">{head}</span></summary>
+      <summary><span role="status">{head}{names && <span className="st-hint">: {names}</span>}</span></summary>
       <div className="rc-group-body">
         {summary && <p className="sun-said">{summary}</p>}
         <ul className="sun-list" aria-label="Checks">
@@ -67,6 +68,9 @@ export default function SundayPanel({ agent, look, token, church, ai }: { agent:
                 {c.more?.map((m) => <p key={m} className="st-hint">{m}</p>)}
                 {c.fix === "windows" && <button type="button" className="st-btn" onClick={agent.windows}>Open the screen window</button>}
                 {c.fix === "presenter" && <button type="button" className="st-btn" onClick={agent.presenter}>Open the Presenter</button>}
+                {c.fix === "slate" && <button type="button" className="st-btn" onClick={() => onSlate(true)}>Use the Pastor slate</button>}
+                {c.fix === "today" && <button type="button" className="st-btn" onClick={() => onSlate(false)}>Use today's program</button>}
+                {c.fix === "title" && <button type="button" className="st-btn" onClick={onClearTitle}>Clear the title</button>}
                 {c.fix === "here" && <button type="button" className="st-btn" onClick={agent.here}>Start here instead</button>}
               </div>
             </li>

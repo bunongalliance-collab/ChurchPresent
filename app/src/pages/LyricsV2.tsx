@@ -14,7 +14,7 @@ import { queueBuilderEntry, recordAdded } from "../lib/slideshowQueue";
 import NavBar from "../components/NavBar";
 import { toast as showToast } from "../lib/toast";
 import {
-  browserMeasure, buildDeck, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, setSectionRead, takeMetaLines, type Slide, isLyricLabel } from "../lib/slides";
+  browserMeasure, buildDeck, fitLyricSize, PICKER_PRESETS, expandShortcuts, LYRIC_LABEL_INSET, LYRIC_LABEL_PT, LYRIC_LH, LYRIC_PAD_BOTTOM, LYRIC_PAD_CSS, LYRIC_PAD_TOP, LYRIC_PAD_X, LYRIC_PT, NATURAL_LH, SLIDE_PAD, SLIDE_H_IN, SLIDE_W_IN, SLIDE_W_PT, setSectionRead, takeMetaLines, type Slide, isLyricLabel } from "../lib/slides";
 import { SONG_CATEGORIES, SONG_LANGUAGES, type SongLook } from "../lib/songOptions";
 import { placeText, type HAlign, type VAlign } from "../lib/slides";
 // Lyric has no Justify (its rules say left-aligned unless the deck chooses another position)
@@ -28,6 +28,7 @@ import { QUEUED_NOTE, newId, saveRow } from "../lib/outbox";
 import { canEdit, saveChurchId, useChurch, useChurchNames } from "../lib/church";
 import { mayDiscard, songDirty, useUnsaved } from "../lib/unsaved";
 import { cleanLines, keptState, LineKeeper } from "../lib/hardLines";
+import { splitNote, splitSong } from "../lib/songParts";
 import { nextNumber, numberProblem } from "../lib/songNumber";
 import AdaptiveHint from "../components/AdaptiveHint";
 import { lettersKey, tidyKey } from "../lib/adaptive/rules";
@@ -561,6 +562,25 @@ export default function LyricsV2() {
     });
   }
 
+  // Split verses: labels the parts of a pasted song (lib/songParts.ts). Undo is offered until the lyrics change again.
+  const [split, setSplit] = useState<{ note: string; after: string; before: string; size: string; title: string } | null>(null);
+  function splitVerses() {
+    const r = splitSong(lyrics);
+    if ("error" in r) { showToast(r.error, true); return; }
+    if (r.text === lyrics) { showToast("The verses are already split."); return; }
+    // A title found above the verses goes to its box, when that is empty
+    const taken = songTitle.trim() ? { text: r.text } : takeMetaLines(r.text, r.text.length);
+    if ("title" in taken && taken.title) setSongTitle(taken.title);
+    setSplit({ note: splitNote(r), after: taken.text, before: lyrics, size: customSize, title: ("title" in taken && taken.title) || "" });
+    setLyrics(taken.text);
+    // Two languages need more room: the biggest size at which each part and its English share a slide
+    if (r.pairs) {
+      const size = fitLyricSize({ lyrics: r.text, removeRepeats, font, measure });
+      setCustomSize(size < LYRIC_PT ? String(size) : "");
+    }
+  }
+  const undoSplit = () => { if (split) { setLyrics(split.before); setCustomSize(split.size); if (split.title && split.title === songTitle) setSongTitle(""); setSplit(null); } };
+
   const keepLinesButton = { state: keptState(lyrics, isLyricLabel), onToggle: () => setLyrics(lineKeeper.toggle(lyrics, isLyricLabel)) };
 
   // ---------- Output ----------
@@ -824,6 +844,9 @@ export default function LyricsV2() {
                     <AdaptiveHint field={languageHint} name="language" />
                   </span>
                 )}
+                {split && split.after === lyrics && (
+                  <span className="adh-row"><span className="adh" role="status"><span>{split.note}</span><button type="button" className="adh-undo" onClick={undoSplit} aria-label="Undo Split verses">Undo</button></span></span>
+                )}
                 {selectedInPresentation && <span className="lv2-chip">In presentation</span>}
                 {/* A song from the hymn book or another church: copy it to your church to change it there */}
                 {copyable && (
@@ -859,6 +882,7 @@ export default function LyricsV2() {
                 align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
                 valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
                 onBreak={breakLyrics}
+                onSplit={splitVerses}
                 keepLines={keepLinesButton}
               />
               <div className="lv2-lyrics-field">
@@ -911,6 +935,7 @@ export default function LyricsV2() {
                 align={{ value: hAlign, options: LYRIC_H_OPTIONS, onChange: (v) => setHAlign(v as LyricH) }}
                 valign={{ value: vAlign, options: LYRIC_V_OPTIONS, onChange: (v) => setVAlign(v as VAlign) }}
                 onBreak={breakLyrics}
+                onSplit={splitVerses}
                 keepLines={keepLinesButton}
               />}
             </section>
