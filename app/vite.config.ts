@@ -136,7 +136,7 @@ function readerOwnManifest(): Plugin {
   }
 }
 
-// The phone remote and the member form need the internet anyway: there the team app's offline copy (about 9 MB) is not downloaded.
+// The internet phone remote and the member form need the internet anyway: there the team app's offline copy (about 9 MB) is not downloaded.
 function noOfflineCopyForRemote(): Plugin {
   return {
     name: 'no-offline-copy-for-remote',
@@ -191,7 +191,7 @@ export default defineConfig(({ mode }) => {
           globIgnores: ['**/*-cyrillic-*.woff2', '**/*-cyrillic-ext-*.woff2', '**/*-greek-*.woff2', '**/*-greek-ext-*.woff2'],
           navigateFallback: 'index.html',
           // The reader is its own page: never answer it with the team app's page
-          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/, /^\/live/, /^\/member/],
+          navigateFallbackDenylist: [/^\/v\//, /^\/demo\//, /^\/api\//, /^\/nau-mpro/, /^\/scripture/, /^\/nau-brah-ndu-ngoi/, /^\/bible/, /^\/pastor/, /^\/live/, /^\/member/, /^\/local/],
           runtimeCaching: [
             {
               // Songs, presentations and scripture studies: the last copy is used when offline

@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
+import { cleanCode } from "../lib/recorder/follow";
 import { supabase } from "../lib/supabase";
 import { useRemoteLink } from "../lib/useRemoteLink";
 
 // The phone remote (#remote:<code>): opened by scanning the QR code in the presenter's Phone remote panel.
-// It sends the same commands as the presenter's buttons to the screen window, over the internet (lib/useRemoteLink.ts).
-// A button flashes while a tap is sent (amber), confirmed (green) or lost (red); the strip at the top says in words
+// It sends the same commands as the presenter's buttons to the screen window, over the internet, and on the page that the
+// church computer gives (src/local/) also over the church's own Wi-Fi (lib/useRemoteLink.ts). A button flashes while a tap is sent (amber), confirmed (green) or lost (red); the strip at the top says in words
 // what is wrong: no internet, locked, or no answer.
 
-const codeFromHash = () => (window.location.hash.split(":")[1] || "").toUpperCase().replace(/[^A-Z2-9]/g, "");
+const codeFromHash = () => cleanCode(window.location.hash.split(":")[1] || "");
 
-export default function Remote() {
+// lan: the church computer's address, on the page it gives
+export default function Remote({ lan }: { lan?: string }) {
   const code = codeFromHash();
   const [showList, setShowList] = useState(false);
-  const { state, connected, online, send, signalOf, failed } = useRemoteLink(code.length === 8 ? code : "");
+  const { state, connected, online, send, signalOf, failed, late, via, refused } = useRemoteLink(code.length === 8 ? code : "", undefined, lan);
 
   // Keep the phone awake while it is the remote (where the browser allows it)
   useEffect(() => {
@@ -25,7 +27,8 @@ export default function Remote() {
     return () => { document.removeEventListener("visibilitychange", onVis); void lock?.release(); };
   }, []);
 
-  if (!supabase) return <div className="rm"><p className="rm-msg">The phone remote needs the app's database settings.</p></div>;
+  if (lan && (code.length !== 8 || (refused && !connected))) return <JoinForm refused={code.length === 8 ? refused : ""} />;
+  if (!supabase && !lan) return <div className="rm"><p className="rm-msg">The phone remote needs the app's database settings.</p></div>;
   if (code.length !== 8) return <div className="rm"><p className="rm-msg">This link is missing its pairing code. Scan the QR code in the presenter's Phone remote panel again.</p></div>;
 
   const locked = connected && !!state?.locked;
@@ -41,8 +44,8 @@ export default function Remote() {
   const item = state?.items[at];
   const cue = state?.cues?.[state.index];
   const mode = state ? (state.blackout ? "Black screen" : state.logo ? "Logo screen" : state.waiting ? "Welcome screen" : state.clear ? "Text cleared" : "") : "";
-  const trouble = !online ? "No internet on this phone" : locked ? "Locked by the presenter" : failed ? "The screen did not answer. Try again." : "";
-  const status = !online ? "Not connected" : connected ? "Connected to the screen" : state ? "Screen not responding" : "Looking for the screen…";
+  const trouble = !online && !lan ? "No internet on this phone" : locked ? "Locked by the presenter" : late ? "That tap came too late and was not used. Check the slide, then tap again." : failed ? "The screen did not answer. Try again." : "";
+  const status = connected ? (via === "lan" ? "Connected on this Wi-Fi" : "Connected by internet") : !online && !lan ? "Not connected" : state ? "Reconnecting…" : "Looking for the screen…";
   const toggle = (on: boolean | undefined, cmd: string, label: string, key: string) => (
     <button type="button" className={`rm-mode${on ? " on" : ""}${signalClass(cmd)}`} aria-pressed={!!on} onClick={() => tap(cmd)} disabled={!canSend} aria-keyshortcuts={key}>{label}</button>
   );
@@ -54,13 +57,16 @@ export default function Remote() {
 
       <header className="rm-head">
         <h1>Phone remote</h1>
-        <span className={`rm-conn${connected ? " on" : ""}`}>
+        <span className={`rm-conn${connected ? " on" : ""}`} aria-live="polite">
           <span className="rm-dot" aria-hidden="true" />
           {status}
         </span>
       </header>
 
-      {!connected && online && (
+      {!connected && lan && (
+        <p className="rm-help">Stay on the church Wi-Fi, even if the phone says it has no internet. The remote comes back by itself. If this takes long, scan the code on the computer again.</p>
+      )}
+      {!connected && !lan && online && (
         <p className="rm-help">Keep the screen window open on the computer, with internet on both. If this takes long, scan the QR code again: the code may have been changed.</p>
       )}
 
@@ -115,6 +121,34 @@ export default function Remote() {
           <button type="button" className={`rm-nextbtn${signalClass("next")}`} onClick={() => tap("next")} disabled={!canSend || !state || state.index >= state.total - 1} aria-label="Next slide">Next ›</button>
         </div>
       </div>
+    </main>
+  );
+}
+
+// The church computer's page without a code that works: someone typed the address, or the code was changed
+export function JoinForm({ refused }: { refused: "" | "code" | "wait" }) {
+  const [typed, setTyped] = useState("");
+  const [problem, setProblem] = useState(refused === "wait" ? "Too many wrong codes came from here. Wait one minute, then try again."
+    : refused ? "This code is not in use any more. Type the code that is on the church computer now, or scan it again." : "");
+  const open = (page: string) => {
+    if (cleanCode(typed).length !== 8) { setProblem("Type all 8 letters and numbers of the code."); document.getElementById("rm-code")?.focus(); return; }
+    const to = `#${page}:${cleanCode(typed)}`;
+    if (to === window.location.hash) window.location.reload(); else window.location.hash = to;
+  };
+  return (
+    <main className="rm rm-joining">
+      <header className="rm-head">
+        <h1>Church slides</h1>
+        <span className="rm-conn on"><span className="rm-dot" aria-hidden="true" />Found the church computer</span>
+      </header>
+      <form className="rm-join" onSubmit={(e) => { e.preventDefault(); open("remote"); }}>
+        <label htmlFor="rm-code">Pairing code</label>
+        <input id="rm-code" value={typed} onChange={(e) => { setTyped(e.target.value); setProblem(""); }} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="rm-code-bad rm-code-help" />
+        {problem && <p id="rm-code-bad" className="rm-join-bad" role="alert">{problem}</p>}
+        <p id="rm-code-help">It has 8 letters and numbers. It is on the church computer, in the Presenter view, under Phone remote.</p>
+        <button type="submit" className="rm-go">Open the remote</button>
+        <button type="button" onClick={() => open("projector:remote")}>Open the Presenter view</button>
+      </form>
     </main>
   );
 }

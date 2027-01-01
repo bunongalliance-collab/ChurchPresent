@@ -5,8 +5,8 @@
 // admins of an accepted church can save settings or go live: the browser sends its Supabase sign-in token, and this
 // relay asks Supabase who it belongs to and which churches it administers.
 //
-// It also posts finished recordings to the church's Facebook Page (posts.mjs), and opens the Live page on Sundays
-// (sunday.mjs).
+// It also posts finished recordings to the church's Facebook Page (posts.mjs), opens the Live page on Sundays
+// (sunday.mjs), and starts the remote for the church's own network (remote.mjs, a program of its own).
 //
 // Run:  cd relay && npm install && node --env-file=.env server.mjs
 // Needs ffmpeg installed and on PATH.
@@ -390,10 +390,33 @@ async function startStream(ws, keyId) {
   console.log("Stream started");
 }
 
+// ---------- The remote on the church's own network ----------
+// On only where Install-Remote.bat was run (it leaves the file "remote-on"), because it opens a port to the network.
+// It is a program of its own: it starts again by itself, and a fault in it can't touch a recording or a live stream.
+const REMOTE_ON = path.join(path.dirname(CONFIG_FILE), "remote-on");
+let remote = null;
+let remoteAt = 0;
+async function watchRemote() {
+  const on = process.env.RELAY_REMOTE === "on" || await fs.access(REMOTE_ON).then(() => true, () => false);
+  if (!on) { remote?.kill(); return; }
+  if (remote || Date.now() - remoteAt < 2000) return;
+  remoteAt = Date.now();
+  // Only what it needs: no stream key and no database key
+  const { PATH, SystemRoot, REMOTE_PORT, ALLOWED_ORIGINS } = process.env;
+  remote = spawn(process.execPath, [path.join(HERE, "remote.mjs")], {
+    stdio: ["ignore", "inherit", "inherit", "ipc"],
+    env: Object.fromEntries(Object.entries({ PATH, SystemRoot, REMOTE_PORT, ALLOWED_ORIGINS, REMOTE_DIR: path.dirname(CONFIG_FILE) }).filter(([, v]) => v)),
+  });
+  remote.on("error", () => { remote = null; });
+  remote.on("exit", () => { remote = null; });
+}
+setInterval(() => void watchRemote(), 1000);
+
 await posts.start();
 await writer.start();
 await sunday.start();
 server.listen(PORT, HOST, () => {
   console.log(`Relay listening on http://${HOST}:${PORT} (origins: ${ORIGINS.join(", ")})`);
+  void watchRemote();
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) console.warn("SUPABASE_URL and SUPABASE_ANON_KEY are not set: nobody can save settings or go live.");
 });

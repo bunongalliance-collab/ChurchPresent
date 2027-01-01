@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { openAudience, renderStage, LOGO_KEY, type DeckItem, type ProjDeck } from "./Projector";
 import { getRemoteCode, newRemoteCode, qrSvg, remoteUrl, slideText } from "../lib/remote";
+import { mayLook, turnOnLan, type LanInfo } from "../lib/remoteLan";
 import { supabase } from "../lib/supabase";
 import { passageRunAt, readPastorMode, writePastorMode } from "../lib/passageFocus";
 
@@ -25,12 +26,15 @@ function elapsed(ms: number) {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
-export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {}, remote }: {
+export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {}, lan, remote }: {
   deck: ProjDeck; state: PresenterState; connected: boolean; send: (cmd: string, arg?: number) => void; phoneAt?: number;
   locked?: boolean; phones?: number; onLock?: (on: boolean) => void;
+  // This computer's helper for the church's own network, as the screen window sees it; null without one
+  lan?: LanInfo | null;
   // On another computer: the pairing code of the screen it drives, and a warning to show. The buttons that act on this
   // computer (open the screen, make a new code, choose a logo) are left out, because the screen is not here.
-  remote?: { code: string; notice: string };
+  // address: the church computer's, when this page came from it instead of the internet
+  remote?: { code: string; notice: string; address?: string };
 }) {
   const { index, blackout, waiting, logo, clear } = state;
   const total = deck.slides.length;
@@ -63,9 +67,21 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
   const [showPhone, setShowPhone] = useState(false);
   const [ownCode, setCode] = useState(getRemoteCode);
   const code = remote?.code ?? ownCode;
-  const link = remoteUrl(code);
+  // With the helper the phone uses the church's Wi-Fi, unless the person picks the internet
+  const [useNet, setUseNet] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const addresses = remote ? (remote.address ? [remote.address] : []) : lan?.hosts ?? [];
+  const local = addresses.length > 0 && !useNet;
+  const link = local ? `http://${addresses[0]}/#remote:${code}` : remoteUrl(code);
   const qr = useMemo(() => qrSvg(link), [link]);
   const phoneOn = now - phoneAt < 10000;
+  // Chrome asks once before the app may talk to the helper, so the first time it takes a press
+  const [looking, setLooking] = useState<"" | "busy" | "none">("");
+  const connectHelper = async () => { setLooking("busy"); setLooking(await turnOnLan() ? "" : "none"); };
+  useEffect(() => {
+    if (showPhone && !remote && !lan) void mayLook().then((ok) => { if (ok) void turnOnLan(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showPhone]);
 
   const screen = blackout ? "Black screen" : logo ? "Logo screen" : waiting ? "Welcome screen" : clear ? "Text cleared" : "";
 
@@ -120,24 +136,49 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
           <div className="prv-phone-text">
             <h2>Control the slides from a phone</h2>
             <ol>
-              <li>Open the phone's camera and point it at the code, or open this link on the phone.</li>
-              <li>The phone shows Next, Previous and the screen buttons. Both need internet.</li>
+              {local ? <>
+                <li>Connect the phone to the same Wi-Fi as this computer. No internet is needed.</li>
+                <li>Point the phone's camera at the code and open the page.</li>
+              </> : <>
+                <li>Open the phone's camera and point it at the code, or open this link on the phone.</li>
+                <li>The phone shows Next, Previous and the screen buttons. Both need internet.</li>
+              </>}
             </ol>
-            <p className="prv-phone-link"><a href={link} target="_blank" rel="noopener">{link}</a></p>
+            {local
+              ? <p className="prv-phone-link">Or type <strong>{addresses[0]}</strong> in a phone or computer browser</p>
+              : <p className="prv-phone-link"><a href={link} target="_blank" rel="noopener">{link}</a></p>}
             <p className="prv-phone-code">Pairing code <strong>{code.replace(/(.{4})/, "$1 ")}</strong></p>
-            {!supabase && <p className="prv-warn">The phone remote needs the database settings, which this copy of the app does not have.</p>}
+            {!supabase && !local && <p className="prv-warn">The phone remote needs the database settings, which this copy of the app does not have.</p>}
             {/* Only the operator's computer counts the phones */}
             {!remote && <p className={`prv-phone-status${phoneOn ? " on" : ""}`}>{phoneOn ? "A phone is connected." : connected ? "Waiting for a phone…" : "Open the screen window first: the phone talks to it."}</p>}
             {!remote && <p className="prv-phone-count">{phones === 0 ? "No phones heard in the last minute." : `${phones} phone${phones === 1 ? "" : "s"} heard in the last minute.`}</p>}
+            {!remote && connected && !lan && (
+              <p className="prv-phone-count" role="status">{looking === "none"
+                ? <>This computer's ChurchLive helper did not answer. Run <strong>Install-Remote.bat</strong> in the ChurchLive folder, then press Connect again.</>
+                : "To use the remote without internet, connect this computer's ChurchLive helper. If Chrome asks, press Allow."}</p>
+            )}
+            {!remote && lan && addresses.length === 0 && <p className="prv-phone-count">This computer is not on a Wi-Fi or network, so phones can only use the internet.</p>}
             <div className="prv-phone-actions">
               <button type="button" className={`secondary small prv-lock${locked ? " on" : ""}`} aria-pressed={locked} onClick={() => onLock(!locked)} disabled={!connected}>{locked ? "Unlock phone remote" : "Lock phone remote"}</button>
-              <button type="button" className="secondary small" onClick={() => void navigator.clipboard?.writeText(link)}>Copy link</button>
+              {navigator.clipboard && <button type="button" className="secondary small" onClick={() => void navigator.clipboard.writeText(link)}>Copy link</button>}
               {!remote && <button type="button" className="secondary small" onClick={() => {
                 if (phones > 0 && !window.confirm(`${phones} phone${phones === 1 ? "" : "s"} paired with this code will stop working. Make a new code?`)) return;
                 setCode(newRemoteCode());
               }} title="Phones paired with the old code stop working">New code</button>}
+              {!remote && connected && !lan && <button type="button" className="secondary small" disabled={looking === "busy"} onClick={() => void connectHelper()}>{looking === "busy" ? "Connecting…" : "Connect"}</button>}
+              {!remote && addresses.length > 0 && <button type="button" className="secondary small" onClick={() => setUseNet((v) => !v)}>{useNet ? "Use this Wi-Fi" : "Use the internet instead"}</button>}
+              {local && <button type="button" className="secondary small" aria-expanded={showHelp} aria-controls="prv-phone-help" onClick={() => setShowHelp((v) => !v)}>Phone can't connect?</button>}
               <button type="button" className="secondary small" onClick={() => setShowPhone(false)}>Close</button>
             </div>
+            {local && showHelp && (
+              <ul className="prv-phone-help" id="prv-phone-help">
+                <li>The phone must use the same Wi-Fi as this computer, not the guest Wi-Fi.</li>
+                <li>If the phone says the Wi-Fi has no internet, choose to stay connected.</li>
+                {addresses.length > 1 && <li>This computer has another address too. Type <strong>{addresses.slice(1).join(" or ")}</strong> on the phone.</li>}
+                {!remote && <li>Still nothing? Run <strong>Install-Remote.bat</strong> in the ChurchLive folder once, so Windows lets phones in.</li>}
+                <li>Some Wi-Fi keeps devices apart. Use another router, or a phone's hotspot for both.</li>
+              </ul>
+            )}
           </div>
         </section>
       )}

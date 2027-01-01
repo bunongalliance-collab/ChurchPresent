@@ -2517,8 +2517,11 @@ html body .prv button.prv-mode.on { color: var(--on-accent) !important; }
 @media (min-width: 901px) { .prv { height: 100vh; min-height: 0; overflow: hidden; } }
 
 /* Presenter: phone remote pairing panel */
-.prv .prv-phone-btn.on { background: var(--accent-hover); color: var(--on-accent) !important; border-color: var(--accent-hover); }
+html body .prv button.prv-phone-btn.on { background: var(--accent-hover) !important; color: var(--on-accent) !important; border-color: var(--accent-hover); }
 .prv-phone { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; padding: 16px 20px; background: var(--panel); border-bottom: 1px solid rgb(var(--text-rgb) / 0.12); }
+.prv-phone-help { margin: 8px 0 12px; padding-left: 18px; font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
+.prv .prv-phone-link strong { font-size: 1.05rem; font-weight: 700; }
+.prv-phone-help li + li { margin-top: 4px; }
 .prv-qr { flex: none; width: 168px; height: 168px; padding: 6px; background: #fff; border-radius: 10px; }
 .prv-qr svg { width: 100%; height: 100%; display: block; }
 .prv-phone-text { flex: 1 1 320px; min-width: 0; }
@@ -2529,7 +2532,7 @@ html body .prv button.prv-mode.on { color: var(--on-accent) !important; }
 .prv-phone-code strong { color: var(--text); letter-spacing: 0.12em; font-size: 1rem; }
 .prv-phone-status { margin: 0 0 8px; font-weight: 600; color: var(--muted); }
 .prv-phone-status.on { color: var(--accent-text); }
-.prv-phone-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.prv-phone-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
 .prv-warn { color: var(--danger); margin: 0 0 6px; }
 /* Fixed rows so the pairing panel (row 2, empty when closed) never takes the slides' space */
 .prv { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
@@ -2556,6 +2559,15 @@ html body .rm .rm-head h1 { font-size: 1.1rem !important; font-weight: 700 !impo
 .rm-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
 .rm-conn.on .rm-dot { background: var(--ok); }
 .rm-help { margin: 0; font-size: 0.85rem; color: var(--muted); }
+/* The code form on the page that the church computer gives */
+.rm-join { display: flex; flex-direction: column; gap: 12px; margin: auto 0; }
+.rm-join p { margin: 0; color: var(--muted); }
+.rm-join .rm-join-bad { color: var(--danger); font-weight: 600; }
+.rm-join label { font-weight: 600; }
+html body .ct-app .rm.rm-joining .rm-join input#rm-code { height: 56px !important; min-height: 56px !important; background: var(--panel) !important; border: 1px solid var(--muted) !important; font-size: 1.5rem !important; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; }
+html body .ct-app .rm .rm-join input#rm-code[aria-invalid="true"] { border-color: var(--danger) !important; }
+html body .ct-app .rm .rm-join button { min-height: 56px !important; font-size: 1.05rem !important; font-weight: 600; }
+html body .ct-app .rm .rm-join button.rm-go { background: var(--accent-hover) !important; color: var(--on-accent) !important; border-color: var(--accent-hover) !important; }
 .rm-now { padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid rgb(var(--text-rgb) / 0.12); }
 .rm-cap { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .rm-text { margin: 0; font-size: 1.2rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
@@ -2611,7 +2623,7 @@ html body .ct-app .rm button.rm-tap-fail { background: var(--panel) !important; 
 @media (max-height: 600px) and (max-width: 340px) { .rm-next { display: none; } }
 /* Phone held sideways: words, sections and the list on the left, controls on the right */
 @media (orientation: landscape) and (max-height: 520px) {
-  .rm { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: repeat(5, auto) minmax(52px, 1fr); column-gap: 16px; row-gap: 6px; padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
+  .rm:not(.rm-joining) { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: repeat(5, auto) minmax(52px, 1fr); column-gap: 16px; row-gap: 6px; padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
   .rm-bar { grid-row: 1; grid-column: 1 / -1; padding: 4px 12px; }
   .rm .rm-bar:empty { margin-bottom: -6px; }
   .rm-head { grid-row: 2; grid-column: 1 / -1; }

@@ -2,9 +2,9 @@ import qrcode from "qrcode-generator";
 import { slideCue } from "./recorder/lowerThird";
 import type { DeckItem, ProjDeck } from "../pages/Projector";
 
-// Phone remote: a phone controls the screen window over the internet through a Supabase Realtime
-// broadcast channel. Nothing is stored in the database. The screen window and the phone join the same
-// channel, named after a pairing code that only this computer shows (in the presenter's Phone remote panel).
+// Phone remote: a phone controls the screen window over two ways. By internet: a Supabase Realtime broadcast channel,
+// named after a pairing code that only this computer shows (in the presenter's Phone remote panel); nothing is stored in
+// the database. On the church's own network, with no internet: the helper on the church computer (lib/remoteLan.ts).
 
 const CODE_KEY = "remoteCode";
 // No 0/O or 1/I/L, so the code is easy to read off the screen and type
@@ -61,6 +61,18 @@ export interface RemoteState {
   sections: RemoteSection[];
   // Each slide's passage reference and section label, for the recorder's lower third (optional: older screens send none)
   cues?: { ref?: string; label?: string; read?: boolean; text?: string }[];
+  // Which slides these are, so a presenter that shows its own copy can tell when they were changed
+  deck?: string;
+  // The screen's own time when it sent this (see screenTime)
+  clock?: number;
+}
+
+// A short name for a set of slides: the same slides give the same name
+export function deckName(deck: ProjDeck): string {
+  let h = 5381;
+  const s = JSON.stringify(deck);
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${s.length}-${h.toString(36)}`;
 }
 
 // One short text for where the screen is. The screen's beat carries it, so a listener that missed a message can tell
@@ -68,20 +80,36 @@ export interface RemoteState {
 export const stateKey = (s: Pick<RemoteState, "index" | "blackout" | "waiting" | "logo" | "clear" | "locked">): string =>
   [s.index, ...[s.blackout, s.waiting, s.logo, s.clear, s.locked].map(Number)].join("-");
 
-// Each tap carries a number taken from the phone's clock. The screen acts only on a number newer than the last
-// one it acted on from that same phone (two phones' clocks can differ), so a late copy never undoes a newer tap. A resent tap has the same number, so it is not repeated.
-export const isNewerCommand = (id: number, last: number) => id > last;
-
-// A tap waits for the screen's reply. After 1 second with no reply it is sent once more; after 3 seconds it fails.
-export const TAP_RESEND_MS = 1000;
-export const TAP_FAIL_MS = 3000;
-export interface PendingTap { id: number; key: string; sentAt: number; resent: boolean }
-export function tapDue(t: PendingTap, now: number): "wait" | "resend" | "fail" {
-  const age = now - t.sentAt;
-  if (age >= TAP_FAIL_MS) return "fail";
-  if (!t.resent && age >= TAP_RESEND_MS) return "resend";
-  return "wait";
+// Each tap carries a number taken from the phone's clock. The screen uses a number once, and only if it is newer than the
+// last one from that same phone (two phones' clocks can differ). So a copy that comes again, by either way, moves nothing
+// and is answered "done", and a tap that comes too late is not used and is answered "late", so the phone can say so.
+export type Judged = "new" | "done" | "late";
+export class TapBook {
+  private used = new Map<string, number[]>();
+  // at: when the phone was pressed, by the screen's own clock (see screenTime); missing from older phone pages
+  judge(phone: string, id: number, at: unknown, now: number): Judged {
+    const used = this.used.get(phone) ?? [];
+    if (used.includes(id)) return "done";
+    if (id <= (used.at(-1) ?? 0) || (typeof at === "number" && now - at > TAP_FAIL_MS)) return "late";
+    this.used.set(phone, [...used, id].slice(-20));
+    return "new";
+  }
 }
+
+// Taps go one at a time, in order: the next waits for the answer to the one before. With no answer a tap is sent again
+// (sooner on the church's own network), and after 3 seconds it fails.
+export const TAP_RESEND_MS = 1000;
+export const TAP_RESEND_LAN_MS = 300;
+export const TAP_FAIL_MS = 3000;
+export interface PendingTap { id: number; key: string; pressedAt: number; sentAt: number }   // sentAt 0: not sent yet
+export function tapDue(t: PendingTap, now: number, resendMs: number): "wait" | "send" | "fail" {
+  if (now - t.pressedAt >= TAP_FAIL_MS) return "fail";
+  return !t.sentAt || now - t.sentAt >= resendMs ? "send" : "wait";
+}
+
+// The screen's clock at a moment on this phone, from the newest time the screen sent. It can only be early by the time
+// that message travelled, so an old tap is never taken for a fresh one.
+export const screenTime = (heard: { screen: number; here: number }, moment: number) => heard.screen + (moment - heard.here);
 
 // The phone's identity for counting phones (kept for the browser session, so a refresh is still one phone)
 export function phoneId(): string {
@@ -122,6 +150,10 @@ export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; 
   const cues = deck.slides.map(slideCue);
   return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items), cues };
 }
+
+// The same news comes by two ways, and the slower one can bring an older slide after a newer one: that one is not used.
+// Much older means the screen's clock was set back, so it counts again.
+export const isOldNews = (newest: number, clock: unknown) => typeof clock === "number" && clock < newest && newest - clock < 10_000;
 
 // The screen window says it is alive every 2 seconds (a small "beat"), and once more when a listener says hello.
 // Nothing for 6 seconds means the screen has gone, and the buttons on phones and other computers stop.

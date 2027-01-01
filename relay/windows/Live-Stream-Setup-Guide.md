@@ -172,7 +172,38 @@ On the days you choose, Sunday at first, the helper opens the Live page. The pag
 
 ---
 
-## Part 7: Rules and limits
+## Part 7: Control the slides from a phone with no internet
+
+Phones and other computers on the church's Wi-Fi can move the slides even when the internet is down. The church computer gives them the remote's page itself.
+
+**Status:** Not tried on a church computer or a real phone yet. Rehearse once before a real Sunday.
+
+### Set it up once
+
+1. Put the **ChurchLive** folder where it will stay, then double-click **Install-Remote.bat** in it. Say **Yes** when Windows asks. It does three things:
+   - Windows lets devices on the same network reach the remote's page (port 8788), and nothing else on this computer;
+   - Chrome lets the church app (and no other site) connect to the helper;
+   - the helper starts when you sign in to Windows.
+2. If the helper's window is not open, double-click **Start-Relay.bat**.
+3. Close Chrome completely and open it again. Open the church app once with internet, so the computer keeps a copy of it.
+
+### Each service
+
+1. Open the slides and the Presenter view. Press **Phone remote**. If it offers **Connect**, press it once.
+2. Connect the phone to the same Wi-Fi and scan the code. On a computer, type the address shown there, then the pairing code.
+3. The phone says **Connected on this Wi-Fi**. On another computer, choose **Open the Presenter view** for the full view. It needs no sign-in.
+
+- The phone says the Wi-Fi has no internet? Choose to stay connected.
+- The page does not open? The phone must not be on the guest Wi-Fi. Some Wi-Fi keeps devices apart: use another router, or a phone's hotspot for both.
+- The code on the computer shows the internet address? The helper is not running: double-click **Start-Relay.bat**.
+- If the church has internet, the remote uses both ways at once. When one stops, the other goes on.
+- Anyone with the pairing code on the same Wi-Fi can move the slides. Press **New code** to send old phones away.
+- Moved the ChurchLive folder? Double-click **Install-Remote.bat** again.
+- To switch it off, double-click **Remove-Remote.bat**. The remote by internet still works.
+
+---
+
+## Part 8: Rules and limits
 
 - Only signed-in church admins can go live. Other users see a message.
 - The stream key must be entered on each computer. It is not shared between computers.

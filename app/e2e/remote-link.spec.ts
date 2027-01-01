@@ -39,7 +39,7 @@ async function openPhone(browser: Browser, relay: Relay, name: string, opts: { c
   }, [opts.clockAhead ?? 0, opts.theme ?? "light"] as const);
   const page = await ctx.newPage();
   await page.goto(`/#remote:${CODE}`);
-  await expect(page.getByText("Connected to the screen")).toBeVisible();
+  await expect(page.getByText("Connected by internet")).toBeVisible();
   return page;
 }
 
@@ -139,7 +139,7 @@ test("the phone hears a closed screen within seconds, catches up on a lost messa
   expect(lost).toBe(true);
 
   await screen.context().close();
-  await expect(phone.getByText("Screen not responding")).toBeVisible({ timeout: 8000 });
+  await expect(phone.getByText("Reconnecting…")).toBeVisible({ timeout: 8000 });
 });
 
 for (const theme of ["light", "dark"]) {

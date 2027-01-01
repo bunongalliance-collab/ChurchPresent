@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNewerCommand, sameOrder, screenAlive, sectionsFor, stateFor, stateKey, tapDue } from "./remote";
+import { isOldNews, deckName, sameOrder, screenAlive, screenTime, sectionsFor, stateFor, stateKey, TAP_RESEND_LAN_MS, TAP_RESEND_MS, TapBook, tapDue } from "./remote";
 import type { ProjDeck, ProjSlide } from "../pages/Projector";
 
 const slide = (label?: string, text = "word"): ProjSlide => ({ rows: [text], label } as ProjSlide);
@@ -77,22 +77,48 @@ describe("stateKey", () => {
   });
 });
 
-describe("command order", () => {
-  it("acts only on a number newer than the last one", () => {
-    expect(isNewerCommand(101, 100)).toBe(true);
-    expect(isNewerCommand(100, 100)).toBe(false);
-    expect(isNewerCommand(99, 100)).toBe(false);
+describe("taps", () => {
+  const tap = { id: 5, key: "next", pressedAt: 1000, sentAt: 0 };
+
+  it("are used once, however often and by whichever way they come", () => {
+    const b = new TapBook();
+    expect(b.judge("a", 100, 0, 10)).toBe("new");
+    expect(b.judge("a", 100, 0, 10)).toBe("done");
+    expect(b.judge("a", 101, 0, 10)).toBe("new");
+    expect(b.judge("a", 100, 0, 10)).toBe("done");   // a copy of an earlier one
+  });
+
+  it("never count as done when they were not used", () => {
+    const b = new TapBook();
+    expect(b.judge("a", 101, 0, 10)).toBe("new");
+    expect(b.judge("a", 100, 0, 10)).toBe("late");   // the lost first tap arrives after the second
+    expect(b.judge("b", 100, 0, 10)).toBe("new");    // another phone, another clock
+    expect(b.judge("a", 102, 5000, 8001)).toBe("late");   // pressed more than 3 seconds ago
+    expect(b.judge("a", 103, 5000, 8000)).toBe("new");
+    expect(b.judge("a", 104, undefined, 99999)).toBe("new");   // an older page sends no time
+  });
+
+  it("are sent at once, again when there is no answer, and given up after 3 seconds", () => {
+    expect(tapDue(tap, 1000, TAP_RESEND_MS)).toBe("send");
+    const sent = { ...tap, sentAt: 1000 };
+    expect(tapDue(sent, 1299, TAP_RESEND_LAN_MS)).toBe("wait");
+    expect(tapDue(sent, 1300, TAP_RESEND_LAN_MS)).toBe("send");
+    expect(tapDue(sent, 1300, TAP_RESEND_MS)).toBe("wait");
+    expect(tapDue(sent, 2000, TAP_RESEND_MS)).toBe("send");
+    expect(tapDue({ ...tap, sentAt: 3900 }, 4000, TAP_RESEND_MS)).toBe("fail");
+    expect(tapDue(tap, 4000, TAP_RESEND_MS)).toBe("fail");   // it waited in line too long
+  });
+
+  it("carry the moment of the press in the screen's own time", () => {
+    expect(screenTime({ screen: 50_000, here: 900 }, 1000)).toBe(50_100);   // the phone's clock is far behind
   });
 });
 
-describe("tap resend", () => {
-  const tap = { id: 1, key: "next", sentAt: 1000, resent: false };
-  it("waits, then resends once after 1 second, then fails after 3 seconds", () => {
-    expect(tapDue(tap, 1500)).toBe("wait");
-    expect(tapDue(tap, 2000)).toBe("resend");
-    expect(tapDue({ ...tap, resent: true }, 2000)).toBe("wait");
-    expect(tapDue({ ...tap, resent: true }, 4000)).toBe("fail");
-    expect(tapDue(tap, 4000)).toBe("fail");
+describe("deckName", () => {
+  it("changes when a word changes, and only then", () => {
+    const a = { slides: [{ rows: ["a"] }] } as never, b = { slides: [{ rows: ["b"] }] } as never;
+    expect(deckName(a)).toBe(deckName(structuredClone(a)));
+    expect(deckName(a)).not.toBe(deckName(b));
   });
 });
 
@@ -111,5 +137,15 @@ describe("presenter on another computer", () => {
     expect(sameOrder([{ title: "A" }, { title: "B" }], [{ title: "B" }, { title: "A" }])).toBe(false);
     expect(sameOrder([{ title: "A" }], [{ title: "A" }, { title: "B" }])).toBe(false);
     expect(sameOrder([{ title: "A" }], [{ title: "C" }])).toBe(false);
+  });
+});
+
+describe("the same news by two ways", () => {
+  it("leaves out an older slide that comes by the slower way, and not the news after the clock was set back", () => {
+    expect(isOldNews(0, 5000)).toBe(false);
+    expect(isOldNews(5000, 4900)).toBe(true);
+    expect(isOldNews(5000, 5000)).toBe(false);
+    expect(isOldNews(3_600_000, 5000)).toBe(false);
+    expect(isOldNews(5000, undefined)).toBe(false);
   });
 });
