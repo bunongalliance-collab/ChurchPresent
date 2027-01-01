@@ -75,3 +75,16 @@ test("NauBrah Live opens offline", async ({ page, context }) => {
   await expect(page).toHaveTitle("NauBrah Live");
   await expect(page.locator(".rc-dock")).toBeVisible({ timeout: 15000 });
 });
+
+// The phone remote's page for the church's own network: the church computer must have it with no internet, as one file
+test("the local phone remote's page is saved on the computer", async ({ page, context }) => {
+  test.setTimeout(120000);
+  await page.goto("/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+  await context.setOffline(true);
+  const html = await page.evaluate(() => fetch("/local/index.html").then((r) => r.text()));
+  expect(html).toContain('name="local-remote"');
+  expect(html).not.toMatch(/<(script|link)[^>]+(src|href)="(https?:|\/)/);   // nothing else to fetch
+});

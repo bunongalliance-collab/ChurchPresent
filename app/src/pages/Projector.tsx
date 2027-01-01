@@ -4,12 +4,13 @@ import { LYRIC_LABEL_INSET, LYRIC_LABEL_PT, SCRIPTURE_PAD_BOTTOM, SLIDE_PAD } fr
 import { groupParagraphs, paragraphEnds, VERSE_SPLIT } from "../lib/richtext";
 import { isHard } from "../lib/hardLines";
 import { slideBackground } from "../lib/background";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isItemBoundary } from "../lib/servicePresentation";
 import Presenter from "./Presenter";
 import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { BEAT_MS, getRemoteCode, isNewerCommand, remoteChannel, REMOTE_CODE_KEY, stateFor, stateKey } from "../lib/remote";
+import { BEAT_MS, deckName, getRemoteCode, remoteChannel, REMOTE_CODE_KEY, stateFor, stateKey, TapBook } from "../lib/remote";
+import { LAN_KEY, lanPort, openScreenLan, type LanInfo, type LanLink } from "../lib/remoteLan";
 import { listenSlideInput } from "../lib/slideInput";
 import { joinLiveChannel, LIVE_KEY, readLocalService } from "../lib/liveService";
 import { drawHoldCard } from "../lib/recorder/holdCards";
@@ -316,8 +317,8 @@ export default function Projector() {
   const lockedRef = useRef(false);
   lockedRef.current = locked;
   latest.current = { index, blackout, waiting, logo, clear, locked };
-  // The newest tap acted on from each phone (their clocks can differ), and the phones heard lately (by their id) for the count in the presenter view
-  const lastCmdId = useRef(new Map<string, number>());
+  // The taps used so far, and the phones heard lately (by their id) for the count in the presenter view
+  const taps = useRef(new TapBook());
   const phoneSeen = useRef(new Map<string, number>());
   const [phones, setPhones] = useState(0);
   const phoneCountNow = () => {
@@ -340,7 +341,18 @@ export default function Projector() {
   // Phone remote: the pairing code (changed from the presenter's "New code"), and when a phone was last heard
   const [remoteCode, setRemoteCode] = useState(getRemoteCode);
   const [phoneAt, setPhoneAt] = useState(0);
+  const phoneAtRef = useRef(0);
+  phoneAtRef.current = phoneAt;
   const remoteRef = useRef<RealtimeChannel | null>(null);
+  // The same remote on the church's own network: the helper on this computer, when it is turned on here
+  const lanRef = useRef<LanLink | null>(null);
+  const [lanOn, setLanOn] = useState(lanPort);
+  const [lan, setLan] = useState<LanInfo | null>(null);
+  const lanInfo = useRef<LanInfo | null>(null);
+  lanInfo.current = lan;
+  const name = useMemo(() => (deck ? deckName(deck) : ""), [deck]);
+  // Everything about the phones that the presenter window shows
+  const phoneInfo = () => ({ phones: phoneCountNow(), phoneAt: phoneAtRef.current, lan: lanInfo.current });
 
   useEffect(() => {
     try { sessionStorage.setItem(INDEX_KEY, String(index)); } catch { /* storage blocked */ }
@@ -381,7 +393,7 @@ export default function Projector() {
         // The program changed before the service began: the new slides, from the first one
         if (m?.type === "deck") { setDeck(loadDeck()); setIndex(0); return; }
         if (!presenter && m?.type === "cmd") act(m.cmd, m.index);
-        if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), ...meta() });
+        if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, ...phoneInfo(), ...meta() });
         // The Sunday agent asks which windows are open. An answer to a message is not slowed down in a covered window, as timers are.
         if (presenter && m?.type === "hello") ch?.postMessage({ type: "presenter" });
         if (!presenter && m?.type === "lock") setLocked(!!m.on);
@@ -391,6 +403,7 @@ export default function Projector() {
           setIndex(m.index); setBlackout(!!m.blackout); setWaiting(!!m.waiting); setLogo(!!m.logo); setClear(!!m.clear);
           setPhoneAt(m.phoneAt ?? 0);
           setLocked(!!m.locked); setPhones(m.phones ?? 0);
+          setLan((was) => (JSON.stringify(was) === JSON.stringify(m.lan ?? null) ? was : m.lan ?? null));
         }
       };
       if (presenter) {
@@ -439,24 +452,24 @@ export default function Projector() {
   useEffect(() => {
     if (presenter) return;
     sender.current.changedAt = Date.now();
-    chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, locked, phones, phoneAt, ...meta() });
-  }, [index, blackout, waiting, logo, clear, locked, phones, phoneAt, presenter]);
+    chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, locked, ...phoneInfo(), ...meta() });
+  }, [index, blackout, waiting, logo, clear, locked, phones, phoneAt, lan, presenter]);
   // Opened by the Sunday agent: onto the projector, full screen, again whenever the projector comes back
   useEffect(() => {
     if (!fills || replaced) return;
     return keepOnProjector(() => readSunday().monitor, (p) => {
       placeRef.current = p;
-      chRef.current?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), phoneAt, ...meta() });
+      chRef.current?.postMessage({ type: "state", ...latest.current, ...phoneInfo(), ...meta() });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fills, replaced]);
   // Coming to the front or going to the background is reported straight away
   useEffect(() => {
     if (presenter) return;
-    const onVis = () => chRef.current?.postMessage({ type: "state", ...latest.current, phones: phoneCountNow(), phoneAt, ...meta() });
+    const onVis = () => chRef.current?.postMessage({ type: "state", ...latest.current, ...phoneInfo(), ...meta() });
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [presenter, phoneAt]);
+  }, [presenter]);
   // The phone count: phones heard in the last minute (each phone says hello about every 3 seconds)
   useEffect(() => {
     if (presenter) return;
@@ -464,17 +477,26 @@ export default function Projector() {
     return () => window.clearInterval(t);
   }, [presenter]);
   // A beat every 2 seconds: phones, other computers and the Live page know this screen is still answering, and where it is
-  const beat = (ch: RealtimeChannel | null) => void ch?.send({ type: "broadcast", event: "beat", payload: { key: stateKey(latest.current) } });
+  const beatNow = () => ({ key: stateKey(latest.current), deck: name, clock: Date.now() });
+  const stateNow = (d: ProjDeck) => ({ ...stateFor(d, latest.current), deck: name, clock: Date.now() });
+  // A channel that is not joined (no internet) would send each message as a web request of its own, which only fails
+  const cast = (ch: RealtimeChannel | null, event: string, payload: object) => { if (ch?.state === "joined") void ch.send({ type: "broadcast", event, payload }); };
   useEffect(() => {
     if (presenter || !deck) return;
-    const t = window.setInterval(() => { beat(remoteRef.current); beat(liveRef.current); }, BEAT_MS);
+    const t = window.setInterval(() => {
+      for (const ch of [remoteRef.current, liveRef.current]) cast(ch, "beat", beatNow());
+      lanRef.current?.send("beat", beatNow());
+    }, BEAT_MS);
     return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presenter, deck]);
   useEffect(() => {
     if (presenter || !deck) return;
-    const payload = stateFor(deck, { index, blackout, waiting, logo, clear, locked });
-    if (remoteRef.current) void remoteRef.current.send({ type: "broadcast", event: "state", payload });
-    if (liveRef.current) void liveRef.current.send({ type: "broadcast", event: "state", payload: { ...payload, ...serviceFields() } });
+    const payload = stateNow(deck);
+    cast(remoteRef.current, "state", payload);
+    lanRef.current?.send("state", payload);
+    cast(liveRef.current, "state", { ...payload, ...serviceFields() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, blackout, waiting, logo, clear, locked, presenter, deck]);
 
   // The running service (Start service on the Program page): while it runs on this computer, this window also sends
@@ -488,11 +510,11 @@ export default function Projector() {
   }, []);
   useEffect(() => {
     if (presenter || !deck || replaced || !liveChurch) return;
-    const sendState = (lc: RealtimeChannel) => void lc.send({ type: "broadcast", event: "state", payload: { ...stateFor(deck, latest.current), ...serviceFields() } });
+    const sendState = (lc: RealtimeChannel) => cast(lc, "state", { ...stateNow(deck), ...serviceFields() });
     const leave = joinLiveChannel(
       liveChurch,
       // A Live page that joins asks for the current state, and gets it at once. One that has it only needs a beat.
-      (lc) => { lc.on("broadcast", { event: "hello" }, ({ payload }) => ((payload as { have?: boolean } | undefined)?.have ? beat(lc) : sendState(lc))); },
+      (lc) => { lc.on("broadcast", { event: "hello" }, ({ payload }) => ((payload as { have?: boolean } | undefined)?.have ? cast(lc, "beat", beatNow()) : sendState(lc))); },
       (lc) => { liveRef.current = lc; sendState(lc); },
     );
     return () => { liveRef.current = null; leave(); };
@@ -500,53 +522,64 @@ export default function Projector() {
 
   // A new pairing code made in the presenter window reaches this window through storage
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => { if (e.key === REMOTE_CODE_KEY && e.newValue) setRemoteCode(e.newValue); };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === REMOTE_CODE_KEY && e.newValue) setRemoteCode(e.newValue);
+      if (e.key === LAN_KEY) setLanOn(lanPort());   // turned on in the presenter's Phone remote panel
+    };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  // Phone remote: the audience window joins the pairing code's channel, acts on the phone's commands and
-  // answers its hello with the current state. Needs internet; without it the keys and presenter still work.
+  // Phone remote: the audience window acts on the phone's commands and answers its hello with the current state. It
+  // listens on two ways, and answers by the way the message came: the pairing code's channel (needs internet), and this
+  // computer's helper for the church's own network. Without both, the keys and the presenter still work.
   useEffect(() => {
-    const sb = supabase;
-    if (presenter || !deck || !sb || replaced) return;
-    const rc = sb.channel(remoteChannel(remoteCode), { config: { broadcast: { self: false } } });
-    const sendState = () => void rc.send({ type: "broadcast", event: "state", payload: stateFor(deck, latest.current) });
-    rc.on("broadcast", { event: "cmd" }, ({ payload }) => {
-      const p = payload as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean; role?: string };
-      if (p.role !== "presenter") {
-        setPhoneAt(Date.now());
-        if (p.phone) phoneSeen.current.set(p.phone, Date.now());
-      }
+    if (presenter || !deck || replaced) return;
+    const heard = (phone?: string) => { setPhoneAt(Date.now()); if (phone) phoneSeen.current.set(phone, Date.now()); };
+    const onMessage = (event: string, payload: unknown, answer: (event: string, payload: object) => void) => {
+      const p = (payload ?? {}) as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean; role?: string; at?: number; have?: boolean };
+      // A Recorder or the OBS lower third ("follower") and a presenter on another computer are not phones
+      if (p.role !== "follower" && p.role !== "presenter") heard(p.phone);
+      // The full state is large, so it is sent only to a listener that does not have it yet
+      if (event === "hello") { if (p.have) answer("beat", beatNow()); else answer("state", stateNow(deck)); return; }
+      if (event !== "cmd") return;
       const id = typeof p.id === "number" ? p.id : 0;
       // The lock switch of a presenter on another computer (it is not a tap, so it works while the screen is locked)
-      if (p.cmd === "lock") { setLocked(!!p.on); void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: !!p.on } }); return; }
-      // Every tap is answered, even a repeat, so the phone knows it arrived. A locked screen answers "locked" and does nothing.
+      if (p.cmd === "lock" && p.role === "presenter") { setLocked(!!p.on); answer("ack", { id, locked: !!p.on }); return; }
+      // Every tap is answered, so the phone knows what became of it: used (now or before), too late, or locked.
       // The lock is for phones: a presenter on another computer keeps working.
-      if (lockedRef.current && p.role !== "presenter") {
-        void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: true } });
-        return;
-      }
-      if (typeof p.cmd === "string" && (!id || isNewerCommand(id, lastCmdId.current.get(p.phone ?? "") ?? 0))) {
-        if (id) lastCmdId.current.set(p.phone ?? "", id);
-        actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
-      }
-      void rc.send({ type: "broadcast", event: "ack", payload: { id, locked: false } });
-    });
-    // A Recorder or the OBS lower third ("follower") also says hello: answer it, but it is not a phone
-    rc.on("broadcast", { event: "hello" }, ({ payload }) => {
-      const p = payload as { role?: string; phone?: string; have?: boolean } | undefined;
-      if (p?.role !== "follower" && p?.role !== "presenter") {
-        setPhoneAt(Date.now());
-        if (p?.phone) phoneSeen.current.set(p.phone, Date.now());
-      }
-      // The full state goes to everyone, so it is sent only to a listener that does not have it yet
-      if (p?.have) beat(rc); else sendState();
-    });
-    rc.subscribe((status) => { if (status === "SUBSCRIBED") sendState(); });
-    remoteRef.current = rc;
-    return () => { remoteRef.current = null; void sb.removeChannel(rc); };
-  }, [deck, presenter, remoteCode, replaced]);
+      if (lockedRef.current && p.role !== "presenter") { answer("ack", { id, locked: true }); return; }
+      const judged = id ? taps.current.judge(p.phone ?? "", id, p.at, Date.now()) : "new";
+      if (judged === "new" && typeof p.cmd === "string") actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
+      answer("ack", { id, locked: false, ...(judged === "late" ? { late: true } : {}) });
+    };
+
+    const sb = supabase;
+    const rc = sb?.channel(remoteChannel(remoteCode), { config: { broadcast: { self: false } } });
+    if (rc) {
+      const answer = (event: string, payload: object) => cast(rc, event, payload);
+      for (const event of ["cmd", "hello"]) rc.on("broadcast", { event }, ({ payload }) => onMessage(event, payload, answer));
+      rc.subscribe((status) => { if (status === "SUBSCRIBED") answer("state", stateNow(deck)); });
+      remoteRef.current = rc;
+    }
+    const helper = lanOn ? openScreenLan({
+      code: () => remoteCode,
+      onInfo: setLan,
+      onJoin: () => helper?.send("state", stateNow(deck)),
+      onEvent: (event, payload, from) => {
+        // A presenter on another computer shows the same slides, so it asks for them
+        if (event === "deck") helper?.send("deck", { name, deck }, from);
+        else onMessage(event, payload, (e, p) => helper?.send(e, p, from));
+      },
+    }) : null;
+    lanRef.current = helper;
+    return () => {
+      remoteRef.current = null; lanRef.current = null;
+      helper?.close();
+      if (sb && rc) void sb.removeChannel(rc);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck, presenter, remoteCode, replaced, lanOn]);
 
   // The Exit button shows for 3 seconds after the mouse moves or the screen is touched
   const [showExit, setShowExit] = useState(false);
@@ -581,7 +614,7 @@ export default function Projector() {
   if (presenter) {
     // The lock switch and the phone count: the screen window holds them and tells this window
     const sendLock = (on: boolean) => chRef.current?.postMessage({ type: "lock", on });
-    return <Presenter deck={deck} state={{ index, blackout, waiting, logo, clear }} connected={connected} send={send} phoneAt={phoneAt} locked={locked} phones={phones} onLock={sendLock} />;
+    return <Presenter deck={deck} state={{ index, blackout, waiting, logo, clear }} connected={connected} send={send} phoneAt={phoneAt} locked={locked} phones={phones} onLock={sendLock} lan={lan} />;
   }
 
   if (blackout) {

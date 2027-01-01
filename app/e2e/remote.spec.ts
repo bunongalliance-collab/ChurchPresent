@@ -25,7 +25,7 @@ test("a phone controls the screen window", async ({ browser }) => {
   const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const phone = await phoneCtx.newPage();
   await phone.goto(`/#remote:${CODE}`);
-  await expect(phone.getByText("Connected to the screen")).toBeVisible({ timeout: 20000 });
+  await expect(phone.getByText("Connected by internet")).toBeVisible({ timeout: 20000 });
   await expect(phone.locator(".rm-text")).toHaveText("Welcome");
   await expect(phone.locator(".rm-next")).toContainText("Hymn line one");
 

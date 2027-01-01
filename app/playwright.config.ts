@@ -7,7 +7,7 @@ export default defineConfig({
   testIgnore: "offline/**",
   use: { baseURL: "http://localhost:5173" },
   webServer: {
-    command: "npm run dev -- --port 5173 --strictPort",
+    command: "npm run build:local && npm run dev -- --port 5173 --strictPort",
     url: "http://localhost:5173",
     reuseExistingServer: true,
   },
