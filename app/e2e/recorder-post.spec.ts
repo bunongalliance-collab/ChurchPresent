@@ -43,7 +43,7 @@ async function record(page: Page) {
   await pickSlate(page, "No slate");
   await page.waitForTimeout(2500);
   await page.getByRole("button", { name: "Stop recording" }).first().click();
-  await expect(page.getByText("Recording saved")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved/ }).last()).toBeVisible();
 }
 const inView = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().evaluate((e) => {
   const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
@@ -62,7 +62,6 @@ test.describe("on the church computer", () => {
     await record(page);
     await page.waitForTimeout(5500);                       // the message waits for an answer
     expect(await inView(page, "Post to Facebook")).toBe(true);
-    expect(await inView(page, "Not now")).toBe(true);
     await expect(page.getByText("One tap makes it public on Test Church Page.")).toBeVisible();
     expect(h.files).toHaveLength(0);                       // nothing leaves before the tap
     await page.screenshot({ path: test.info().outputPath("saved.png") });
@@ -88,13 +87,11 @@ test.describe("on the church computer", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Not now keeps a button in the message row, and a new recording can run while one uploads", async ({ page }) => {
+  test("the offer stays in its row until it is used, and a new recording can run while one uploads", async ({ page }) => {
     const h = newHelper({ posts: [post({ state: "uploading", done: 1e9, total: 4e9 })] });
     await open(page, h);
     await expect(page.getByText(/Step 2 of 3/)).toBeVisible();
     await record(page);
-    await page.getByRole("button", { name: "Not now" }).click();
-    await expect(page.getByText("Recording saved")).toHaveCount(0);
     expect(h.files).toHaveLength(0);
     await page.getByRole("button", { name: "Post to Facebook" }).click();
     await expect.poll(() => h.files.length).toBe(1);
@@ -146,7 +143,6 @@ test.describe("on the church computer", () => {
     await record(page);
     const path = test.info().outputPath("John 3-16 - Pastor.mp4");
     await (await saved).saveAs(path);
-    await page.getByRole("button", { name: "Not now" }).click();
     await page.reload();                                   // the offer after Stop is gone now
     await expect(page.getByRole("button", { name: "Post to Facebook" })).toHaveCount(0);
 
@@ -181,7 +177,6 @@ test.describe("on the church computer", () => {
     await record(page);
     const path = test.info().outputPath("a.mp4");
     await (await saved).saveAs(path);
-    await page.getByRole("button", { name: "Not now" }).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const box = page.getByRole("region", { name: "Post recordings" });
     await box.getByLabel("Saved recording").setInputFiles(path);
@@ -195,7 +190,8 @@ test.describe("on the church computer", () => {
     await open(page, newHelper({ down: true }));
     await record(page);
     await expect(page.getByText("start the helper program on this computer")).toBeVisible();
-    await expect(page.getByText("Recording saved")).toHaveCount(0, { timeout: 8000 });
+    await page.getByRole("button", { name: "Close message" }).click();
+    await expect(page.locator(".st-msgs")).toHaveCount(0);
   });
 
   test("an editor is not offered posting", async ({ page }) => {
@@ -214,5 +210,6 @@ test("a phone is not offered posting", async ({ page, isMobile }) => {
   await record(page);
   await expect(page.getByRole("button", { name: "Post to Facebook" })).toHaveCount(0);
   await expect(page.getByText("helper program")).toHaveCount(0);
-  await expect(page.getByText("Recording saved")).toHaveCount(0, { timeout: 8000 });
+  await page.getByRole("button", { name: "Close message" }).click();
+  await expect(page.locator(".st-msgs")).toHaveCount(0);
 });
