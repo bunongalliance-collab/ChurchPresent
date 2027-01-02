@@ -119,7 +119,7 @@ export function textSlides(rows: Row[], o: BuildOptions): ProjSlide[] {
 }
 
 // ---------- Songs ----------
-const songLabel = (number: string, title: string) => `${number ? `${number}. ` : ""}${title}`;
+export const songLabel = (number: string, title: string) => `${number ? `${number}. ` : ""}${title}`;
 
 // A song's lyrics as slides, with the Lyric page's rules (70 pt, left-aligned, padded, split at verse boundaries)
 function lyricSlides(song: SongData, o: BuildOptions): ProjSlide[] {
@@ -135,6 +135,10 @@ function lyricSlides(song: SongData, o: BuildOptions): ProjSlide[] {
     ...(look.bg ? { bg: look.bg } : {}), ...(look.fg ? { fg: look.fg } : {}),
   }));
 }
+
+// A song on its own: its title, then its lyrics (a song added during the service)
+export const songSlides = (song: SongData, o: BuildOptions): ProjSlide[] =>
+  [...textSlides([{ text: songLabel(song.number, song.title), kind: "title" }], o), ...lyricSlides(song, o)];
 
 function songItemSlides(it: ProgItem, r: Resources, o: BuildOptions, warn: string[], name: string): ProjSlide[] {
   if (!it.subs.length) {

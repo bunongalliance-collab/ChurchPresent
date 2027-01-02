@@ -122,5 +122,6 @@ export function headline(checks: Check[]): string {
   return checks.some((c) => c.mark === "wait") ? "Getting ready…" : "Ready to record";
 }
 
-// New slides only before anything has been shown: on the first slide, with nothing recording or live
-export const mayRebuild = (o: { busy: boolean; index: number | null }) => !o.busy && (o.index === null || o.index === 0);
+// New slides only before anything has been shown: on the first slide, with nothing recording or live, and no song added
+// to these slides by hand (new ones would be without it)
+export const mayRebuild = (o: { busy: boolean; index: number | null; added?: boolean }) => !o.busy && !o.added && (o.index === null || o.index === 0);

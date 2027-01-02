@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { withAdded } from "../lib/addSong";
+import { songsByIds } from "../lib/serviceSongs";
+import type { ServiceSong } from "../lib/offlineCache";
 import { supabase } from "../lib/supabase";
 import { useChurch } from "../lib/church";
 import { loadProgramData } from "../lib/programList";
@@ -51,11 +54,30 @@ export default function RemotePresenter() {
   const church = churchState.current?.status === "active" ? churchState.current.id : null;
   const [typed, setTyped] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [deck, setDeck] = useState<ProjDeck | null>(null);
+  const [planned, setDeck] = useState<ProjDeck | null>(null);   // the program's slides, before any song was added
   const [problem, setProblem] = useState("");
   const [loading, setLoading] = useState(false);
   // Joined once the program is loaded: the screen's state comes in, commands go out
-  const { state: shot, connected, online, link, send, failed } = useRemoteLink(deck && code.length === CODE_LEN ? code : "", "presenter");
+  const { state: shot, connected, online, link, send, failed, stale, add } = useRemoteLink(planned && code.length === CODE_LEN ? code : "", "presenter");
+
+  // Songs added during the service: the same songs at the same places. Their words come from the database, again after a
+  // few seconds when that fails.
+  const [songs, setSongs] = useState<ServiceSong[]>([]);
+  const [again, setAgain] = useState(0);
+  const wanted = [...new Set((shot?.items ?? []).flatMap((it) => (it.added ? [it.added.song] : [])))];
+  const missing = wanted.filter((id) => !songs.some((s) => s.id === id)).join(",");
+  useEffect(() => {
+    if (!missing) return;
+    let gone = false;
+    void songsByIds(missing.split(",")).catch(() => []).then((got) => { if (!gone && got.length) setSongs((was) => [...was, ...got]); });
+    const t = window.setTimeout(() => setAgain((n) => n + 1), 5000);
+    return () => { gone = true; window.clearTimeout(t); };
+  }, [missing, again]);
+  const order = JSON.stringify(shot?.items.map((it) => it.added ?? 0) ?? []);
+  const withSongs = useMemo(() => (planned && shot ? withAdded(planned, shot.items, songs) : planned),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [planned, order, songs]);
+  const deck = withSongs ?? planned;
 
   // Load the program on the screen (again on "Try again")
   useEffect(() => {
@@ -102,18 +124,23 @@ export default function RemotePresenter() {
   if (!deck) return <div className="projector-message" role="status">Loading the program…</div>;
 
   const items = deck.outline?.length ? deck.outline : [{ title: "Slides", first: 0, count: deck.slides.length }];
+  // Until the added song's slides are here, a jump would land on another slide than the one pressed
+  const behind = !withSongs;
   const mismatch = !!shot && !sameOrder(shot.items, items);
   const index = Math.min(Math.max(shot?.index ?? 0, 0), deck.slides.length - 1);
   const notice = !online ? "No internet on this computer. The buttons are off until it is back."
     : link === "failed" ? "Could not join the connection to the operator's screen. Check the internet, then reload this page."
+    : missing ? "Loading the song that was added. The slides here may differ from the screen until then."
+    : stale ? "The order has just changed. Look at it, then press again."
     : failed ? "The screen did not answer. Check that its window is open, then press again."
     : mismatch ? "The order on this computer differs from the screen. Check the program before presenting." : "";
   return (
     <Presenter
+      add={add}
       deck={deck}
       state={{ index, blackout: shot?.blackout ?? false, waiting: shot?.waiting ?? false, logo: shot?.logo ?? false, clear: shot?.clear ?? false }}
       connected={connected}
-      send={(cmd, arg) => send(cmd, { index: arg })}
+      send={(cmd, arg) => { if (!(behind && cmd === "goto")) send(cmd, { index: arg }); }}
       locked={shot?.locked ?? false}
       onLock={(on) => send("lock", { on })}
       remote={{ code, notice }}

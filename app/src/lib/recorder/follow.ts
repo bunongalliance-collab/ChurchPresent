@@ -99,7 +99,7 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
     const sb = supabase;
     if (!sb || (!pairing && !service)) return;
     let seen = 0;
-    let key = "";   // where the screen was in the last full state
+    let key = "", deck = "";   // where the screen was in the last full state, and its slides
     let ch: RealtimeChannel | null = null;
     // role: the screen window answers, but does not count this as a phone in the presenter's panel.
     // have: the full state is here already, so a beat is answer enough.
@@ -108,7 +108,7 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
       on.on("broadcast", { event: "state" }, ({ payload }) => {
         const s = payload as RemoteState;
         seen = Date.now();
-        key = stateKey(s);
+        key = stateKey(s); deck = s.deck ?? "";
         setConnected(true);
         setScreen({ index: s.index ?? 0, blackout: !!s.blackout, waiting: !!s.waiting, logo: !!s.logo });
         setOutline(s.items);
@@ -118,8 +118,9 @@ export function useFollowPresenter(mode: FollowMode, code: string, churchId = ""
         setPresenter(p.serviceDate || p.title ? { title: p.title ?? "", serviceDate: p.serviceDate ?? "" } : null);
       });
       on.on("broadcast", { event: "beat" }, ({ payload }) => {
-        const now = (payload as { key?: string }).key;
-        if (now && now !== key) { hello(false); return; }   // a message was missed: ask for the full state
+        const now = payload as { key?: string; deck?: string };
+        // A message was missed, or the slides were changed (a song was added): ask for the full state
+        if ((now.key && now.key !== key) || (typeof now.deck === "string" && now.deck !== deck)) { hello(false); return; }
         seen = Date.now();
         if (key) setConnected(true);
       });

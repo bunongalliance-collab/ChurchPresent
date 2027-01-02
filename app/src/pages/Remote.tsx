@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AddedNote, AddSongPicker } from "../components/AddSong";
 import { cleanCode } from "../lib/recorder/follow";
 import { supabase } from "../lib/supabase";
 import { useRemoteLink } from "../lib/useRemoteLink";
@@ -14,7 +15,9 @@ const codeFromHash = () => cleanCode(window.location.hash.split(":")[1] || "");
 export default function Remote({ lan }: { lan?: string }) {
   const code = codeFromHash();
   const [showList, setShowList] = useState(false);
-  const { state, connected, online, send, signalOf, failed, late, via, refused } = useRemoteLink(code.length === 8 ? code : "", undefined, lan);
+  const [adding, setAdding] = useState(false);
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const { state, connected, online, send, signalOf, failed, late, stale, via, refused, add } = useRemoteLink(code.length === 8 ? code : "", undefined, lan);
 
   // Keep the phone awake while it is the remote (where the browser allows it)
   useEffect(() => {
@@ -44,12 +47,22 @@ export default function Remote({ lan }: { lan?: string }) {
   const item = state?.items[at];
   const cue = state?.cues?.[state.index];
   const mode = state ? (state.blackout ? "Black screen" : state.logo ? "Logo screen" : state.waiting ? "Welcome screen" : state.clear ? "Text cleared" : "") : "";
-  const trouble = !online && !lan ? "No internet on this phone" : locked ? "Locked by the presenter" : late ? "That tap came too late and was not used. Check the slide, then tap again." : failed ? "The screen did not answer. Try again." : "";
+  const blocked = !online && !lan ? "No internet on this phone" : locked ? "Locked by the presenter" : "";
+  const trouble = blocked || (stale ? "The list has just changed. Look at it, then tap again." : late ? "That tap came too late and was not used. Check the slide, then tap again." : failed ? "The screen did not answer. Try again." : "");
   const status = connected ? (via === "lan" ? "Connected on this Wi-Fi" : "Connected by internet") : !online && !lan ? "Not connected" : state ? "Reconnecting…" : "Looking for the screen…";
   const toggle = (on: boolean | undefined, cmd: string, label: string, key: string) => (
     <button type="button" className={`rm-mode${on ? " on" : ""}${signalClass(cmd)}`} aria-pressed={!!on} onClick={() => tap(cmd)} disabled={!canSend} aria-keyshortcuts={key}>{label}</button>
   );
 
+  if (state && add && adding) {
+    const close = () => { setAdding(false); requestAnimationFrame(() => addBtn.current?.focus()); };
+    return (
+      <main className="rm rm-adding">
+        <div className="rm-bar" role="status">{blocked || (connected ? "" : status)}</div>
+        <AddSongPicker link={add} items={state.items} index={state.index} ready={canSend} onClose={close} />
+      </main>
+    );
+  }
   return (
     <main className={`rm${showList ? " rm-listing" : ""}`}>
       {/* Always on the page, so a screen reader announces the words when they appear */}
@@ -90,17 +103,22 @@ export default function Remote({ lan }: { lan?: string }) {
         </section>
       )}
 
-      {state && state.items.length > 1 && (
+      {state && add && <AddedNote link={add} items={state.items} ready={canSend} onShow={(first) => tap("goto", first)} />}
+
+      {state && (state.items.length > 1 || add) && (
         <section className="rm-items">
-          <button type="button" className="rm-list-toggle" aria-expanded={showList} onClick={() => setShowList((v) => !v)}>
-            {showList ? "Hide the order of worship" : "Jump to an item"}
-          </button>
+          <div className={add ? "rm-tools" : undefined}>
+            <button type="button" className="rm-list-toggle" aria-expanded={showList} aria-label={showList ? "Hide the order of worship" : undefined} onClick={() => setShowList((v) => !v)}>
+              {showList ? add ? "Hide the list" : "Hide the order of worship" : "Jump to an item"}
+            </button>
+            {add && <button type="button" ref={addBtn} className="rm-list-toggle" onClick={() => setAdding(true)} disabled={!canSend}>Add a song</button>}
+          </div>
           {showList && (
             <ol>
               {state.items.map((it, i) => (
                 <li key={i}>
                   <button type="button" className={`rm-item${i === at ? " current" : ""}${signalClass(`goto:${it.first}`)}`} aria-current={i === at ? "true" : undefined} onClick={() => tap("goto", it.first)} disabled={!canSend}>
-                    <span>{it.title}</span><small>{it.count} slide{it.count === 1 ? "" : "s"}</small>
+                    <span>{it.title}{it.added && <> <em className="ads-tag">Added</em></>}</span><small>{it.count} slide{it.count === 1 ? "" : "s"}</small>
                   </button>
                 </li>
               ))}

@@ -11,7 +11,9 @@ import { supabase } from "../lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { BEAT_MS, deckName, getRemoteCode, remoteChannel, REMOTE_CODE_KEY, stateFor, stateKey, TapBook } from "../lib/remote";
 import { LAN_KEY, lanPort, openScreenLan, type LanInfo, type LanLink } from "../lib/remoteLan";
-import { listenSlideInput } from "../lib/slideInput";
+import { insertSong, placeFor, removeSong, stillUnseen, type AddLink, type Found } from "../lib/addSong";
+import { openSongBook, type SongBook } from "../lib/serviceSongs";
+import { isTyping, listenSlideInput } from "../lib/slideInput";
 import { joinLiveChannel, LIVE_KEY, readLocalService } from "../lib/liveService";
 import { drawHoldCard } from "../lib/recorder/holdCards";
 
@@ -47,6 +49,7 @@ export interface ProjSlide {
   cats?: ("item" | "detail" | "name")[]; // what each row is, for service slides' sizes (deck.sizes)
 }
 export interface ProjDeck {
+  service?: boolean;    // made from a program: songs can be added while it runs (lib/addSong.ts)
   font: string;
   size: number;
   bg: string;
@@ -67,7 +70,8 @@ export interface ProjDeck {
 }
 // item and detail: the Program Order title and sub-items, kept apart for the Recorder's lower third
 // label: the item name in the program's language, when it differs from the English name
-export interface DeckItem { title: string; first: number; count: number; item?: string; detail?: string; label?: string }
+// added: a song added while the service runs: which song, and a name for this one time it was added
+export interface DeckItem { title: string; first: number; count: number; item?: string; detail?: string; label?: string; added?: { song: string; key: string } }
 
 export const PROJECTOR_KEY = "lyricsDeck";
 
@@ -118,6 +122,9 @@ function lineNodes(segs: Seg[], numColor: string | null) {
 }
 
 const INDEX_KEY = "projectorIndex";
+// The added songs that were not on the screen yet, so Undo is still there after the screen window is opened again
+const UNSEEN_KEY = "projectorUnseen";
+const readUnseen = (): string[] => { try { const v = JSON.parse(localStorage.getItem(UNSEEN_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 // The image for the Logo screen, chosen in the presenter window (a data URL kept in this browser)
 export const LOGO_KEY = "projectorLogo";
 const CHURCH_NAME = "Montagnard Bunong Alliance Church";
@@ -310,13 +317,14 @@ export default function Projector() {
   connectedRef.current = connected;
   const lastSeen = useRef(0);
   const chRef = useRef<BroadcastChannel | null>(null);
-  const latest = useRef({ index, blackout, waiting, logo, clear, locked: false });
+  const [unseen, setUnseen] = useState(readUnseen);
+  const latest = useRef({ index, blackout, waiting, logo, clear, locked: false, unseen });
   // Phone remote lock: while on, the screen ignores phone taps (the presenter's own keys still work). Not kept after
   // the screen window closes, so a new service starts unlocked.
   const [locked, setLocked] = useState(false);
   const lockedRef = useRef(false);
   lockedRef.current = locked;
-  latest.current = { index, blackout, waiting, logo, clear, locked };
+  latest.current = { index, blackout, waiting, logo, clear, locked, unseen };
   // The taps used so far, and the phones heard lately (by their id) for the count in the presenter view
   const taps = useRef(new TapBook());
   const phoneSeen = useRef(new Map<string, number>());
@@ -350,7 +358,18 @@ export default function Projector() {
   const [lan, setLan] = useState<LanInfo | null>(null);
   const lanInfo = useRef<LanInfo | null>(null);
   lanInfo.current = lan;
+  // The slides and the place in them, as they are now and not as they were last drawn: a tap and a song can come in the
+  // same instant. New slides never close the channels below, so phones stay connected when a song is added.
+  const here = useRef({ deck, index });
+  const open = !!deck;
+  const move = useCallback((to: number | ((i: number) => number)) => {
+    here.current.index = typeof to === "number" ? to : to(here.current.index);
+    setIndex(here.current.index);
+  }, []);
+  const swap = useCallback((next: ProjDeck | null, index: number) => { here.current.deck = next; setDeck(next); move(index); }, [move]);
   const name = useMemo(() => (deck ? deckName(deck) : ""), [deck]);
+  const nameRef = useRef(name);
+  nameRef.current = name;
   // Everything about the phones that the presenter window shows
   const phoneInfo = () => ({ phones: phoneCountNow(), phoneAt: phoneAtRef.current, lan: lanInfo.current });
 
@@ -360,17 +379,17 @@ export default function Projector() {
 
   // Both windows listen on one channel. The audience window acts on commands; the presenter window sends them.
   useEffect(() => {
-    if (!deck || replaced) return;
-    const total = deck.slides.length;
+    if (!open || replaced) return;
     // Moving to a slide brings the words back and leaves any special screen
     const show = () => { setBlackout(false); setWaiting(false); setLogo(false); setClear(false); };
     const act = (cmd: string, arg?: number) => {
+      const total = here.current.deck?.slides.length ?? 1;
       switch (cmd) {
-        case "goto": { const to = Math.max(0, Math.min(total - 1, arg ?? 0)); jumpTo(to); setIndex(to); show(); break; }
-        case "next": setIndex((i) => Math.min(total - 1, i + 1)); show(); break;
-        case "prev": setIndex((i) => Math.max(0, i - 1)); show(); break;
-        case "first": jumpTo(0); setIndex(0); show(); break;
-        case "last": jumpTo(total - 1); setIndex(total - 1); show(); break;
+        case "goto": { const to = Math.max(0, Math.min(total - 1, arg ?? 0)); jumpTo(to); move(to); show(); break; }
+        case "next": move((i) => Math.min(total - 1, i + 1)); show(); break;
+        case "prev": move((i) => Math.max(0, i - 1)); show(); break;
+        case "first": jumpTo(0); move(0); show(); break;
+        case "last": jumpTo(total - 1); move(total - 1); show(); break;
         case "blackout": setBlackout((b) => !b); break;
         case "waiting": setWaiting((w) => !w); break;
         case "logo": setLogo((v) => !v); break;
@@ -391,7 +410,13 @@ export default function Projector() {
           return;
         }
         // The program changed before the service began: the new slides, from the first one
-        if (m?.type === "deck") { setDeck(loadDeck()); setIndex(0); return; }
+        if (m?.type === "deck") { swap(loadDeck(), 0); return; }
+        // A song was added or taken out: the new slides, on the same slide. They come in the message, because another
+        // window can read the saved copy a moment too early.
+        if (presenter && m?.type === "slides") { swap(m.deck, m.index); return; }
+        if (presenter && m?.type === "found") setFound(m);
+        if (!presenter && m?.type === "find") ch?.postMessage({ type: "found", ...findRef.current(String(m.q ?? "")) });
+        if (!presenter && m?.type === "cmd" && (m.cmd === "add" || m.cmd === "undo")) { changeRef.current(m.cmd, m); return; }
         if (!presenter && m?.type === "cmd") act(m.cmd, m.index);
         if (!presenter && m?.type === "hello") ch?.postMessage({ type: "state", ...latest.current, ...phoneInfo(), ...meta() });
         // The Sunday agent asks which windows are open. An answer to a message is not slowed down in a covered window, as timers are.
@@ -400,7 +425,7 @@ export default function Projector() {
         if (presenter && m?.type === "state") {
           lastSeen.current = Date.now();
           setConnected(true);
-          setIndex(m.index); setBlackout(!!m.blackout); setWaiting(!!m.waiting); setLogo(!!m.logo); setClear(!!m.clear);
+          move(m.index); setUnseen((was) => (String(was) === String(m.unseen ?? []) ? was : m.unseen ?? [])); setBlackout(!!m.blackout); setWaiting(!!m.waiting); setLogo(!!m.logo); setClear(!!m.clear);
           setPhoneAt(m.phoneAt ?? 0);
           setLocked(!!m.locked); setPhones(m.phones ?? 0);
           setLan((was) => (JSON.stringify(was) === JSON.stringify(m.lan ?? null) ? was : m.lan ?? null));
@@ -418,6 +443,7 @@ export default function Projector() {
       }
     }
     const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e)) return;
       if (e.key === "f" || e.key === "F") {
         if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen();
@@ -446,14 +472,55 @@ export default function Projector() {
       ch?.close();
       chRef.current = null;
     };
-  }, [deck, presenter, replaced, jumpTo]);
+  }, [open, presenter, replaced, jumpTo, move, swap]);
+
+  // Adding a song to the running service. This window holds the slides, so it finds the song, puts it behind the item on
+  // the screen and tells every other window. The slide on the screen never moves.
+  const bookRef = useRef<SongBook | null>(null);
+  const [found, setFound] = useState<Found | null>(null);   // presenter window: the screen's answer to a search
+  const findRef = useRef<(q: string) => Found>(() => ({ q: "", songs: "loading", hits: [] }));
+  findRef.current = (q) => bookRef.current?.find(q) ?? { q, songs: "loading", hits: [] };
+  // False when nothing could be done: the person is then told to try again
+  const changeRef = useRef<(cmd: string, p: { song?: string; key?: string }) => boolean>(() => false);
+  changeRef.current = (cmd, p) => {
+    const { deck: now, index: at } = here.current;
+    if (!now?.service || !now.outline) return false;
+    const waiting = stillUnseen(now.outline, latest.current.unseen, at);
+    let next: { deck: ProjDeck; index: number } | null = null, left = waiting;
+    if (cmd === "add") {
+      // Already added and not sung yet: a second tap, or a try again after a lost answer, never adds it twice
+      if (now.outline.some((it) => it.added && it.added.song === p.song && waiting.includes(it.added.key))) return true;
+      const song = bookRef.current?.get(String(p.song)), key = Math.random().toString(36).slice(2, 10);
+      const more = song && insertSong(now, placeFor(now.outline, at), song, key);
+      if (more) { next = { deck: more, index: at }; left = [...waiting, key]; }
+    } else {
+      if (!waiting.includes(String(p.key))) return true;   // undone before, or it has been on the screen
+      next = removeSong(now, String(p.key), at);
+      left = waiting.filter((k) => k !== p.key);
+    }
+    if (!next) return false;
+    // The saved copy is what a window opened later shows, so a song that can't be kept is not added
+    try { localStorage.setItem(PROJECTOR_KEY, JSON.stringify(next.deck)); } catch { return false; }
+    latest.current = { ...latest.current, unseen: left };
+    setUnseen(left);
+    swap(next.deck, next.index);
+    chRef.current?.postMessage({ type: "slides", ...next });
+    return true;
+  };
+  // Once it has been on the screen, an added song is part of the service and Undo goes away
+  useEffect(() => {
+    if (presenter) return;
+    const left = stillUnseen(deck?.outline ?? [], unseen, index);
+    if (left.length !== unseen.length) { setUnseen(left); return; }
+    try { localStorage.setItem(UNSEEN_KEY, JSON.stringify(unseen)); } catch { /* storage blocked */ }
+  }, [deck, index, unseen, presenter]);
 
   // The audience window tells the presenter window (and a paired phone) where it is
   useEffect(() => {
     if (presenter) return;
     sender.current.changedAt = Date.now();
-    chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, locked, ...phoneInfo(), ...meta() });
-  }, [index, blackout, waiting, logo, clear, locked, phones, phoneAt, lan, presenter]);
+    chRef.current?.postMessage({ type: "state", index, blackout, waiting, logo, clear, locked, unseen, ...phoneInfo(), ...meta() });
+  }, [index, blackout, waiting, logo, clear, locked, unseen, phones, phoneAt, lan, presenter]);
   // Opened by the Sunday agent: onto the projector, full screen, again whenever the projector comes back
   useEffect(() => {
     if (!fills || replaced) return;
@@ -477,27 +544,27 @@ export default function Projector() {
     return () => window.clearInterval(t);
   }, [presenter]);
   // A beat every 2 seconds: phones, other computers and the Live page know this screen is still answering, and where it is
-  const beatNow = () => ({ key: stateKey(latest.current), deck: name, clock: Date.now() });
-  const stateNow = (d: ProjDeck) => ({ ...stateFor(d, latest.current), deck: name, clock: Date.now() });
+  const beatNow = () => ({ key: stateKey(latest.current), deck: nameRef.current, clock: Date.now() });
+  const stateNow = () => ({ ...stateFor(here.current.deck!, latest.current), deck: nameRef.current, clock: Date.now() });
   // A channel that is not joined (no internet) would send each message as a web request of its own, which only fails
   const cast = (ch: RealtimeChannel | null, event: string, payload: object) => { if (ch?.state === "joined") void ch.send({ type: "broadcast", event, payload }); };
   useEffect(() => {
-    if (presenter || !deck) return;
+    if (presenter || !open) return;
     const t = window.setInterval(() => {
       for (const ch of [remoteRef.current, liveRef.current]) cast(ch, "beat", beatNow());
       lanRef.current?.send("beat", beatNow());
     }, BEAT_MS);
     return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presenter, deck]);
+  }, [presenter, open]);
   useEffect(() => {
     if (presenter || !deck) return;
-    const payload = stateNow(deck);
+    const payload = stateNow();
     cast(remoteRef.current, "state", payload);
     lanRef.current?.send("state", payload);
     cast(liveRef.current, "state", { ...payload, ...serviceFields() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, blackout, waiting, logo, clear, locked, presenter, deck]);
+  }, [index, blackout, waiting, logo, clear, locked, unseen, presenter, deck]);
 
   // The running service (Start service on the Program page): while it runs on this computer, this window also sends
   // its slides to the church's live channel, so the Live page follows them with no pairing code.
@@ -509,8 +576,8 @@ export default function Projector() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   useEffect(() => {
-    if (presenter || !deck || replaced || !liveChurch) return;
-    const sendState = (lc: RealtimeChannel) => cast(lc, "state", { ...stateNow(deck), ...serviceFields() });
+    if (presenter || !open || replaced || !liveChurch) return;
+    const sendState = (lc: RealtimeChannel) => cast(lc, "state", { ...stateNow(), ...serviceFields() });
     const leave = joinLiveChannel(
       liveChurch,
       // A Live page that joins asks for the current state, and gets it at once. One that has it only needs a beat.
@@ -518,7 +585,7 @@ export default function Projector() {
       (lc) => { liveRef.current = lc; sendState(lc); },
     );
     return () => { liveRef.current = null; leave(); };
-  }, [deck, presenter, replaced, liveChurch]);
+  }, [open, presenter, replaced, liveChurch]);
 
   // A new pairing code made in the presenter window reaches this window through storage
   useEffect(() => {
@@ -534,14 +601,15 @@ export default function Projector() {
   // listens on two ways, and answers by the way the message came: the pairing code's channel (needs internet), and this
   // computer's helper for the church's own network. Without both, the keys and the presenter still work.
   useEffect(() => {
-    if (presenter || !deck || replaced) return;
+    if (presenter || !open || replaced) return;
     const heard = (phone?: string) => { setPhoneAt(Date.now()); if (phone) phoneSeen.current.set(phone, Date.now()); };
     const onMessage = (event: string, payload: unknown, answer: (event: string, payload: object) => void) => {
-      const p = (payload ?? {}) as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean; role?: string; at?: number; have?: boolean };
+      const p = (payload ?? {}) as { id?: number; cmd?: string; index?: number; phone?: string; on?: boolean; role?: string; at?: number; have?: boolean; deck?: string; song?: string; key?: string; q?: string };
       // A Recorder or the OBS lower third ("follower") and a presenter on another computer are not phones
       if (p.role !== "follower" && p.role !== "presenter") heard(p.phone);
       // The full state is large, so it is sent only to a listener that does not have it yet
-      if (event === "hello") { if (p.have) answer("beat", beatNow()); else answer("state", stateNow(deck)); return; }
+      if (event === "hello") { if (p.have) answer("beat", beatNow()); else answer("state", stateNow()); return; }
+      if (event === "find") { answer("found", { ...findRef.current(String(p.q ?? "").slice(0, 200)), to: p.phone }); return; }
       if (event !== "cmd") return;
       const id = typeof p.id === "number" ? p.id : 0;
       // The lock switch of a presenter on another computer (it is not a tap, so it works while the screen is locked)
@@ -549,8 +617,12 @@ export default function Projector() {
       // Every tap is answered, so the phone knows what became of it: used (now or before), too late, or locked.
       // The lock is for phones: a presenter on another computer keeps working.
       if (lockedRef.current && p.role !== "presenter") { answer("ack", { id, locked: true }); return; }
+      // A jump made on a list from before a song was added would land on the wrong slide
+      if (p.cmd === "goto" && p.deck && p.deck !== nameRef.current) { answer("ack", { id, locked: false, stale: true }); return; }
       const judged = id ? taps.current.judge(p.phone ?? "", id, p.at, Date.now()) : "new";
-      if (judged === "new" && typeof p.cmd === "string") actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
+      if (judged === "new" && (p.cmd === "add" || p.cmd === "undo")) {
+        if (!changeRef.current(p.cmd, p)) { answer("ack", { id, locked: false, no: true }); return; }
+      } else if (judged === "new" && typeof p.cmd === "string") actRef.current(p.cmd, typeof p.index === "number" ? p.index : undefined);
       answer("ack", { id, locked: false, ...(judged === "late" ? { late: true } : {}) });
     };
 
@@ -558,17 +630,17 @@ export default function Projector() {
     const rc = sb?.channel(remoteChannel(remoteCode), { config: { broadcast: { self: false } } });
     if (rc) {
       const answer = (event: string, payload: object) => cast(rc, event, payload);
-      for (const event of ["cmd", "hello"]) rc.on("broadcast", { event }, ({ payload }) => onMessage(event, payload, answer));
-      rc.subscribe((status) => { if (status === "SUBSCRIBED") answer("state", stateNow(deck)); });
+      for (const event of ["cmd", "hello", "find"]) rc.on("broadcast", { event }, ({ payload }) => onMessage(event, payload, answer));
+      rc.subscribe((status) => { if (status === "SUBSCRIBED") answer("state", stateNow()); });
       remoteRef.current = rc;
     }
     const helper = lanOn ? openScreenLan({
       code: () => remoteCode,
       onInfo: setLan,
-      onJoin: () => helper?.send("state", stateNow(deck)),
+      onJoin: () => helper?.send("state", stateNow()),
       onEvent: (event, payload, from) => {
         // A presenter on another computer shows the same slides, so it asks for them
-        if (event === "deck") helper?.send("deck", { name, deck }, from);
+        if (event === "deck") helper?.send("deck", { name: nameRef.current, deck: here.current.deck }, from);
         else onMessage(event, payload, (e, p) => helper?.send(e, p, from));
       },
     }) : null;
@@ -579,7 +651,14 @@ export default function Projector() {
       if (sb && rc) void sb.removeChannel(rc);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deck, presenter, remoteCode, replaced, lanOn]);
+  }, [open, presenter, remoteCode, replaced, lanOn]);
+
+  // The songs that can be added, and the font their lines are measured with: ready before anyone asks
+  const service = !presenter && !replaced && !!deck?.service, font = deck?.font;
+  useEffect(() => {
+    bookRef.current = service ? openSongBook(liveChurch) : null;
+    if (service) for (const w of ["400", "700"]) void document.fonts?.load(`${w} 40px "${font}"`).catch(() => undefined);
+  }, [service, liveChurch, font]);
 
   // The Exit button shows for 3 seconds after the mouse moves or the screen is touched
   const [showExit, setShowExit] = useState(false);
@@ -614,7 +693,13 @@ export default function Projector() {
   if (presenter) {
     // The lock switch and the phone count: the screen window holds them and tells this window
     const sendLock = (on: boolean) => chRef.current?.postMessage({ type: "lock", on });
-    return <Presenter deck={deck} state={{ index, blackout, waiting, logo, clear }} connected={connected} send={send} phoneAt={phoneAt} locked={locked} phones={phones} onLock={sendLock} lan={lan} />;
+    const add: AddLink | null = deck.service ? {
+      unseen, found,
+      find: (q) => chRef.current?.postMessage({ type: "find", q }),
+      add: (song) => chRef.current?.postMessage({ type: "cmd", cmd: "add", song }),
+      undo: (key) => chRef.current?.postMessage({ type: "cmd", cmd: "undo", key }),
+    } : null;
+    return <Presenter add={add} deck={deck} state={{ index, blackout, waiting, logo, clear }} connected={connected} send={send} phoneAt={phoneAt} locked={locked} phones={phones} onLock={sendLock} lan={lan} />;
   }
 
   if (blackout) {
@@ -639,7 +724,7 @@ export default function Projector() {
   const slide = clear ? { ...deck.slides[index], rows: [], segs: [], ref: undefined, label: undefined } : deck.slides[index];
   return (
     <>
-      {draw(slide, "", () => setIndex((i) => Math.min(total - 1, i + 1)))}
+      {draw(slide, "", () => move((i) => Math.min(total - 1, i + 1)))}
       <div className="counter">{index + 1} / {total}</div>
       <ExitButton show={showExit} />
     </>

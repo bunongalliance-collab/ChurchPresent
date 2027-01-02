@@ -4,6 +4,7 @@ import type { ProjDeck } from "../pages/Projector";
 import { supabase } from "./supabase";
 import { isOldNews, phoneId, remoteChannel, screenAlive, screenTime, stateKey, TAP_RESEND_LAN_MS, TAP_RESEND_MS, tapDue, type PendingTap, type RemoteState } from "./remote";
 import { openLan, type LanLink } from "./remoteLan";
+import type { AddLink, Found } from "./addSong";
 
 // The link to the operator's screen window, for the phone remote and for the presenter on another computer. It uses two
 // ways at once: the pairing channel over the internet, and, on the page that the church computer gives, that computer's
@@ -14,6 +15,8 @@ export type Signal = "sending" | "ok" | "fail";
 const OK_MS = 500;      // how long a button stays green
 const FAIL_MS = 5000;   // how long a failure stays in words
 type Way = "net" | "lan";
+// Why a tap was not used, other than no answer: it came too late, or it was made on a list that has changed since
+type Why = "late" | "stale" | "";
 interface Tap extends PendingTap { payload: Record<string, unknown> }
 
 // code: the pairing code, or "" to stay unconnected. role "presenter": not counted as a phone, and not stopped by the lock.
@@ -27,16 +30,19 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
   const [deck, setDeck] = useState<ProjDeck | null>(null);
   // The colour of each button that was pressed, by its command. The tap's number tells whose colour it is, so an
   // earlier tap's timer never clears a newer tap.
-  const [signals, setSignals] = useState<Record<string, { id: number; signal: Signal; late?: boolean }>>({});
+  const [signals, setSignals] = useState<Record<string, { id: number; signal: Signal; why?: Why }>>({});
   const chRef = useRef<RealtimeChannel | null>(null);
   const lanRef = useRef<LanLink | null>(null);
   const queue = useRef<Tap[]>([]);   // the first one is on its way, the others wait for it
   const lastId = useRef(0);
   const seenAt = useRef<Record<Way, number>>({ net: 0, lan: 0 });
   const heard = useRef<{ screen: number; here: number } | null>(null);
+  const slidesHere = useRef("");   // the name of the slides this page shows, which a jump to a slide is meant for
+  const [me] = useState(phoneId);   // one name for as long as this page is open, also where storage is blocked
+  const [found, setFound] = useState<Found | null>(null);   // the screen's answer to a song search
 
-  const signal = (key: string, id: number, s: Signal, late = false) => {
-    setSignals((prev) => ({ ...prev, [key]: { id, signal: s, late } }));
+  const signal = (key: string, id: number, s: Signal, why: Why = "") => {
+    setSignals((prev) => ({ ...prev, [key]: { id, signal: s, why } }));
     if (s !== "sending") window.setTimeout(() => clearSignal(key, id), s === "ok" ? OK_MS : FAIL_MS);
   };
   const clearSignal = (key: string, id: number) =>
@@ -61,10 +67,10 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
     const at = Date.now(), tap = queue.current[0];
     if (!tap) return;
     const due = tapDue(tap, at, wayNow(at) === "lan" ? TAP_RESEND_LAN_MS : TAP_RESEND_MS);
-    if (due === "fail") giveUp(false);
+    if (due === "fail") giveUp("");
     else if (due === "send") { tap.sentAt = at; sendAll("cmd", tap.payload); }
   }).current;
-  const giveUp = (late: boolean) => {
+  const giveUp = (why: Why) => {
     const dropped = queue.current;
     queue.current = [];
     setSignals((prev) => {   // only the newest press of each button has a colour
@@ -73,7 +79,7 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
       return next;
     });
     const last = dropped.at(-1);
-    if (last) signal(last.key, last.id, "fail", late);
+    if (last) signal(last.key, last.id, "fail", why);
   };
 
   useEffect(() => {
@@ -81,7 +87,7 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
     if (!code || (!sb && !lan)) return;
     let key = "", name = "", have = "", asked = 0;   // where the screen was in the last full state; its slides; ours
     setLink("joining"); setRefused("");
-    const who = { phone: phoneId(), role };
+    const who = { phone: me, role };
     const hello = (full: boolean) => sendAll("hello", { ...who, have: !full });
     const wantDeck = () => {
       if (role !== "presenter" || !lan || !name || name === have || Date.now() - asked < 1500) return;
@@ -99,19 +105,23 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
       if (event === "state") {
         const s = raw as RemoteState;
         key = stateKey(s); name = s.deck ?? "";
+        if (!(lan && role === "presenter")) slidesHere.current = name;
         setState(s); wantDeck();
       } else if (event === "beat") {
         // A message was missed, or the slides were changed: ask for the full state
         if ((p.key && p.key !== key) || (typeof p.deck === "string" && p.deck !== name)) hello(true);
         wantDeck();
       } else if (event === "deck") {
-        have = String(p.name ?? "");
+        have = slidesHere.current = String(p.name ?? "");
         setDeck(p.deck as ProjDeck);
+      } else if (event === "found") {
+        if (p.to === who.phone) setFound(raw as Found);   // a pairing channel carries every phone's answers
       } else if (event === "ack") {
         // The screen answers every tap: used, used before, too late, or locked
         const tap = queue.current[0];
         if (!tap || tap.id !== p.id) return;
-        if (p.late) { giveUp(true); return; }
+        if (p.late || p.stale) { giveUp(p.stale ? "stale" : "late"); if (p.stale) hello(true); return; }
+        if (p.no) { giveUp(""); return; }
         queue.current.shift();
         if (p.locked && tap.key !== "lock") { queue.current = []; setSignals({}); return; }
         if (!queue.current.some((t) => t.key === tap.key)) signal(tap.key, tap.id, "ok");
@@ -123,7 +133,7 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
     if (sb) {
       const on = onEvent("net");
       ch = sb.channel(remoteChannel(code), { config: { broadcast: { self: false } } });
-      for (const event of ["state", "beat", "ack"]) ch.on("broadcast", { event }, ({ payload }) => on(event, payload));
+      for (const event of ["state", "beat", "ack", "found"]) ch.on("broadcast", { event }, ({ payload }) => on(event, payload));
       ch.subscribe((status) => {
         if (status === "SUBSCRIBED") { setLink("open"); hello(true); }
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setLink("failed");
@@ -167,7 +177,7 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
       if (sb && ch) void sb.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, role, lan]);
+  }, [code, role, lan, me]);
 
   // Ten times a second: is the screen still there, and is the tap that was sent still waiting (re-renders only on a change)
   useEffect(() => {
@@ -192,16 +202,24 @@ export function useRemoteLink(code: string, role?: "presenter", lan?: string) {
     lastId.current = id;
     const key = cmd === "goto" ? `goto:${extra.index}` : cmd;
     const at = heard.current ? screenTime(heard.current, pressedAt) : undefined;
-    queue.current.push({ id, key, pressedAt, sentAt: 0, payload: { id, cmd, phone: phoneId(), role, at, ...extra } });
+    queue.current.push({ id, key, pressedAt, sentAt: 0, payload: { id, cmd, phone: me, role, at, ...(cmd === "goto" ? { deck: slidesHere.current } : {}), ...extra } });
     signal(key, id, "sending");
     pump();
   };
 
   const bad = Object.values(signals).filter((s) => s.signal === "fail");
+  // Adding a song: only while the screen shows a program's slides (an older screen window never says so)
+  const add: AddLink | null = state?.add ? {
+    unseen: state.add.unseen, found,
+    find: (q) => sendAll("find", { q, phone: me, role }),
+    add: (song) => send("add", { song }),
+    undo: (key) => send("undo", { key }),
+  } : null;
   return {
-    state, connected, online, link, send, via, refused, deck,
+    state, connected, online, link, send, via, refused, deck, add,
     signalOf: (key: string): Signal | undefined => signals[key]?.signal,
     failed: bad.length > 0,
-    late: bad.some((s) => s.late),
+    late: bad.some((s) => s.why === "late"),
+    stale: bad.some((s) => s.why === "stale"),
   };
 }

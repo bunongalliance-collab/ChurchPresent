@@ -18,7 +18,7 @@ const KEYS = [
   // Favourites and recently used
   "lyricsFavorites", "lyricsRecent", "readingFavourites", "readingRecent", "scriptureFavorites", "scriptureRecent",
   // The projector deck and its position, notes, the current church
-  "lyricsDeck", "projectorIndex", "liveService", "userNotes", "builtInNotesAdded", "church.current", "church.name",
+  "lyricsDeck", "projectorIndex", "projectorUnseen", "liveService", "userNotes", "builtInNotesAdded", "church.current", "church.name",
   // The Live page's setup: custom lower third text, lower third style, hidden, phone tab
   "recorderSetup",
   "recorderIntro",

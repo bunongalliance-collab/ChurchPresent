@@ -248,3 +248,49 @@ test("the Phone remote panel: connect the helper once, scan the local address, o
   const look = await button.evaluate((b) => { const c = getComputedStyle(b); return [c.color, c.backgroundColor]; });
   expect(look[0]).not.toBe(look[1]);
 });
+
+// Adding a song with no internet: the songs are the ones the screen window kept the last time it had internet
+async function keepSongs(screen: Page) {
+  await screen.context().route(/rest\/v1\/lyric_songs/, (r) => r.fulfill({ json: [{ id: "s245", song_number: "245", title: "Ơi Brah Yê-su", lyrics: "[V1]\nLine one\nLine two", look: null, church_id: null, updated_at: "2026-01-01" }] }));
+  await screen.reload();
+  await expect.poll(() => screen.evaluate(() => new Promise((done) => {
+    const ask = indexedDB.open("churchAppCache");
+    ask.onsuccess = () => { const c = ask.result.transaction("serviceSongs").objectStore("serviceSongs").count(); c.onsuccess = () => { ask.result.close(); done(c.result); }; };
+  }))).toBe(1);
+  await screen.context().route(/rest\/v1\/lyric_songs/, (r) => r.abort());
+  await screen.reload();
+}
+
+test("a song is added from a phone with no internet, and every window follows", async ({ browser }) => {
+  const screen = await openScreen(browser, { ...deck, service: true });
+  test.skip(!process.env.VITE_SUPABASE_URL, "The songs come from the database address");
+  await keepSongs(screen);
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await offline(ctx);
+  const other = await ctx.newPage();
+  await other.goto(local(`#projector:remote:${CODE}`));
+  await expect(other.getByText("Screen connected")).toBeVisible();
+  const { phone, errors } = await openPhone(browser);
+  await expect(phone.getByText("Connected on this Wi-Fi")).toBeVisible();
+
+  await phone.getByRole("button", { name: "Add a song" }).tap();
+  await phone.getByLabel("Song number or title").fill("yesu");
+  await phone.locator(".ads-hit", { hasText: "245" }).tap();
+  await expect(phone.locator(".ads-note")).toContainText("Added after Welcome");
+  await expect(counter(screen)).toHaveText("1 / 6");
+  await expect(other.locator(".prv-item-t").nth(1)).toHaveText("Song: 245. Ơi Brah Yê-su Added");
+  await expect(other.locator(".prv-next .text")).toHaveText("245. Ơi Brah Yê-su");
+
+  await other.getByRole("button", { name: "Undo" }).click();
+  await expect(counter(screen)).toHaveText("1 / 4");
+  await expect(phone.locator(".ads-note")).toHaveCount(0);
+
+  await other.getByRole("button", { name: "Add a song" }).click();
+  await other.keyboard.type("245");
+  await other.locator(".ads-hit").click();
+  await expect(phone.locator(".ads-note")).toBeVisible();
+  await phone.getByRole("button", { name: "Show now" }).tap();
+  await expect(screen.locator(".stage .text")).toHaveText("245. Ơi Brah Yê-su");
+  await expect(other.locator(".prv-now .text")).toHaveText("245. Ơi Brah Yê-su");
+  expect(errors).toEqual([]);
+});
