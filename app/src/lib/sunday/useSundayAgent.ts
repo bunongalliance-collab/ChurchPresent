@@ -41,13 +41,20 @@ async function findProgram(church: string, userId: string, day: string): Promise
   const other = runs || selectedDate(church, userId);
   return other && other !== day ? programOfDay(church, other) : null;
 }
-async function build(row: Row, church: string): Promise<{ deck: ProjDeck | null; title: string; warnings: string[] }> {
+// A saved program (its data) as slides. Also used by Start service on the Live page.
+export async function buildService(data: unknown, church: string): Promise<{ deck: ProjDeck | null; title: string; warnings: string[] }> {
   const [{ normalizeDraft }, { buildProgramDeck }] = await Promise.all([import("../../pages/Program"), import("../serviceDeck")]);
-  const d = normalizeDraft(row.data);
+  const d = normalizeDraft(data);
   const wait = new Promise<null>((done) => setTimeout(() => done(null), 5000));
   const born = d.birthdays ? await Promise.race([loadBirthdayPeople(church).catch(() => null), wait]) : null;
   const { deck, result } = await buildProgramDeck(d, born?.data ?? []);
   return { deck, title: d.coverKind || "Service", warnings: [...result.warnings, ...(d.birthdays && (!born || born.error) ? ["The birthday slide could not be made."] : [])] };
+}
+
+// A pop-up window over the camera's preview only, so the controls stay in sight (and this page is never fully covered)
+export function popupAt(r: DOMRect | null): string {
+  const top = window.screenY + (window.outerHeight - window.innerHeight);
+  return r ? `,left=${Math.round(window.screenX + r.left)},top=${Math.round(top + r.top)},width=${Math.round(r.width)},height=${Math.round(Math.max(360, r.height - 40))}` : ",width=1000,height=640";
 }
 
 export interface AgentInput { church: string; userId: string; admin: boolean; busy: boolean; stage: () => DOMRect | null; onStarted: () => void }
@@ -100,8 +107,7 @@ export function useSundayAgent(input: AgentInput) {
   // opens one window for each click, so each window is tried and reported on its own.
   const openWindows = useCallback((want: { screen?: boolean; presenter?: boolean }) => {
     const base = import.meta.env.BASE_URL;
-    const r = now.current.stage(), top = window.screenY + (window.outerHeight - window.innerHeight);
-    const at = r ? `,left=${Math.round(window.screenX + r.left)},top=${Math.round(top + r.top)},width=${Math.round(r.width)},height=${Math.round(Math.max(360, r.height - 40))}` : ",width=1000,height=640";
+    const at = popupAt(now.current.stage());
     // With one monitor the screen window goes behind the Presenter: the lower third follows it, and it moves to the
     // projector if one is switched on later
     const one = hasSecondScreen() === false;
@@ -157,7 +163,7 @@ export function useSundayAgent(input: AgentInput) {
       if (wait) return;
       if (reuse && !same && !mayRebuild({ busy: false, index: seen.current.at ? seen.current.index : null })) { patch({ service: "running", changed: true }); }
       else if (!reuse || !same) {
-        const b = await build(p, church);
+        const b = await buildService(p.data, church);
         if (stale()) return;
         patch({ programTitle: b.title, slides: { count: b.deck?.slides.length ?? 0, warnings: b.warnings }, changed: false });
         if (!b.deck) return;

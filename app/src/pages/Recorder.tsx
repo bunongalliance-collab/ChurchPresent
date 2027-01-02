@@ -6,6 +6,7 @@ import { getRemoteCode } from "../lib/remote";
 import { startLive, type LiveHandle, type LiveState } from "../lib/recorder/live";
 import { relayGet, relaySave, type RelaySettings } from "../lib/recorder/relay";
 import { usePosts } from "../lib/recorder/posts";
+import StartService from "../components/StartService";
 import { PostRows, PostSettings } from "../components/RecordingPosts";
 import SaveRow, { type SaveJob } from "../components/SaveRow";
 import SundayPanel, { SundaySettings } from "../components/SundayPanel";
@@ -776,11 +777,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const lowFps = mode && mode.fps > 0 && mode.fps < fps - 1;
   const slowCam = camFps > 0 && camFps < fps * 0.8 && !lowFps;
   const slowDraw = !!rec && drawFps > 0 && drawFps < fps * 0.85;
+  const canStart = canPostHere && !!session && !!churchId;   // Start service opens windows on the projector: computers only
   const status = problem ? problem
     : videoCard ? `The video shows the ${videoCard === "logo" ? "logo" : "welcome"} screen: lower third hidden.`
     : !connected ? (follow === "code" ? "Connecting to the presenter's computer… (both computers need internet, and the presentation must be showing)"
-      : follow === "church" ? (liveRow?.active ? "Waiting for the service's screen window. It must be open on the presenter's computer." : "No service running. Start one on the Program page.")
-      : "Waiting for the screen window. Start the service on the Program page.")
+      : follow === "church" ? (liveRow?.active ? "Waiting for the service's screen window. It must be open on the presenter's computer." : canStart ? "No service running. Pick a program and press Start service." : "No service running. Start one on the Program page.")
+      : canStart ? `Waiting for the screen window.${runsOn(readLocalService(), today()) ? "" : " Pick a program and press Start service."}` : "Waiting for the screen window. Start the service on the Program page.")
     : !outline?.length ? "No Program Order in this presentation. Start the service on the Program page."
     : screen.blackout ? "Screen is black: lower third hidden."
     : hidden ? "Lower third hidden (press H to show)." : "Following the presentation.";
@@ -841,6 +843,18 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     : source ? `Verse on the slate: ${source.reference}${source.pastor ? ` · Pastor: ${source.pastor}` : ""}`
     : "This program has no Today's Verse, or it could not be read: the slate shows the church name and date.";
 
+  const programSelect = (
+    <select id="rc-program" value={intro.program} disabled={programs.status === "loading" || !!rec}
+      onChange={(e) => setIntro((s) => ({ ...s, program: e.target.value }))}>
+      {programs.status === "loading" && <option value="">Loading programs…</option>}
+      {programs.status === "error" && <option value="">Programs could not be loaded</option>}
+      {programs.status === "ready" && <option value="">None</option>}
+      {programs.status === "ready" && programs.items.map((p) => (
+        <option key={p.id} value={p.id}>{`${slateDate(new Date(p.date + "T12:00"))}${p.title ? ` · ${p.title}` : ""}`}</option>
+      ))}
+    </select>
+  );
+
   const newestSaved = jobs.filter((j) => j.offer).pop();
   const postNote = !isAdmin || !canPostHere || postPage ? "" : posts.problem ? "To post recordings to Facebook, start the helper program on this computer." : "To post recordings to Facebook, connect your Page in Settings.";
   const messages = (
@@ -873,7 +887,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
         <h3>Presenter (computer A)</h3>
         <ol>
           <li>Build the slides on the Scripture, Lyric, or Readings page. Tick <b>Read on the lower third</b> on any slide that should be read.</li>
-          <li>On the <b>Program</b> page, click <b>Start service</b>. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
+          <li>Click <b>Start service</b> on the <b>Program</b> page, or beside the program on the <b>Live</b> page. The Presenter view and the screen window open. Keep the screen window on the projector.</li>
           <li>Next and Back work once the screen window is open. Its status shows at the top of the Presenter view.</li>
         </ol>
         <h3>Live page (computer B)</h3>
@@ -1019,15 +1033,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
           <summary><span>Program</span></summary>
           <div className="rc-group-body">
         <label htmlFor="rc-program" className="sr-only">Program</label>
-        <select id="rc-program" value={intro.program} disabled={programs.status === "loading" || !!rec}
-          onChange={(e) => setIntro((s) => ({ ...s, program: e.target.value }))}>
-          {programs.status === "loading" && <option value="">Loading programs…</option>}
-          {programs.status === "error" && <option value="">Programs could not be loaded</option>}
-          {programs.status === "ready" && <option value="">None</option>}
-          {programs.status === "ready" && programs.items.map((p) => (
-            <option key={p.id} value={p.id}>{`${slateDate(new Date(p.date + "T12:00"))}${p.title ? ` · ${p.title}` : ""}`}</option>
-          ))}
-        </select>
+        {canStart ? (
+          <StartService program={programs.status !== "ready" ? null : programs.items.some((p) => p.id === intro.program) ? intro.program : ""} church={churchId} userId={session!.user.id} onAir={onAir}
+            elsewhere={!!liveRow?.active && runsOn(liveRow, today())} stage={() => stageRef.current?.getBoundingClientRect() ?? null}
+            onStarted={() => setFollow("local")}>{programSelect}</StartService>
+        ) : programSelect}
       <section className="st-card" aria-label="Presentation source">
         <h2 className="st-label">Presentation is on</h2>
         <div className="st-seg">
