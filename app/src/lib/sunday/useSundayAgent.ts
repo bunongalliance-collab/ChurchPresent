@@ -8,6 +8,7 @@ import { OWNER_KEY } from "../programs";
 import { markStarted, saveDeck, tellDeckChanged } from "../startService";
 import { hasSecondScreen, listScreens, pickProjector, type Place } from "../projectorScreen";
 import { loadBirthdayPeople } from "../birthdays";
+import { keepAwake } from "../keepAwake";
 import { loadDeck, type ProjDeck } from "../../pages/Projector";
 import { readSunday, today, writeSunday } from "./prefs";
 import { mayRebuild, type Known } from "./checks";
@@ -222,15 +223,7 @@ export function useSundayAgent(input: AgentInput) {
   }, [input.church, reset]);
 
   // The screen must not go to sleep while the service is on it
-  useEffect(() => {
-    if (!active) return;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    let lock: { release: () => Promise<void> } | null = null, gone = false;
-    const get = () => { if (document.visibilityState === "visible") nav.wakeLock?.request("screen").then((l) => { if (gone) void l.release(); else lock = l; }).catch(() => {}); };
-    get();
-    document.addEventListener("visibilitychange", get);
-    return () => { gone = true; document.removeEventListener("visibilitychange", get); void lock?.release().catch(() => {}); };
-  }, [active]);
+  useEffect(() => (active ? keepAwake() : undefined), [active]);
 
   return {
     active, state,

@@ -23,6 +23,6 @@ export function tellDeckChanged() {
 export async function markStarted(church: string | null, userId: string | null, title: string, date: string): Promise<{ local: LocalService | null; error: string }> {
   const local = church ? { churchId: church, title: title || "Service", serviceDate: date, startedAt: Date.now() } : null;
   writeLocalService(local);
-  const error = local && userId ? await startLiveRow(local.churchId, local.title, date, userId) : "";
+  const error = local && userId ? await startLiveRow(local.churchId, local.title, date, userId, local.startedAt) : "";
   return { local, error };
 }

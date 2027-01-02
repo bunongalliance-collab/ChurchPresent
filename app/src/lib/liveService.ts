@@ -108,18 +108,20 @@ export function writeLocalService(v: LocalService | null) {
 }
 
 // Ties the running service to the database row. Returns an error message, or "" when it worked.
-export async function startLiveRow(churchId: string, title: string, serviceDate: string, userId: string): Promise<string> {
+export async function startLiveRow(churchId: string, title: string, serviceDate: string, userId: string, startedAt: number): Promise<string> {
   if (!supabase) return "";
   const { error } = await supabase.from("live_sessions").upsert(
-    { church_id: churchId, title, service_date: serviceDate || null, started_at: new Date().toISOString(), started_by: userId, active: true },
+    { church_id: churchId, title, service_date: serviceDate || null, started_at: new Date(startedAt).toISOString(), started_by: userId, active: true },
     { onConflict: "church_id" },
   );
   return error ? error.message : "";
 }
 
-export async function endLiveRow(churchId: string): Promise<string> {
+// Only the service that this computer started (known by its start time): when another computer has taken over since, the
+// church's row is that computer's, and stays.
+export async function endLiveRow(churchId: string, startedAt: number): Promise<string> {
   if (!supabase) return "";
-  const { error } = await supabase.from("live_sessions").update({ active: false }).eq("church_id", churchId);
+  const { error } = await supabase.from("live_sessions").update({ active: false }).eq("church_id", churchId).eq("started_at", new Date(startedAt).toISOString());
   return error ? error.message : "";
 }
 

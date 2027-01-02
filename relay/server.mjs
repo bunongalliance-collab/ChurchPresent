@@ -208,10 +208,16 @@ const writer = createWriter({
   ...(process.env.OLLAMA_URL ? { url: process.env.OLLAMA_URL } : {}),
 });
 
+// The space left on the drive this program keeps its files on (on Windows, the one with the Videos folder)
+async function drive() {
+  const at = path.dirname(CONFIG_FILE), disk = await fs.statfs(at).catch(() => null);
+  return disk ? { drive: { name: /^([a-z]):/i.exec(path.resolve(at))?.[1].toUpperCase() ?? "", free: disk.bavail * disk.bsize } } : {};
+}
+
 async function handlePosts(req, res, url, send) {
   const church = url.searchParams.get("church") || "";
   if (!(await knownAdmin(bearer(req), church))) return send(403, { error: "Sign in as an admin of this church to post recordings." });
-  const answer = async () => send(200, { ...posts.view(church), writer: await writer.view() });
+  const answer = async () => send(200, { ...posts.view(church), writer: await writer.view(), ...(await drive()) });
   if (req.method === "GET" && url.pathname === "/posts") return answer();
   if (req.method !== "POST") return send(405, { error: "Method not allowed" });
 
@@ -295,8 +301,12 @@ let streamActive = false;
 server.on("upgrade", async (req, socket, head) => {
   const deny = (line) => { socket.write(`HTTP/1.1 ${line}\r\nConnection: close\r\n\r\n`); socket.destroy(); };
   const origin = req.headers.origin || "";
+  // The sign-in check below takes a moment. A page that closes meanwhile drops the connection, and without this that
+  // error would end the whole helper.
+  socket.on("error", () => socket.destroy());
+  // The origin first: any website can knock here, also with an address that can't be read
+  if (!ORIGINS.includes(origin) || !/^\/live(\?|$)/.test(req.url)) return deny("403 Forbidden");
   const url = new URL(req.url, `http://${HOST}`);
-  if (url.pathname !== "/live" || !ORIGINS.includes(origin)) return deny("403 Forbidden");
   const ok = await verifyAdmin(url.searchParams.get("token") || "", url.searchParams.get("church") || "");
   if (!ok) return deny("403 Forbidden");
   const keyId = url.searchParams.get("key") || "";

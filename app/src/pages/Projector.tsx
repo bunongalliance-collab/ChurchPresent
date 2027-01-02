@@ -14,6 +14,7 @@ import { LAN_KEY, lanPort, openScreenLan, type LanInfo, type LanLink } from "../
 import { insertSong, placeFor, removeSong, stillUnseen, type AddLink, type Found } from "../lib/addSong";
 import { openSongBook, type SongBook } from "../lib/serviceSongs";
 import { isTyping, listenSlideInput } from "../lib/slideInput";
+import { keepAwake } from "../lib/keepAwake";
 import { joinLiveChannel, LIVE_KEY, readLocalService } from "../lib/liveService";
 import { drawHoldCard } from "../lib/recorder/holdCards";
 
@@ -514,6 +515,10 @@ export default function Projector() {
     if (left.length !== unseen.length) { setUnseen(left); return; }
     try { localStorage.setItem(UNSEEN_KEY, JSON.stringify(unseen)); } catch { /* storage blocked */ }
   }, [deck, index, unseen, presenter]);
+
+  // A long sermon on one slide must not let the computer turn the projector off (the Presenter asks too)
+  const showing = !!deck && !replaced;
+  useEffect(() => (showing ? keepAwake() : undefined), [showing]);
 
   // The audience window tells the presenter window (and a paired phone) where it is
   useEffect(() => {

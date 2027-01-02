@@ -405,12 +405,12 @@ export default function Program() {
     setStatus(`Service started: ${deck.slides.length} slides. Next and Back work once the screen window is open.${church ? "" : " Sign in to let the Live page follow it."}${note}`);
   }
   async function endService() {
-    const church = local?.churchId ?? saveChurchId();
+    const own = readLocalService() ?? local;   // the newest start, also when it was started again on the Live page
     writeLocalService(null);
     setLocal(null);
     let note = "";
-    if (church && userId) {
-      const err = await endLiveRow(church);
+    if (own && userId) {
+      const err = await endLiveRow(own.churchId, own.startedAt);
       if (err) note = ` The Live page could not be told (${err}).`;
     }
     setStatus(`Service ended.${note}`);

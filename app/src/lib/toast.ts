@@ -16,7 +16,8 @@ export function dismissToast(id: number) {
   emit();
 }
 
-export function toast(text: string, error = false, action?: ToastAction) {
+// stay: shown until it is closed, for a loss that is said nowhere else
+export function toast(text: string, error = false, action?: ToastAction, stay = false) {
   if (!text) return;
   // The same message again replaces the old one instead of stacking
   items = items.filter((t) => t.text !== text);
@@ -24,7 +25,7 @@ export function toast(text: string, error = false, action?: ToastAction) {
   items = [...items, { id, text, error, action }].slice(-4);
   emit();
   // Errors stay a little longer so they can be read; an action gets 10 seconds; any message can be closed early with the x
-  setTimeout(() => dismissToast(id), action ? 10000 : error ? 8000 : 5000);
+  if (!stay) setTimeout(() => dismissToast(id), action ? 10000 : error ? 8000 : 5000);
 }
 
 // Lists the current toasts and updates when they change

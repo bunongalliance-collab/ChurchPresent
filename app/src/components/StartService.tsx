@@ -114,11 +114,12 @@ export default function StartService({ program, church, userId, onAir, elsewhere
   }
 
   async function end() {
+    const own = mine();
     writeLocalService(null);
     setRunning(null);
     setNote({ text: "Service ended." });
     await telling.current;
-    const error = await endLiveRow(church);
+    const error = own ? await endLiveRow(church, own.startedAt) : "";
     if (error) setNote({ text: `Service ended here. Other computers could not be told (${error}).`, bad: true });
   }
 

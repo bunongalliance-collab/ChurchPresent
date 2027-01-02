@@ -32,6 +32,8 @@ import { steadyTrack } from "../lib/recorder/steadySound";
 import { makeDuck, type Duck } from "../lib/recorder/audioDuck";
 import { captionMarker, manualMarker, markersJson, saveFile, saveText, type Marker } from "../lib/recorder/markers";
 import { setLiveGuard } from "../lib/recorder/liveGuard";
+import { driveWarning } from "../lib/recorder/drive";
+import { toast } from "../lib/toast";
 import { readSetup, writeSetup } from "../lib/recorder/setup";
 import churchLogo from "../assets/church-logo.png?url";
 import "./RecorderStudio.css";
@@ -102,6 +104,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   const [camTry, setCamTry] = useState(0); // Enable camera asks for the camera again
   const [micError, setMicError] = useState("");
   const [micTry, setMicTry] = useState(0);
+  const [micLost, setMicLost] = useState(false);   // it stopped while it was in use: what is running has no sound from then on
   // The Sunday agent (lib/sunday): this computer's settings, and the folder recordings go into
   const [sunday, setSundayState] = useState<SundayPrefs>(readSunday);
   const setSunday = (p: Partial<SundayPrefs>) => setSundayState(writeSunday(p));
@@ -267,15 +270,18 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (!on && (rec || liveState.kind === "live" || liveState.kind === "connecting")) { setAskCard({ kind, solid }); return; }
     showCard(kind, solid);
   }
-  useEffect(() => () => liveRef.current?.stop(), []);
-  // While streaming, moving to another page asks first (LeaveWarning), and closing the tab asks too
+  // Whichever way this page is left (also with the browser's Back button), a running recording is stopped and its file finished
+  useEffect(() => () => { liveRef.current?.stop(); if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop(); }, []);
+  // While streaming or recording, moving to another page asks first (LeaveWarning), and closing the tab asks too
+  const sendingLive = liveState.kind === "live" || liveState.kind === "connecting";
   useEffect(() => {
-    if (liveState.kind !== "live" && liveState.kind !== "connecting") return;
-    setLiveGuard(endLive);
+    if (!sendingLive && !rec) return;
+    setLiveGuard(() => { hereRef.current = false; endLive(); stop(); }, sendingLive && rec ? "both" : rec ? "recording" : "live");
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => { setLiveGuard(null); window.removeEventListener("beforeunload", warn); };
-  }, [liveState.kind]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendingLive, !!rec]);
   const [liveNow, setLiveNow] = useState(Date.now());
   useEffect(() => {
     if (liveState.kind !== "live") return;
@@ -442,10 +448,13 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     if (audioId === NO_AUDIO) { setMicError(""); return; }
     openAudio(audioId).then((s) => {
       if (cancelled) { stopStream(s); return; }
-      s.getAudioTracks().forEach((t) => { t.enabled = !mutedRef.current; });
+      s.getAudioTracks().forEach((t) => {
+        t.enabled = !mutedRef.current;
+        t.addEventListener("ended", () => { if (audioStream.current === s) { setMeterStream(null); setMicLost(true); setMicError("The sound input was disconnected. Plug it back in, or choose another one."); } });
+      });
       audioStream.current = s;
       setMeterStream(s);
-      setMicError("");
+      setMicError(""); setMicLost(false);
     }).catch(() => { if (!cancelled) setMicError("The sound input could not be opened. Choose another one."); });
     return () => { cancelled = true; };
   }, [audioId, micTry]);
@@ -591,9 +600,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
   useEffect(() => {
     if (!rec) return;
     const t = window.setInterval(() => setNow(Date.now()), 500);
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => { window.clearInterval(t); window.removeEventListener("beforeunload", warn); };
+    return () => window.clearInterval(t);
   }, [rec]);
 
   // A second click while the save dialog is open must not open a second dialog
@@ -707,7 +714,11 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     try {
       await sink.close();
       setJob(job.id, { state: "saved", ...(postPageRef.current && hereRef.current ? { offer: { ...post, file: sink.file, release: sink.keep() } } : {}) });
-    } catch { setJob(job.id, { state: "failed" }); } finally { window.removeEventListener("beforeunload", warn); }
+      if (!hereRef.current) toast(`Video saved: ${job.name}`);
+    } catch {
+      setJob(job.id, { state: "failed" });
+      if (!hereRef.current) toast(`${job.name} could not be saved and may be lost. Check that the drive has free space.`, true, undefined, true);
+    } finally { window.removeEventListener("beforeunload", warn); }
   }
 
   function addMarker() {
@@ -748,7 +759,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     setIntro((s) => ({ ...s, ...(mine ? { program: mine.id } : {}), ...(on ? { on: true, type: "full" as const } : {}) }));
   }
   const recording = !!rec;
-  const onAir = !!rec || liveState.kind === "live" || liveState.kind === "connecting";
+  const onAir = !!rec || sendingLive;
   const stageRef = useRef<HTMLElement>(null);
   const agent = useSundayAgent({ church: isAdmin ? churchId : "", userId: session?.user.id ?? "", admin: isAdmin, busy: onAir,
     stage: () => stageRef.current?.getBoundingClientRect() ?? null,
@@ -770,6 +781,15 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
     const t = window.setInterval(() => { if (camError) setCamTry((n) => n + 1); if (micError) setMicTry((n) => n + 1); }, 5000);
     return () => window.clearInterval(t);
   }, [agent.active, onAir, camError, micError]);
+
+  // A lost sound input is opened again once nothing is running (what runs can't take it), and when something is plugged in
+  useEffect(() => {
+    if (!micLost || onAir) return;
+    const again = () => setMicTry((n) => n + 1);
+    again();
+    navigator.mediaDevices?.addEventListener("devicechange", again);
+    return () => navigator.mediaDevices?.removeEventListener("devicechange", again);
+  }, [micLost, onAir]);
 
   const label = (d: MediaDeviceInfo, i: number, what: string) => d.label || `${what} ${i + 1}`;
   // Warnings about the picture: the camera sending a smaller size or fewer frames than the recording, or the computer falling behind
@@ -857,8 +877,12 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
 
   const newestSaved = jobs.filter((j) => j.offer).pop();
   const postNote = !isAdmin || !canPostHere || postPage ? "" : posts.problem ? "To post recordings to Facebook, start the helper program on this computer." : "To post recordings to Facebook, connect your Page in Settings.";
+  const driveNote = driveWarning(posts.view?.drive, gbPerHour(q), recording);
+  const lostSound = micLost && onAir ? `The sound input was disconnected. ${recording ? "The recording" : "The live video"} has no sound from here on. Plug it back in, then press Stop and start again.` : "";
   const messages = (
     <>
+      {lostSound && <div className="rc-msg rc-error" role="alert"><span>{lostSound}</span></div>}
+      {driveNote && <div className={`rc-msg ${recording ? "rc-error" : "rc-warn"}`} role={recording ? "alert" : "status"}><span>{driveNote}</span></div>}
       {recError && <div className="rc-msg rc-error" role="alert"><span>{recError}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setRecError("")}>×</button></div>}
       {liveState.kind === "error" && <div className="rc-msg rc-error" role="alert"><span>{liveState.message}</span><button type="button" className="st-x" aria-label="Close message" onClick={() => setLiveState({ kind: "idle" })}>×</button></div>}
       {liveState.kind === "live" && <div className="rc-msg" role="status"><span>{liveState.page ? `Live on Facebook: ${liveState.page}.` : "Live on Facebook."}</span></div>}
@@ -877,7 +901,7 @@ export default function Recorder({ page = "recorder" }: { page?: "recorder" | "l
       {mismatch && <div className="rc-msg rc-warn" role="status"><span>Presenter is showing <b>{svcLabel(mismatch.presenter)}</b>; your open program is <b>{svcLabel(mismatch.openProgram)}</b> (lower third still follows presenter).</span></div>}
     </>
   );
-  const hasMessages = !!recError || !!saved || jobs.length > 0 || !!posts.view?.posts.length || posts.sending !== null || !!posts.sendError || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
+  const hasMessages = !!lostSound || !!driveNote || !!recError || !!saved || jobs.length > 0 || !!posts.view?.posts.length || posts.sending !== null || !!posts.sendError || !!mismatch || liveConfirm || liveState.kind === "live" || liveState.kind === "error";
 
   const helpDialog = helpOpen && (
     <div className="rc-help-wrap" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHelpOpen(false); } }}>

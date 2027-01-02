@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import http from "node:http";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -10,7 +11,7 @@ import { after, before, test } from "node:test";
 const HERE = import.meta.dirname, ORIGIN = "http://localhost:5174", CHURCH = "c1";
 const ai = { asked: [], unloads: 0, hold: false, closed: 0, reply: { title: "Faith", invitation: "Join us." } };
 const servers = [];
-let base, helper, dir;
+let base, helper, dir, slow = false;
 
 const listen = (fn) => new Promise((done) => { const s = http.createServer(fn).listen(0, "127.0.0.1", () => { servers.push(s); done(s.address().port); }); });
 const json = (res, o) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(o)); };
@@ -18,7 +19,8 @@ const call = (p, body, { token = "good", signal } = {}) => fetch(`${base}${p}?ch
 const until = async (fn, what) => { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail(`never: ${what}`); };
 
 before(async () => {
-  const db = await listen((req, res) => {
+  const db = await listen(async (req, res) => {
+    if (slow) await new Promise((r) => setTimeout(r, 400));
     if (req.headers.authorization !== "Bearer good") { res.statusCode = 401; return json(res, {}); }
     json(res, req.url.includes("my_churches") ? [{ id: CHURCH, role: "admin", status: "active" }] : { id: "u" });
   });
@@ -122,4 +124,23 @@ test("a file that can't be saved gives a message, and the helper keeps running",
 test("a long Vietnamese text fits in the address", async () => {
   const r = await fetch(`${base}/posts?church=${CHURCH}&name=a.mp4&seconds=1&text=${encodeURIComponent("ế".repeat(3000))}`, { method: "POST", headers: { Origin: ORIGIN, Authorization: "Bearer good" }, body: "x" });
   assert.equal(r.status, 400);   // no Page is connected here; 431 would mean the address was too long
+});
+
+test("a page that closes while going live, or a strange address, does not end the helper", async () => {
+  const port = Number(new URL(base).port);
+  const knock = (address, origin, leave) => new Promise((done) => {
+    const s = net.connect(port, "127.0.0.1", () => {
+      s.write(`GET ${address} HTTP/1.1\r\nHost: x\r\nOrigin: ${origin}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
+      if (leave) setTimeout(() => { s.resetAndDestroy(); done(""); }, 100);
+    });
+    s.on("error", () => done("")); s.on("data", (d) => done(String(d)));
+  });
+  slow = true;
+  await knock(`/live?church=${CHURCH}&token=good`, ORIGIN, true);
+  slow = false;
+  assert.match(await knock("//", "https://evil.example"), /403/);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(helper.exitCode, null);
+  const { drive } = await (await call("/posts")).json();
+  assert.ok(drive.free > 0);
 });
