@@ -1,9 +1,12 @@
-// Guards the Live page while it is streaming. While a stream is live or connecting, moving to
-// another page asks first. The Live page registers its stop function here; the warning dialog
+// Guards the Live page while it is streaming or recording: moving to another page asks first.
+// The Live page registers its stop function here; the warning dialog
 // (components/LeaveWarning.tsx) shows the question and calls back into this file.
 
 type Listener = () => void;
 
+export type Running = "live" | "recording" | "both";
+
+let running: Running = "live";
 let stopLive: (() => void) | null = null;
 let pendingHref: string | null = null;
 const listeners = new Set<Listener>();
@@ -12,14 +15,18 @@ function notify() {
   for (const l of listeners) l();
 }
 
-/** Live page: pass the stop function while streaming, or null when it is not. */
-export function setLiveGuard(stop: (() => void) | null) {
+/** Live page: pass the stop function while streaming or recording, or null when it does neither. */
+export function setLiveGuard(stop: (() => void) | null, what: Running = "live") {
   stopLive = stop;
+  running = what;
   if (!stop && pendingHref !== null) {
     pendingHref = null;
     notify();
   }
 }
+
+/** What the question is about. */
+export const runningNow = (): Running => running;
 
 export function isLiveGuarded(): boolean {
   return stopLive !== null;
@@ -38,7 +45,7 @@ export function getPendingLeave(): string | null {
   return pendingHref;
 }
 
-/** "Stop live and leave": stops the stream, clears the guard and returns the page to open. */
+/** "Stop and leave": stops the stream and the recording, clears the guard and returns the page to open. */
 export function confirmLeave(): string | null {
   const href = pendingHref;
   const stop = stopLive;
@@ -49,7 +56,7 @@ export function confirmLeave(): string | null {
   return href;
 }
 
-/** "Stay on this page": closes the question and keeps the stream running. */
+/** "Stay on this page": closes the question and keeps everything running. */
 export function cancelLeave() {
   if (pendingHref === null) return;
   pendingHref = null;

@@ -140,6 +140,14 @@ Commit and push only when the user asks, even after the plan is approved.
 - Until it is closed, the video is in `name.mp4.crswap` beside an empty file. It stays there after a crash; on a full drive Chrome deletes it.
 - Nothing is posted or drafted while another recording runs, and a tap on Record in the 0.4 seconds after Stop does not count. Tests: `e2e/recorder-save-again.spec.ts`.
 
+### What protects a service while it runs
+- Leaving the Live page while recording, live or both asks first (`lib/recorder/liveGuard.ts`, `components/LeaveWarning.tsx`). Left any other way (Back), the recording is stopped and its file finished, and a message on the next page says saved or failed; the failed one stays until it is closed.
+- A sound input that stops says so (`micLost` in `pages/Recorder.tsx`). The running recording can't take it back; it opens again by itself once nothing runs.
+- The helper's `/posts` answer has the free space of the drive its files are on (`drive`), and `lib/recorder/drive.ts` warns. A browser never tells which drive a recording goes to, so the words name the drive.
+- End service ends only the service this computer started: `endLiveRow` matches the church and `started_at`, so the start time in the browser and in the row must be the same.
+- `lib/keepAwake.ts` keeps the computer awake while the screen window, the Presenter or the Sunday agent is on.
+- Tests: `e2e/recorder-safety.spec.ts`. On GitHub, `.github/workflows/tests.yml` runs the type check, the unit tests and the helper's tests on every PR; the browser tests are still run by hand.
+
 ### Recording sound stays with the picture
 - Chrome's MP4 (AAC) recorder keeps the time of the first piece of sound only and then counts samples, so a slow or fast sound card, or lost pieces, makes the sound slip further the longer the recording is, with no trace in the file. `lib/recorder/steadySound.ts` (in a worker) matches the samples to real time before the recorder gets them: silence for missing sound, and tiny stretches for drift. Every piece given out has the same length (another length restarts Chrome's encoder), and recording starts only once its sound is flowing. Browsers without the tools for it record as before. Tests: `lib/recorder/steadySound.test.ts`, `e2e/recorder-steady-sound.spec.ts`. The Linux test browser has no AAC and keeps the times (Opus), so a normal test recording does not show the slip: measure with the file's times ignored.
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RELAY_HTTP } from "./relay";
 import type { PostFacts } from "./postFacts";
+import type { Drive } from "./drive";
 
 export type PostState = "waiting" | "preparing" | "uploading" | "processing" | "posted" | "failed";
 export interface Post {
@@ -12,7 +13,7 @@ export interface Post {
 }
 // The AI that drafts the words of a post (Ollama, through the helper). A helper from before it has no writer.
 export interface Writer { state: "off" | "closed" | "empty" | "ready"; model: string; models: string[] }
-export interface PostsView { page: { name: string; expires: number | null } | null; posts: Post[]; writer?: Writer }
+export interface PostsView { page: { name: string; expires: number | null } | null; posts: Post[]; writer?: Writer; drive?: Drive }
 export interface VideoInfo { name: string; title: string; seconds: number; text?: string }
 export type Written = { ok: true; title: string; invitation: string } | { ok: false; error: string };
 type Result = { ok: true; value: PostsView } | { ok: false; message: string; offline?: boolean };
@@ -24,7 +25,7 @@ const answer = (status: number, body: unknown): Result => {
   const b = (body ?? {}) as Partial<PostsView> & { error?: string };
   if (status === 404) return { ok: false, message: TOO_OLD };
   if (status !== 200) return { ok: false, message: b.error || "The helper program refused the request." };
-  return { ok: true, value: { page: b.page ?? null, posts: Array.isArray(b.posts) ? b.posts : [], ...(b.writer ? { writer: b.writer } : {}) } };
+  return { ok: true, value: { page: b.page ?? null, posts: Array.isArray(b.posts) ? b.posts : [], ...(b.writer ? { writer: b.writer } : {}), ...(b.drive ? { drive: b.drive } : {}) } };
 };
 const address = (path: string, church: string, more: Record<string, string> = {}) => `${RELAY_HTTP}${path}?${new URLSearchParams({ church, ...more })}`;
 
