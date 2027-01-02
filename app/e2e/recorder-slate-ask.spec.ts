@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { pickSlate } from "./pick-slate";
 import { stubPrograms } from "./program-stub";
 
-// Record asks which slate to use, and Stop shows that the recording is being saved until the file is finished.
+// Record asks which slate to use, before anything is recorded. What happens after Stop: recorder-save-again.spec.ts.
 test.use({
   permissions: ["camera", "microphone"],
   launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
@@ -83,46 +83,3 @@ for (const [name, type] of [["Pastor", "full"], ["Standard", "simple"], ["No sla
     expect(errors).toEqual([]);
   });
 }
-
-test("Stop answers at the first tap, says it is saving until the file is finished, then says it is saved", async ({ page }) => {
-  const errors = await open(page);
-  await record(page).click();
-  await pickSlate(page, "No slate");
-  await expect(page.getByLabel("Recording time")).toHaveText(/^0:00:0[1-9]/);
-  await stop(page).dblclick();
-  const cover = page.locator(".rc-saving");
-  await expect(cover).toContainText("Saving your recording");
-  await expect(cover).toContainText("Keep this page open");
-  await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
-  await expect(stop(page)).toHaveCount(0);
-  const time = await page.getByLabel("Recording time").textContent();
-  await page.waitForTimeout(2500);
-  await expect(cover).toContainText("Saving your recording");   // stays for as long as it takes
-  expect(await page.getByLabel("Recording time").textContent()).toBe(time);
-  expect(await cover.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
-  expect(await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(true);
-  expect(await page.evaluate(() => (window as unknown as W).__closes)).toBe(1);
-  await page.evaluate(() => (window as unknown as W).__finish());
-  await expect(cover).toContainText("Recording saved");
-  await expect(cover).toContainText("Saved as Sunday.mp4.");
-  await expect(record(page)).toBeEnabled();
-  await expect(cover).toHaveCount(0, { timeout: 8000 });
-  await expect(page.locator(".st-msgs")).toContainText("Saved as Sunday.mp4.");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(errors).toEqual([]);
-});
-
-test("a save that fails says so, and the next recording can start", async ({ page }) => {
-  await open(page);
-  await record(page).click();
-  await pickSlate(page, "No slate");
-  await stop(page).click();
-  await expect(page.locator(".rc-saving")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as unknown as W).__closes)).toBe(1);
-  await page.evaluate(() => (window as unknown as W).__fail());
-  await expect(page.getByRole("alert")).toContainText("The file could not be finished");
-  await expect(page.locator(".rc-saving")).toHaveCount(0);
-  await record(page).click();
-  await pickSlate(page, "Standard");
-  await expect(stop(page)).toBeVisible();
-});

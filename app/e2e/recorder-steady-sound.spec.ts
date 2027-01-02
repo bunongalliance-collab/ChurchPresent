@@ -43,7 +43,7 @@ test("the recorder gets the matched sound, and Mute silences it", async ({ page 
   await page.getByRole("button", { name: /Mute the mic/ }).first().click();
   expect((await loudest()).top).toBeLessThan(0.001);
   await page.getByRole("button", { name: "Stop recording" }).first().click();
-  await expect(page.getByText("Recording saved")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

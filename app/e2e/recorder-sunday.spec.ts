@@ -292,12 +292,13 @@ test("Record starts at once and saves in the chosen folder, never over another f
   await page.screenshot({ path: test.info().outputPath("settings.png") });
   await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
   for (let i = 0; i < 2; i++) {
+    await page.waitForTimeout(450);   // a tap right after Stop does not count
     await page.getByRole("button", { name: "Start recording" }).click();
     await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Start with a slate?" })).toHaveCount(0);
     await page.waitForTimeout(1500);
     await page.getByRole("button", { name: "Stop recording" }).click();
-    await expect(page.getByText("Recording saved")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /^Saved/ })).toBeVisible();
   }
   const files = await page.evaluate(async () => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("Recordings"), out: { name: string; size: number }[] = [];

@@ -29,17 +29,16 @@ function Row({ post, api }: { post: Post; api: PostsApi }) {
   );
 }
 
-// handing: also show the hand-over of the file (the Saved message shows its own)
-export function PostRows({ api, handing }: { api: PostsApi; handing: boolean }) {
+export function PostRows({ api }: { api: PostsApi }) {
   const part = Math.round((api.sending ?? 0) * 100);
   return <>
-    {handing && api.sending !== null && (
+    {api.sending !== null && (
       <div className="rc-msg rc-post" role="status"><span className="rc-post-text">
         <span>Handing the video over: {part}%. Keep this page open for a moment.</span>
         <PostBar value={part} label="Handing the video over" />
       </span></div>
     )}
-    {handing && api.sendError && <div className="rc-msg rc-error" role="alert"><span>{api.sendError}</span><button type="button" className="st-x" aria-label="Close message" onClick={api.clearSendError}>×</button></div>}
+    {api.sendError && <div className="rc-msg rc-error" role="alert"><span>{api.sendError}</span><button type="button" className="st-x" aria-label="Close message" onClick={api.clearSendError}>×</button></div>}
     {api.view?.posts.map((p) => <Row key={p.id} post={p} api={api} />)}
   </>;
 }

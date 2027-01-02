@@ -75,8 +75,10 @@ export function pickFormat(): { mime: string; ext: string } {
   return FORMATS.find((f) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(f.mime)) ?? { mime: "", ext: "webm" };
 }
 
-// Where the recording goes. Chrome and Edge write each second straight to the chosen file, so a long service
-// does not fill memory and a crash keeps what was already saved. Other browsers download the file at Stop.
+// Where the recording goes. Chrome and Edge write each second to disk, so a long service does not fill
+// memory: to "name.mp4.crswap" beside the chosen file, which stays empty until close(). close() reads the whole file
+// again for the browser's safety check (minutes for a long one). After a crash the video is in the .crswap file;
+// when a write fails (a full drive) Chrome deletes it. Other browsers download the file at Stop.
 // file(): the finished recording, after close(). keep(): the page still needs it (to post it), so a temporary copy is
 // not removed until the function it returns is called.
 export interface Sink { write(chunk: Blob): Promise<void>; close(): Promise<void>; name: string; direct: boolean; file(): Promise<Blob>; keep(): () => void }
