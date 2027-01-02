@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import type { SongData } from "./servicePresentation";
 
 // A copy of the song list and of the lyrics the user has opened, kept in this browser (IndexedDB).
 // The app uses it when Supabase cannot be reached, so the songs stay available during a service
@@ -15,6 +16,9 @@ export interface CachedSong {
   look?: unknown;
   savedAt: number;
 }
+
+// The hymn book and the church's own songs with their words, for adding a song during the service (lib/serviceSongs.ts)
+export interface ServiceSong extends SongData { church: string; updated: string }
 
 export interface CachedLyrics {
   id: string;
@@ -49,6 +53,7 @@ class ChurchCache extends Dexie {
   readingCategories!: Table<CachedReadingCategory, string>;
   outbox!: Table<OutboxItem, number>;
   readerSongs!: Table<ReaderSong, string>;
+  serviceSongs!: Table<ServiceSong, string>;
 
   constructor() {
     super("churchAppCache");
@@ -56,6 +61,7 @@ class ChurchCache extends Dexie {
     this.version(2).stores({ songs: "id", lyrics: "id", readings: "id", readingCategories: "id, sort" });
     this.version(3).stores({ songs: "id", lyrics: "id", readings: "id", readingCategories: "id, sort", outbox: "++seq" });
     this.version(4).stores({ songs: "id", lyrics: "id", readings: "id", readingCategories: "id, sort", outbox: "++seq", readerSongs: "id" });
+    this.version(5).stores({ serviceSongs: "id" });
   }
 }
 
@@ -87,6 +93,29 @@ export async function cacheReaderSongs(rows: ReaderSong[]): Promise<boolean> {
     return true;
   } catch {
     return false;   // storage full or blocked: the reader still works while online
+  }
+}
+
+export async function saveServiceSongs(rows: ServiceSong[]): Promise<void> {
+  const d = getDb();
+  if (!d) return;
+  try {
+    await d.transaction("rw", d.serviceSongs, async () => {
+      await d.serviceSongs.clear();
+      await d.serviceSongs.bulkPut(rows);
+    });
+  } catch {
+    // see cacheSongList
+  }
+}
+
+export async function loadServiceSongs(): Promise<ServiceSong[]> {
+  const d = getDb();
+  if (!d) return [];
+  try {
+    return await d.serviceSongs.toArray();
+  } catch {
+    return [];
   }
 }
 

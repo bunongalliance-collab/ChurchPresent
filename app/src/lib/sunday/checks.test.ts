@@ -95,5 +95,6 @@ describe("the Sunday checks", () => {
     expect(mayRebuild({ busy: false, index: 0 })).toBe(true);
     expect(mayRebuild({ busy: false, index: 1 })).toBe(false);
     expect(mayRebuild({ busy: true, index: 0 })).toBe(false);
+    expect(mayRebuild({ busy: false, index: 0, added: true })).toBe(false);   // a song was added by hand
   });
 });

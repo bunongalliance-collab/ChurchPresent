@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { openAudience, renderStage, LOGO_KEY, type DeckItem, type ProjDeck } from "./Projector";
 import { getRemoteCode, newRemoteCode, qrSvg, remoteUrl, slideText } from "../lib/remote";
+import { AddedNote, AddSongPicker } from "../components/AddSong";
+import type { AddLink } from "../lib/addSong";
 import { mayLook, turnOnLan, type LanInfo } from "../lib/remoteLan";
 import { supabase } from "../lib/supabase";
 import { passageRunAt, readPastorMode, writePastorMode } from "../lib/passageFocus";
@@ -26,11 +28,13 @@ function elapsed(ms: number) {
   return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
 }
 
-export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {}, lan, remote }: {
+export default function Presenter({ deck, state, connected, send, phoneAt = 0, locked = false, phones = 0, onLock = () => {}, lan, remote, add }: {
   deck: ProjDeck; state: PresenterState; connected: boolean; send: (cmd: string, arg?: number) => void; phoneAt?: number;
   locked?: boolean; phones?: number; onLock?: (on: boolean) => void;
   // This computer's helper for the church's own network, as the screen window sees it; null without one
   lan?: LanInfo | null;
+  // Adding a song to the service; null when the screen shows something else than a program's slides
+  add?: AddLink | null;
   // On another computer: the pairing code of the screen it drives, and a warning to show. The buttons that act on this
   // computer (open the screen, make a new code, choose a logo) are left out, because the screen is not here.
   // address: the church computer's, when this page came from it instead of the internet
@@ -90,6 +94,11 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
   const [pastorMode, setPastorMode] = useState(readPastorMode);
   const [listOpen, setListOpen] = useState(false);
   const passage = pastorMode ? passageRunAt(deck.slides, index) : null;
+  const [adding, setAdding] = useState(false);
+  const picking = adding && !!add;
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const closePicker = () => { setAdding(false); addBtn.current?.focus(); };
+  const note = add && !picking && <AddedNote link={add} items={items} ready={connected} onShow={(first) => send("goto", first)} />;
   function togglePastorMode() {
     writePastorMode(!pastorMode);
     setPastorMode(!pastorMode);
@@ -97,7 +106,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
   }
 
   return (
-    <div className={`prv${passage && !listOpen ? " prv-solo" : ""}`}>
+    <div className={`prv${passage && !listOpen && !picking ? " prv-solo" : ""}`}>
       <header className="prv-head">
         <strong className="prv-brand">Presenter</strong>
         <span className={`prv-conn${connected ? " on" : ""}`}>
@@ -116,6 +125,7 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         <button type="button" className={`secondary small prv-pastor-btn${pastorMode ? " on" : ""}`} aria-pressed={pastorMode} onClick={togglePastorMode} title="During a passage, show its reference and parts large, and fold the order of worship">
           Pastor mode
         </button>
+        {add && <button type="button" ref={addBtn} className={`secondary small prv-add-btn${picking ? " on" : ""}`} aria-expanded={picking} onClick={() => setAdding(!picking)} disabled={!connected}>Add a song</button>}
         <span className="prv-grow" />
         <span className="prv-time">
           <span className="prv-tl">Service time</span>
@@ -183,14 +193,16 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
         </section>
       )}
 
-      {(!passage || listOpen) && <nav className="prv-side" aria-label="Order of worship">
+      {picking && <div className="prv-side prv-adding"><AddSongPicker link={add} items={items} index={index} ready={connected} onClose={closePicker} /></div>}
+      {!picking && (!passage || listOpen) && <nav className="prv-side" aria-label="Order of worship">
+        {note}
         <p className="prv-cap">Order of worship</p>
         {passage && <button type="button" className="secondary small prv-order-toggle" aria-expanded={true} onClick={() => setListOpen(false)}>Hide order of worship ▴</button>}
         <ol className="prv-items">
           {items.map((it, i) => (
             <li key={i}>
               <button type="button" className={`prv-item${i === at ? " current" : i < at ? " done" : ""}`} aria-current={i === at ? "true" : undefined} onClick={() => send("goto", it.first)} disabled={!connected}>
-                <span className="prv-item-t">{it.title}</span>
+                <span className="prv-item-t">{it.title}{it.added && <> <em className="ads-tag">Added</em></>}</span>
                 <span className="prv-item-n">{i === at ? `${index - it.first + 1} of ${it.count}` : `${it.count} slide${it.count === 1 ? "" : "s"}`}</span>
               </button>
             </li>
@@ -199,7 +211,8 @@ export default function Presenter({ deck, state, connected, send, phoneAt = 0, l
       </nav>}
 
       <main className="prv-main">
-        {passage && !listOpen && (
+        {passage && !listOpen && note}
+        {passage && !listOpen && !picking && (
           <button type="button" className="secondary small prv-order-toggle" aria-expanded={false} onClick={() => setListOpen(true)}>
             Order of worship · {item?.title} ▸
           </button>

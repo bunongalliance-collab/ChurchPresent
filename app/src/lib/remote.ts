@@ -1,5 +1,6 @@
 import qrcode from "qrcode-generator";
 import { slideCue } from "./recorder/lowerThird";
+import { stillUnseen } from "./addSong";
 import type { DeckItem, ProjDeck } from "../pages/Projector";
 
 // Phone remote: a phone controls the screen window over two ways. By internet: a Supabase Realtime broadcast channel,
@@ -63,6 +64,8 @@ export interface RemoteState {
   cues?: { ref?: string; label?: string; read?: boolean; text?: string }[];
   // Which slides these are, so a presenter that shows its own copy can tell when they were changed
   deck?: string;
+  // Songs can be added to these slides; the added ones that were not on the screen yet (lib/addSong.ts)
+  add?: { unseen: string[] };
   // The screen's own time when it sent this (see screenTime)
   clock?: number;
 }
@@ -145,10 +148,12 @@ export function sectionsFor(deck: ProjDeck, index: number, items: DeckItem[]): R
   return [...found].map(([label, first]) => ({ label, first }));
 }
 
-export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; waiting: boolean; logo: boolean; clear: boolean; locked?: boolean }): RemoteState {
+export function stateFor(deck: ProjDeck, s: { index: number; blackout: boolean; waiting: boolean; logo: boolean; clear: boolean; locked?: boolean; unseen?: string[] }): RemoteState {
   const items = deck.outline?.length ? deck.outline : [{ title: "Slides", first: 0, count: deck.slides.length }];
   const cues = deck.slides.map(slideCue);
-  return { ...s, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items), cues };
+  const { unseen = [], ...at } = s;
+  const add = deck.service && deck.outline?.length ? { add: { unseen: stillUnseen(items, unseen, s.index) } } : {};
+  return { ...at, ...add, locked: !!s.locked, total: deck.slides.length, now: slideText(deck, s.index), next: slideText(deck, s.index + 1), items, sections: sectionsFor(deck, s.index, items), cues };
 }
 
 // The same news comes by two ways, and the slower one can bring an older slide after a newer one: that one is not used.

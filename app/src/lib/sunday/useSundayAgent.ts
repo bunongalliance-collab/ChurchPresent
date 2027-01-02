@@ -11,6 +11,7 @@ import { loadBirthdayPeople } from "../birthdays";
 import { loadDeck, type ProjDeck } from "../../pages/Projector";
 import { readSunday, today, writeSunday } from "./prefs";
 import { mayRebuild, type Known } from "./checks";
+import { hasAdded } from "../addSong";
 
 const LOOK_MS = 3000;       // how often the steps are tried
 const PROGRAM_MS = 30_000;  // how often the program is read again
@@ -161,14 +162,14 @@ export function useSundayAgent(input: AgentInput) {
       // Slides that may already be on the projector are only changed before the service has moved on
       const wait = reuse && Date.now() - seen.current.since < SEEN_MS && !seen.current.at;
       if (wait) return;
-      if (reuse && !same && !mayRebuild({ busy: false, index: seen.current.at ? seen.current.index : null })) { patch({ service: "running", changed: true }); }
+      if (reuse && !same && !mayRebuild({ busy: false, index: seen.current.at ? seen.current.index : null, added: hasAdded(loadDeck()) })) { patch({ service: "running", changed: true }); }
       else if (!reuse || !same) {
         const b = await buildService(p.data, church);
         if (stale()) return;
         patch({ programTitle: b.title, slides: { count: b.deck?.slides.length ?? 0, warnings: b.warnings }, changed: false });
         if (!b.deck) return;
         // The slides moved on while these were being made
-        if (reuse && !mayRebuild({ busy: false, index: seen.current.at ? seen.current.index : null })) return;
+        if (reuse && !mayRebuild({ busy: false, index: seen.current.at ? seen.current.index : null, added: hasAdded(loadDeck()) })) return;
         saveDeck(b.deck);
         made.current = { id: p.id, updated: p.updated };
         writeSunday({ built: made.current, day, stand: p.date === day ? "" : p.date });

@@ -118,7 +118,7 @@ export function resultFor(p: ProgramSource, res: Resources, people: BirthdayPers
 
 // The deck the Presenter view, the screen window, the Recorder and Print use
 export function toProjDeck(result: ServiceDeck & { slideBetween?: boolean }): ProjDeck {
-  return { font: FONT, size: 60, bg: BG, fg: FG, showLabels: true, sizes: SERVICE_SIZES, slideBetweenItems: result.slideBetween !== false, slides: result.slides,
+  return { service: true, font: FONT, size: 60, bg: BG, fg: FG, showLabels: true, sizes: SERVICE_SIZES, slideBetweenItems: result.slideBetween !== false, slides: result.slides,
     outline: result.outline.filter((o) => o.count > 0).map((o) => ({ title: o.detail ? `${o.item}: ${o.detail}` : o.item, first: o.first, count: o.count, item: o.item, detail: o.detail, ...(o.label ? { label: o.label } : {}) })) };
 }
 

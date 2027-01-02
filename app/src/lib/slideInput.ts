@@ -6,12 +6,17 @@ export const KEY_COMMANDS: Record<string, string> = {
   Home: "first", End: "last", b: "blackout", B: "blackout", ".": "blackout", w: "waiting", W: "waiting", l: "logo", L: "logo", c: "clear", C: "clear",
 };
 
+// Someone is typing, or picking a song: letters, Space and the arrows belong to that, not to the slides
+export const isTyping = (e: KeyboardEvent) =>
+  !!(e.target as HTMLElement | null)?.closest?.('.ads, textarea, select, [contenteditable="true"], input:not([type="file"], [type="checkbox"], [type="radio"], [type="button"])');
+
 // Calls `send` with each command. Returns the function that stops listening.
 export function listenSlideInput(send: (cmd: string) => void): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;   // Ctrl+C copies; it does not clear the text on the screen
     const cmd = KEY_COMMANDS[e.key];
-    if (!cmd) return;
+    // A clicker sends Page Up and Page Down: those move the slides always
+    if (!cmd || (isTyping(e) && !e.key.startsWith("Page"))) return;
     e.preventDefault();
     send(cmd);
   };
