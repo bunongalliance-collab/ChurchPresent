@@ -135,6 +135,11 @@ Commit and push only when the user asks, even after the plan is approved.
 - Windows: `Install-Sunday.bat`, `Remove-Sunday.bat` and `sunday-setup.ps1` in `relay/windows/kit/` and in the zip (keep them the same). They start the helper at sign-in and set three Chrome policies for the app's address only.
 - Tests: `lib/sunday/*.test.ts`, `lib/projectorScreen.test.ts`, `relay/sunday.test.mjs`, `e2e/recorder-sunday*.spec.ts` (with a pretend second monitor). Plan: `docs/plans/2026-12-29-sunday-agent.md`.
 
+### Saving goes on behind the next recording
+- At Stop, Chrome reads the whole file again for its safety check (about 6 seconds per GB on a fast computer, minutes for a service). A page can't skip it, so it runs in the background: `mr.onstop` in `pages/Recorder.tsx` reads everything about the recording at once, frees Record, and `finishFile` closes the file. Each file has its own row (`components/SaveRow.tsx`): saving, saved with Post to Facebook, or failed, each with its own draft. Anything new that belongs to one recording must be read in `onstop`, not after the file is closed.
+- Until it is closed, the video is in `name.mp4.crswap` beside an empty file. It stays there after a crash; on a full drive Chrome deletes it.
+- Nothing is posted or drafted while another recording runs, and a tap on Record in the 0.4 seconds after Stop does not count. Tests: `e2e/recorder-save-again.spec.ts`.
+
 ### Recording sound stays with the picture
 - Chrome's MP4 (AAC) recorder keeps the time of the first piece of sound only and then counts samples, so a slow or fast sound card, or lost pieces, makes the sound slip further the longer the recording is, with no trace in the file. `lib/recorder/steadySound.ts` (in a worker) matches the samples to real time before the recorder gets them: silence for missing sound, and tiny stretches for drift. Every piece given out has the same length (another length restarts Chrome's encoder), and recording starts only once its sound is flowing. Browsers without the tools for it record as before. Tests: `lib/recorder/steadySound.test.ts`, `e2e/recorder-steady-sound.spec.ts`. The Linux test browser has no AAC and keeps the times (Opus), so a normal test recording does not show the slip: measure with the file's times ignored.
 

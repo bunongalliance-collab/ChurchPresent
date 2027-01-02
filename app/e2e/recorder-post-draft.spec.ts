@@ -54,11 +54,12 @@ async function open(page: Page, h: Helper, theme = "light", more?: () => Promise
   await page.waitForResponse(/8787\/posts/);
 }
 async function record(page: Page, ms = 2000) {
+  await page.waitForTimeout(450);   // a tap right after Stop does not count
   await page.getByRole("button", { name: "Start recording" }).first().click();
   await pickSlate(page, "No slate");
   await page.waitForTimeout(ms);
   await page.getByRole("button", { name: "Stop recording" }).first().click();
-  await expect(page.getByText("Recording saved")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved/ }).last()).toBeVisible();
 }
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Post to Facebook" });
 const openBox = async (page: Page) => { await page.getByRole("button", { name: "Post to Facebook" }).click(); await expect(dialog(page)).toBeVisible(); };
@@ -192,7 +193,7 @@ test("keyboard: focus stays in the box, Escape closes it without losing the word
   await openBox(page);
   await expect(page.getByLabel("Text with the video")).toHaveValue("Mine h l");
   await dialog(page).getByRole("button", { name: "Not now" }).click();
-  await expect(page.getByText("Recording saved")).toHaveCount(0);
+  await expect(dialog(page)).toHaveCount(0);
   expect(h.sent).toHaveLength(0);
   await openBox(page);
   await expect(page.getByLabel("Text with the video")).toHaveValue("Mine h l");
@@ -219,15 +220,26 @@ test("Off in Settings, or an older helper, posts with one tap as before", async 
   expect(h.asked).toHaveLength(0);
 });
 
-test("a new recording throws the old draft away", async ({ page }) => {
+test("each recording keeps its own words", async ({ page }) => {
   const h = newHelper();
   await open(page, h);
   await record(page);
-  await page.getByRole("button", { name: "Not now" }).click();
+  await openBox(page);
+  await page.getByLabel("Text with the video").fill("Words for the first one");
+  await page.keyboard.press("Escape");
   await record(page);
   await expect.poll(() => h.asked.length).toBe(2);
-  await openBox(page);
+  const offers = page.getByRole("button", { name: "Post to Facebook" });
+  await expect(offers).toHaveCount(2);
+  await offers.last().click();
   await expect(page.getByLabel("Text with the video")).toHaveValue("Join us for Faith in the Storm.");
+  await page.keyboard.press("Escape");
+  await offers.first().click();
+  await expect(page.getByLabel("Text with the video")).toHaveValue("Words for the first one");
+  await dialog(page).getByRole("button", { name: "Post", exact: true }).click();
+  await expect.poll(() => h.sent.length).toBe(1);
+  expect(h.sent[0].searchParams.get("text")).toBe("Words for the first one");
+  await expect(offers).toHaveCount(1);   // the other one can still be posted
 });
 
 test("the helper goes away while the person types: the box and the words stay, and go with the video later", async ({ page }) => {

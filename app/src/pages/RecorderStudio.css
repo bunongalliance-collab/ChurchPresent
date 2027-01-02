@@ -73,25 +73,19 @@
 .studio .rc-safe { position: absolute; inset: 5%; border: 1px dashed rgb(255 255 255 / 0.65); pointer-events: none; }
 .studio .rc-safe::after { content: ""; position: absolute; inset: 5.6%; border: 1px dashed rgb(255 255 255 / 0.4); }
 .rc-camoff { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: var(--sunken); color: var(--text); text-align: center; }
-/* After Stop: over the picture until the file is finished, then the file name for a few seconds */
-.rc-saving { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: rgb(0 0 0 / 0.93); color: #fff; text-align: center; }
-.studio .rc-saving strong { font: 700 18px/1.3 var(--font-ui); color: inherit; }
-.studio .rc-saving p { margin: 0; max-width: 46ch; font-size: 13px; line-height: 1.4; color: inherit; overflow-wrap: anywhere; }
-.rc-saving-n { font-variant-numeric: tabular-nums; }
-.rc-saving-bar { width: min(240px, 70%); height: 6px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
-.rc-saving-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--accent); animation: rc-saving 1.4s ease-in-out infinite alternate; }
-/* Posting to Facebook: the buttons on the Saved message, and a row for each video with its progress */
+/* Chrome gives no progress while it finishes a file, so this bar only moves */
+.rc-job-bar i { width: 40%; animation: rc-job 1.4s ease-in-out infinite alternate; }
 .rc-post-ask { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .rc-post-bar { display: block; width: min(240px, 100%); height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, currentColor 22%, transparent); }
 .rc-post-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s linear; }
 .studio .rc-post-text { flex: 1; display: grid; gap: 3px; }
 .rc-post-text .rc-post-bar { width: 100%; }
 .studio .rc-post-hint { font-size: 12px; font-weight: 400; color: var(--muted); }
-.studio .rc-post .st-row, .studio .rc-post-later { flex: none; }
+.studio .rc-post .st-row { flex: none; }
 .studio:not(#x) .st-card > p { margin: 0; }
 .studio .rc-post a { color: var(--accent-text); }
-@keyframes rc-saving { from { transform: translateX(0); } to { transform: translateX(150%); } }
-@media (prefers-reduced-motion: reduce) { .rc-saving-bar i { width: 100%; animation: none; opacity: 0.6; } }
+@keyframes rc-job { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .rc-job-bar i { width: 100%; animation: none; opacity: 0.6; } }
 .rc-camoff p { margin: 0; max-width: 46ch; }
 .st-tools { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 960px; margin: 0 auto; }
 .studio:not(#x) .st-chip { flex: none; min-height: 44px !important; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
