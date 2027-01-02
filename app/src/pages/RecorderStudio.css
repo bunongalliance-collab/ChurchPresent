@@ -275,6 +275,7 @@
   .studio:not(#x) .st-chip { padding: 0 12px; }
   .studio:not(#x) :is(input[type="text"], input[type="password"], input[type="number"], input[type="time"], select) { height: 38px !important; min-height: 38px !important; font-size: 14px !important; }
   .studio:not(#x) .st-seg > button, .studio:not(#x) .st-seg > label > span { min-height: 38px !important; }
+  .studio:not(#x) :is(.rc-start, .rc-start-ask) .st-btn { min-height: 38px !important; }
 }
 /* A phone on its side: the preview beside the controls, because there is no height to stack them */
 @media (max-width: 899px) and (max-height: 500px) {
@@ -304,6 +305,12 @@
 .rc-overlay-top .rc-now { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; }
 
 /* The Sunday agent: the checks before a recording */
+/* Start service beside the program picker */
+.rc-start, .rc-start-ask { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.studio:not(#x) .rc-start select { flex: 1; width: auto; }
+.studio:not(#x) .rc-start .st-btn { flex: none; }
+.rc-start-ask { justify-content: space-between; }
+.studio:not(#x) .rc-start-ask .st-btn { flex: none; }
 .sun-start { margin: 12px; }
 .studio .sun-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .studio .sun-list > li { display: flex; gap: 10px; margin: 0; }
